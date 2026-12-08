@@ -70,8 +70,17 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     if (b.message && !b.ok) detailLines.push(`Derleme: ${b.message}`);
     if (s.message && s.status !== 'deployed') detailLines.push(`Sunucu: ${s.message}`);
     if (c.message && c.status === 'error') detailLines.push(`Cloudflare: ${c.message}`);
-    if (g.commitSubject) detailLines.push(`GitHub Commit: ${g.commitSubject}${g.commitHash ? ' (' + g.commitHash + ')' : ''}`);
-    else if (g.message && g.status !== 'synced' && g.status !== 'noop') detailLines.push(`GitHub: ${g.message}`);
+    if (g.commitSubject) {
+      const tagNote = g.tagName && (g.tagStatus === 'pushed' || g.tagStatus === 'exists')
+        ? ` • Etiket: ${g.tagName}`
+        : '';
+      detailLines.push(`GitHub Commit: ${g.commitSubject}${g.commitHash ? ' (' + g.commitHash + ')' : ''}${tagNote}`);
+    } else if (g.message && g.status !== 'synced' && g.status !== 'noop') {
+      detailLines.push(`GitHub: ${g.message}`);
+    }
+    if (g.tagMessage && g.tagOk === false) {
+      detailLines.push(`Git Etiketi Uyarısı: ${g.tagMessage}`);
+    }
 
     return `
       <div class="publish-stage-grid">
@@ -205,7 +214,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     const autoCfg = (pubStatus && pubStatus.automationConfig) || KS.persistence.automationConfigStatus || null;
     const lastPub = KS.persistence.lastPublishResult || null;
     const serverDeployInfo = (pubStatus && pubStatus.serverDeploy) ? pubStatus.serverDeploy : null;
-    const currentVer = (pubStatus && pubStatus.currentVersion) || KS.config.EDITOR_VERSION || 'V9.9.0';
+    const currentVer = (pubStatus && pubStatus.currentVersion) || KS.config.EDITOR_VERSION || 'V9.10.0';
     const nextVer = (pubStatus && pubStatus.nextPublishVersion) || currentVer;
 
     const pubToneClass = !lastPub
@@ -321,9 +330,15 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     }
 
     const ghPublicRepoUrl = (ghStatus && ghStatus.publicRepoUrl) ? String(ghStatus.publicRepoUrl) : '';
+    const ghStrategyLabel = (ghStatus && ghStatus.repoStrategy === 'root_git') ? 'Tek Kök .git' : 'İzole Çalışma';
+    const ghTagLabel = (ghStatus && ghStatus.latestTag) ? String(ghStatus.latestTag) : 'yok';
+    const ghHooksLabel = (ghStatus && ghStatus.hooksPath) ? String(ghStatus.hooksPath) : '.git/hooks';
     const ghRepoMetaHtml = ghPublicRepoUrl
       ? `<div style="font-size:11.5px; color:var(--studio-muted); margin-bottom:6px; line-height:1.45;">
           Depo: <code class="studio-mono">${escapeHtml(ghPublicRepoUrl)}</code> •
+          Strateji: <strong>${escapeHtml(ghStrategyLabel)}</strong> •
+          Etiket: <code class="studio-mono">${escapeHtml(ghTagLabel)}</code> •
+          Kanca: <code class="studio-mono">${escapeHtml(ghHooksLabel)}</code> •
           Hash: <strong>${escapeHtml((ghStatus.repoObjectFormat || 'sha1').toUpperCase())}</strong>${ghStatus.licenseSpdx ? ` • Lisans: <strong>${escapeHtml(ghStatus.licenseSpdx)}</strong>` : ''}
         </div>`
       : '';

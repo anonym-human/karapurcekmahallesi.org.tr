@@ -124,8 +124,9 @@ PUBLIC_SCHEMA_TEMPLATE = {
             'remoteUrl': 'https://github.com/anonym-human/karapurcekmahallesi.org.tr.git',
             'publicRepoUrl': 'https://github.com/anonym-human/karapurcekmahallesi.org.tr',
             'branch': 'main',
-            'gitAuthorName': 'Karapürçek Mahallesi Otomatik Yayın',
-            'gitAuthorEmail': 'yayin@karapurcekmahallesi.org.tr',
+            'gitAuthorName': 'Müstakil',
+            'gitAuthorEmail': 'pure@etik.com',
+            'autoTagReleases': True,
             'changelogFile': 'DEGISIKLIKLER.md',
             'changelogArchiveDir': 'Arşiv/Değişiklikler',
             'changelogMaxBytes': 102400,
@@ -207,6 +208,7 @@ PUBLIC_ENV_MAPPING = (
     (('githubSync', 'branch'), ('GITHUB_SYNC_BRANCH',), 'str'),
     (('githubSync', 'gitAuthorName'), ('GITHUB_SYNC_GIT_AUTHOR_NAME',), 'str'),
     (('githubSync', 'gitAuthorEmail'), ('GITHUB_SYNC_GIT_AUTHOR_EMAIL',), 'str'),
+    (('githubSync', 'autoTagReleases'), ('GITHUB_SYNC_AUTO_TAG',), 'bool'),
     (('githubSync', 'changelogFile'), ('GITHUB_SYNC_CHANGELOG_FILE',), 'str'),
     (('githubSync', 'changelogArchiveDir'), ('GITHUB_SYNC_CHANGELOG_ARCHIVE_DIR',), 'str'),
     (('githubSync', 'changelogMaxBytes'), ('GITHUB_SYNC_CHANGELOG_MAX_BYTES',), 'int'),
@@ -538,6 +540,9 @@ def _sanitize_public_section(raw_public, base_public=None):
     inc_r = _get('githubSync', 'includeReadme')
     if inc_r is not None:
         gh_t['includeReadme'] = _parse_bool(inc_r, gh_t['includeReadme'])
+    auto_tag = _get('githubSync', 'autoTagReleases')
+    if auto_tag is not None:
+        gh_t['autoTagReleases'] = _parse_bool(auto_tag, gh_t['autoTagReleases'])
 
     # publishOptions
     po_t = template['publishOptions']
@@ -1437,6 +1442,7 @@ def build_flat_env_overlay(root_dir=ROOT_DIR, env_file=None):
         'GITHUB_SYNC_SSH_KNOWN_HOSTS': str(sens['githubSync']['sshKnownHosts']),
         'GITHUB_SYNC_GIT_AUTHOR_NAME': str(pub['githubSync']['gitAuthorName']),
         'GITHUB_SYNC_GIT_AUTHOR_EMAIL': str(pub['githubSync']['gitAuthorEmail']),
+        'GITHUB_SYNC_AUTO_TAG': _b(pub['githubSync'].get('autoTagReleases', True)),
         'GITHUB_SYNC_CHANGELOG_FILE': str(pub['githubSync']['changelogFile']),
         'GITHUB_SYNC_CHANGELOG_ARCHIVE_DIR': str(pub['githubSync']['changelogArchiveDir']),
         'GITHUB_SYNC_CHANGELOG_MAX_BYTES': str(pub['githubSync']['changelogMaxBytes']),
@@ -1578,6 +1584,7 @@ def get_automation_config_status(root_dir=ROOT_DIR, env_file=None):
             'githubRepoUrl': pub['githubSync']['publicRepoUrl'],
             'gitAuthorName': pub['githubSync']['gitAuthorName'],
             'gitAuthorEmail': pub['githubSync']['gitAuthorEmail'],
+            'autoTagReleases': bool(pub['githubSync'].get('autoTagReleases', True)),
             'autoPurgeOnExport': pub['cloudflare']['autoPurgeOnExport'],
             'purgeOnPublish': pub['cloudflare']['purgeOnPublish'],
             'syncPublicConfigOnPublish': pub['publishOptions']['syncPublicConfigOnPublish'],

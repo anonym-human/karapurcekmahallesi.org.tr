@@ -16,6 +16,7 @@ ENV_FILE="$SCRIPT_DIR/.env"
 DRY_RUN=0
 NO_GITHUB_SYNC=0
 FORCE_GITHUB_SYNC=0
+NO_TAG=0
 CUSTOM_TARGET=""
 
 while [[ $# -gt 0 ]]; do
@@ -41,8 +42,12 @@ while [[ $# -gt 0 ]]; do
       FORCE_GITHUB_SYNC=1
       shift
       ;;
+    --no-tag)
+      NO_TAG=1
+      shift
+      ;;
     -h|--help)
-      echo "Kullanım: ./yayinla.sh [--env-file .env.alan] [-n|--dry-run] [--no-github-sync|--sync-github] [kullanici@sunucu:/var/www/<alan>/html]"
+      echo "Kullanım: ./yayinla.sh [--env-file .env.alan] [-n|--dry-run] [--no-github-sync|--sync-github] [--no-tag] [kullanici@sunucu:/var/www/<alan>/html]"
       exit 0
       ;;
     *)
@@ -240,8 +245,12 @@ elif [[ "${GITHUB_SYNC_ENABLED:-}" == "false" && "$FORCE_GITHUB_SYNC" -ne 1 ]]; 
   echo "==> [3/3] GitHub senkronizasyonu .env içinde GITHUB_SYNC_ENABLED=false olduğu için atlandı."
 else
   echo "==> [3/3] Sürüm numaralı ve sızıntısız GitHub senkronizasyonu (publish_pipeline.py) çalıştırılıyor..."
+  GH_EXTRA_ARGS=()
+  if [[ "$NO_TAG" -eq 1 ]]; then
+    GH_EXTRA_ARGS=(--no-tag)
+  fi
   set +e
-  python3 "$SCRIPT_DIR/publish_pipeline.py" --github-only "${PY_ENV_ARGS[@]}"
+  python3 "$SCRIPT_DIR/publish_pipeline.py" --github-only "${PY_ENV_ARGS[@]}" "${GH_EXTRA_ARGS[@]}"
   GH_EXIT=$?
   set -e
   if [[ "$GH_EXIT" -eq 0 ]]; then

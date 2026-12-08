@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.9.1)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.10.0)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.9.0 | Aktif Sürüm: V9.9.1
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.9.1 | Aktif Sürüm: V9.10.0
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -147,9 +147,12 @@
   /* [TESPİT EDİLEN SÜRÜM: V9.9.0] -> [DÜZELTİLEN SÜRÜM: V9.9.1]
    * [HATA NEDENİ] İletişim sayfasında "Doğrudan E-posta" etiketi ve geçersiz HTML5 `<address>` içi `<article>`/`<h2>` yerleşimi bulunuyordu; ayrıca `webRoot`/`SSH_PORT` komut enjeksiyonu, `mailto:` parametre enjeksiyonu, eksik Zero-JS/dry-run kontrolleri, `~/` SSH yol hatası, `kurulum-github-sync.sh` eksik `automation_config.py`, slug yazarken önizleme sıçraması ve CSV tarih/PII hataları tespit edildi.
    * [ÇÖZÜM VE ÖNLEM] Etiket "E-Posta" yapıldı, `<div class="contact-address-block">` düzeltildi ve tüm güvenlik/işlevsel bulgular kök nedeninden giderilerek sürüm `V9.9.1` oldu. */
+  /* [TESPİT EDİLEN SÜRÜM: V9.9.1] -> [DÜZELTİLEN SÜRÜM: V9.10.0]
+   * [HATA NEDENİ] Geliştirme ortamında kök `.git` ile `.github-sync-work/.git` çift depo çatışması oluşturuyor, yerel kancalar sabit makine yoluna bağlı kalıyor, semantik Git etiketleri (`vX.Y.Z`) otomatik üretilmiyor, `.gitattributes`/CI eksik kalıyor ve `değerliler/Karapürçek.jpeg` (2.0 MB) depo boyutunu şişiriyordu.
+   * [ÇÖZÜM VE ÖNLEM] `project` modunda tek kaynak kök `.git` stratejisi (geçici indeksli dry-run, tahribatsız `reset --mixed`), otomatik açıklamalı `vX.Y.Z` etiketleme (`--no-tag` + geri alma), taşınabilir `.githooks/` (`core.hooksPath`), `.gitattributes`, sıfır bağımlılıklı `.github/workflows/ci.yml`, hafif dal politikası, tutarlı yerel yazar kimliği ve 52 KB `değerliler/Karapürçek.webp` optimizasyonu uygulanarak sürüm `V9.10.0` oldu. */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.9.1',
+    EDITOR_VERSION: 'V9.10.0',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',
     FS_IDB_NAME: 'karapurcek_editor_fs_v1',

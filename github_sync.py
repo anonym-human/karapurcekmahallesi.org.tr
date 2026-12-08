@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Karapürçek Mahallesi — Değişiklik Günlüğü Entegreli ve Sızıntısız GitHub Otomatik Senkronizasyon Motoru (V9.6.0).
+"""Karapürçek Mahallesi — Değişiklik Günlüğü Entegreli ve Sızıntısız GitHub Otomatik Senkronizasyon Motoru (V9.10.0).
 
 Yalnızca Python standart kütüphanesini kullanır (harici paket bağımlılığı yoktur).
 Özellikler:
-- Varsayılan `project` modunda hassas bilgiler ve dar çalışma artıkları dışındaki
-  TÜM açık kaynak proje dosyalarını (editör kaynak kodları, `son-hal/`, `contract.md`,
-  `DEGISIKLIKLER.md`, `Arşiv/Değişiklikler/`, `değerliler/`, `deploy/`, `kayıtlar/`)
-  izole bir Git çalışma deposuna yansıtır; Debian 13 `/var/www/<alan>/html` sunucuları için
-  `static-site` modunu korur.
+- Varsayılan `project` modunda proje kökünde `.git` mevcutsa tek doğruluk kaynağı olarak
+  doğrudan kök `.git` deposunu kullanır (çift `.git` çatışmasını ortadan kaldırır; dry-run
+  geçici `GIT_INDEX_FILE` ile dokunulmaz çalışır; geri alma tahribatsız `reset --mixed`
+  kullanır). Debian 13 `/var/www/<alan>/html` sunucuları için `static-site` modunda (ve
+  kökte `.git` olmayan ortamlarda) izole çalışma deposunu korur.
 - Commit yorumlarını doğrudan aktif değişiklik yorum dosyasından (`DEGISIKLIKLER.md`) ve
   gerektiğinde `Arşiv/Değişiklikler/` klasöründeki 100 KB rotasyon arşivlerinden yalnızca
   son başarıyla eşitlenen işaretçiden (checkpoint) sonraki GEREKLİ kayıtları kronolojik
   toplayarak üretir; eski yorumları asla tekrar çekmez.
+- Push başarılı olduktan sonra ilgili semantik sürüm için açıklamalı Git etiketi (`vX.Y.Z`)
+  oluşturup gönderir (çakışmada üzerine yazmaz, etiket push hatasında güvenli geri alma
+  yapar, `--no-tag` ile kapatılabilir).
 - Push başarısız olursa yerel commit'i geri alır ve checkpoint'i güncellemez; yorum kaybı
   veya sahte `noop` oluşmaz.
-- Çok katmanlı güvenlik kapısı (`sync_security.py`, `.gitignore`, `pre-commit`, `pre-push`,
-  sır/token/özel anahtar/çerez/oturum taraması ve `son-hal/` Zero-JS denetimi) ile hassas
-  bilgi sızıntısını kesin olarak engeller (`exit 4`).
+- Çok katmanlı güvenlik kapısı (`sync_security.py`, `.gitignore`, taşınabilir `.githooks/`
+  `pre-commit`/`pre-push`, sır/token/özel anahtar/çerez/oturum taraması ve `son-hal/`
+  Zero-JS denetimi) ile hassas bilgi sızıntısını kesin olarak engeller (`exit 4`).
 """
 
 import argparse
@@ -31,6 +34,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import urlparse
 
@@ -59,6 +63,7 @@ from github_repo_bridge import (
     derive_public_repo_url,
     discover_local_git_repo,
     init_sha1_repo,
+    install_local_repo_hooks,
     reconcile_worktree_with_remote,
     resolve_git_auth_token,
     sanitize_git_output,
@@ -97,6 +102,16 @@ SSH_SCP_REMOTE_RE = re.compile(r'^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._/@~
 EDITOR_VER_JS_RE = re.compile(r"EDITOR_VERSION:\s*'(V\d+\.\d+\.\d+)'")
 CONTRACT_VER_RE = re.compile(r'\*\*Sürüm:\*\*\s*`(V\d+\.\d+\.\d+)`')
 CHANGELOG_VER_RE = re.compile(r'version="(V\d+\.\d+\.\d+)"')
+SEMVER_TAG_RE = re.compile(r'^v(\d+)\.(\d+)\.(\d+)$')
+
+
+def format_semantic_tag_name(version_str):
+    """`VX.Y.Z` (veya `vX.Y.Z`) sürümünden standart semantik Git etiketi (`vX.Y.Z`) üretir."""
+    cleaned = _strip_control_chars(version_str)
+    if not cleaned:
+        return ''
+    normalized = 'v' + cleaned.lstrip('vV')
+    return normalized if SEMVER_TAG_RE.match(normalized) else ''
 
 CORE_PAGE_LABELS = {
     'index.html': 'Dosya Masası (Ana Sayfa)',
@@ -319,8 +334,13 @@ def validate_ssh_key_path(ssh_key_path, source_dir, work_dir, root_dir=ROOT_DIR)
     return True, ''
 
 
-def validate_work_dir_isolation(source_dir, work_dir, root_dir=ROOT_DIR, sync_mode='project'):
-    """İzole Git çalışma deposunun statik web kökü ve kaynak dizinle güvenli ayrımını doğrular."""
+def validate_work_dir_isolation(source_dir, work_dir, root_dir=ROOT_DIR, sync_mode='project', allow_root_repo=False):
+    """Git çalışma deposunun statik web kökü ve kaynak dizinle güvenli ayrımını doğrular.
+
+    [TESPİT EDİLEN SÜRÜM: V9.9.1] -> [DÜZELTİLEN SÜRÜM: V9.10.0]
+    [HATA NEDENİ] `project` modunda kök `.git` deposunun doğrudan kullanımı reddedilip ayrı `.github-sync-work/.git` kopyası zorlandığı için yerel kök depo ile senkron deposu aynı `origin/main` üzerinde ayrışıyordu.
+    [ÇÖZÜM VE ÖNLEM] `project` modunda kökte geçerli `.git` mevcutsa `allow_root_repo=True` ile tek kaynak kök `.git` kabul edilir; `static-site` modunda (Debian 13 `/var/www/...`) sıkı izole çalışma dizini zorunluluğu aynen korunur.
+    """
     src_real = os.path.realpath(source_dir)
     wrk_real = os.path.realpath(work_dir)
     root_real = os.path.realpath(root_dir)
@@ -328,18 +348,24 @@ def validate_work_dir_isolation(source_dir, work_dir, root_dir=ROOT_DIR, sync_mo
 
     if os.path.islink(source_dir) or os.path.islink(work_dir):
         return False, 'Kaynak veya çalışma dizini sembolik bağlantı olamaz.'
+    if wrk_real == son_hal_real or wrk_real.startswith(son_hal_real + os.sep):
+        return False, 'İzolasyon ihlali: GITHUB_SYNC_WORK_DIR son-hal/ statik çıktısı içinde olamaz.'
+
+    if sync_mode == 'project' and allow_root_repo and wrk_real == src_real:
+        if os.path.isdir(os.path.join(wrk_real, '.git')):
+            return True, ''
+        return False, 'Kök Git deposu stratejisi için kaynak dizinde .git klasörü bulunmalıdır.'
+
     if wrk_real == src_real or src_real.startswith(wrk_real + os.sep):
         return False, 'İzolasyon ihlali: GITHUB_SYNC_WORK_DIR kaynak diziniyle örtüşemez.'
     if wrk_real == root_real:
         return False, 'İzolasyon ihlali: GITHUB_SYNC_WORK_DIR doğrudan proje kökü olamaz.'
-    if wrk_real == son_hal_real or wrk_real.startswith(son_hal_real + os.sep):
-        return False, 'İzolasyon ihlali: GITHUB_SYNC_WORK_DIR son-hal/ statik çıktısı içinde olamaz.'
 
     if sync_mode == 'static-site':
         if wrk_real.startswith(src_real + os.sep):
             return False, 'İzolasyon ihlali: static-site modunda GITHUB_SYNC_WORK_DIR kaynak çıktı dizini içinde olamaz.'
     else:
-        # project modunda work_dir proje kökünün içinde ise yalnızca özel izole .github-sync-work* adı kabul edilir
+        # İzole yedek modda work_dir proje kökünün içinde ise yalnızca özel .github-sync-work* adı kabul edilir
         if wrk_real.startswith(src_real + os.sep):
             rel = os.path.relpath(wrk_real, src_real).replace(os.sep, '/')
             top_seg = rel.split('/', 1)[0]
@@ -400,12 +426,30 @@ def load_github_sync_config(root_dir=ROOT_DIR, env_file=None, overrides=None):
     else:
         source_dir = root_dir
 
-    work_dir = _strip_control_chars(
-        ovr.get('work_dir') or get_val('GITHUB_SYNC_WORK_DIR', os.path.join(root_dir, '.github-sync-work'))
+    explicit_work_dir = _strip_control_chars(ovr.get('work_dir') or get_val('GITHUB_SYNC_WORK_DIR', ''))
+    source_has_git = os.path.isdir(os.path.join(source_dir, '.git'))
+    use_root_repo = bool(
+        sync_mode == 'project'
+        and source_has_git
+        and (
+            not explicit_work_dir
+            or os.path.realpath(explicit_work_dir) == os.path.realpath(source_dir)
+        )
     )
-    lock_file = _strip_control_chars(ovr.get('lock_file') or get_val('GITHUB_SYNC_LOCK_FILE', work_dir + '.lock'))
+    if use_root_repo:
+        repo_strategy = 'root_git'
+        work_dir = os.path.realpath(source_dir)
+        default_lock = os.path.join(work_dir, '.git', 'kpm-github-sync.lock')
+        default_cp = os.path.join(work_dir, '.git', 'kpm-github-sync.checkpoint.json')
+    else:
+        repo_strategy = 'isolated_worktree'
+        work_dir = explicit_work_dir or os.path.join(root_dir, '.github-sync-work')
+        default_lock = work_dir + '.lock'
+        default_cp = work_dir + '.checkpoint.json'
+
+    lock_file = _strip_control_chars(ovr.get('lock_file') or get_val('GITHUB_SYNC_LOCK_FILE', default_lock))
     checkpoint_file = _strip_control_chars(
-        ovr.get('checkpoint_file') or get_val('GITHUB_SYNC_CHECKPOINT_FILE', work_dir + '.checkpoint.json')
+        ovr.get('checkpoint_file') or get_val('GITHUB_SYNC_CHECKPOINT_FILE', default_cp)
     )
 
     # [TESPİT EDİLEN SÜRÜM: V9.9.0] -> [DÜZELTİLEN SÜRÜM: V9.9.1]
@@ -453,11 +497,11 @@ def load_github_sync_config(root_dir=ROOT_DIR, env_file=None, overrides=None):
     raw_ssh_known_hosts = _strip_control_chars(ovr.get('ssh_known_hosts') or get_val('GITHUB_SYNC_SSH_KNOWN_HOSTS', ''))
     ssh_known_hosts = os.path.expanduser(raw_ssh_known_hosts) if raw_ssh_known_hosts else ''
     author_name = _strip_control_chars(
-        get_val('GITHUB_SYNC_GIT_AUTHOR_NAME', f'{site_title} Otomatik Yayın')
-    ) or f'{site_title} Otomatik Yayın'
+        get_val('GITHUB_SYNC_GIT_AUTHOR_NAME', local_git.get('authorName') or 'Müstakil')
+    ) or 'Müstakil'
     author_email = _strip_control_chars(
-        get_val('GITHUB_SYNC_GIT_AUTHOR_EMAIL', f'yayin@{site_domain}')
-    ) or f'yayin@{site_domain}'
+        get_val('GITHUB_SYNC_GIT_AUTHOR_EMAIL', local_git.get('authorEmail') or 'pure@etik.com')
+    ) or 'pure@etik.com'
     log_file = _strip_control_chars(ovr.get('log_file') or get_val('GITHUB_SYNC_LOG_FILE', ''))
     public_repo_url = _strip_control_chars(
         get_val('GITHUB_PUBLIC_REPO_URL', '') or derive_public_repo_url(remote_url) or local_git.get('publicRepoUrl', '')
@@ -475,6 +519,15 @@ def load_github_sync_config(root_dir=ROOT_DIR, env_file=None, overrides=None):
     auto_on_export = _parse_bool(get_val('GITHUB_SYNC_AUTO_ON_EXPORT', 'true'), default=True)
     default_readme = (sync_mode == 'static-site')
     include_readme = _parse_bool(get_val('GITHUB_SYNC_INCLUDE_README', 'true' if default_readme else 'false'), default=default_readme)
+    default_auto_tag = (sync_mode == 'project')
+    if ovr.get('no_tag'):
+        auto_tag = False
+    elif ovr.get('auto_tag') is not None:
+        auto_tag = bool(ovr.get('auto_tag'))
+    else:
+        auto_tag = _parse_bool(get_val('GITHUB_SYNC_AUTO_TAG', 'true' if default_auto_tag else 'false'), default=default_auto_tag)
+    if sync_mode != 'project':
+        auto_tag = False
     lock_timeout = _parse_int(get_val('GITHUB_SYNC_LOCK_TIMEOUT', '60'), default=60, min_val=1, max_val=600)
     allow_local_remote = bool(ovr.get('allow_local_remote', False))
 
@@ -483,7 +536,13 @@ def load_github_sync_config(root_dir=ROOT_DIR, env_file=None, overrides=None):
 
     branch_valid = bool(BRANCH_RE.match(branch) and not branch.startswith('-') and '..' not in branch)
     remote_ok, remote_err, remote_kind = validate_remote_url(remote_url, allow_local_remote=allow_local_remote)
-    iso_ok, iso_err = validate_work_dir_isolation(source_dir, work_dir, root_dir=root_dir, sync_mode=sync_mode)
+    iso_ok, iso_err = validate_work_dir_isolation(
+        source_dir,
+        work_dir,
+        root_dir=root_dir,
+        sync_mode=sync_mode,
+        allow_root_repo=use_root_repo,
+    )
     ssh_ok, ssh_err = validate_ssh_key_path(ssh_key_path, source_dir, work_dir, root_dir=root_dir)
 
     security_error = ''
@@ -532,6 +591,11 @@ def load_github_sync_config(root_dir=ROOT_DIR, env_file=None, overrides=None):
         ),
         'source_dir': source_dir,
         'work_dir': work_dir,
+        'use_root_repo': use_root_repo,
+        'repo_strategy': repo_strategy,
+        'auto_tag': auto_tag,
+        'hooks_path': local_git.get('hooksPath') or '',
+        'has_legacy_work_dir': os.path.exists(os.path.join(root_dir, '.github-sync-work')),
         'lock_file': lock_file,
         'checkpoint_file': checkpoint_file,
         'changelog_file': changelog_file,
@@ -563,6 +627,29 @@ def load_github_sync_config(root_dir=ROOT_DIR, env_file=None, overrides=None):
     }
 
 
+def _get_latest_tag(work_dir):
+    """Çalışma deposundaki en güncel semantik etiketi (`vX.Y.Z`) salt-okunur döndürür."""
+    if not work_dir or not os.path.isdir(os.path.join(work_dir, '.git')):
+        return ''
+    try:
+        proc = subprocess.run(
+            ['git', '-C', work_dir, 'tag', '--list', 'v*', '--sort=-v:refname'],
+            env={'PATH': os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin'), 'LANG': 'C.UTF-8'},
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                cleaned = _strip_control_chars(line)
+                if cleaned:
+                    return cleaned
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ''
+
+
 def get_github_sync_status(root_dir=ROOT_DIR, env_file=None):
     """Arayüz ve CLI için sır sızdırmayan güvenli GitHub senkronizasyon ve değişiklik günlüğü durumu döndürür."""
     cfg = load_github_sync_config(root_dir=root_dir, env_file=env_file)
@@ -577,6 +664,11 @@ def get_github_sync_status(root_dir=ROOT_DIR, env_file=None):
         'enabled': cfg['enabled'],
         'configured': cfg['configured'],
         'syncMode': cfg['sync_mode'],
+        'repoStrategy': cfg['repo_strategy'],
+        'autoTagReleases': cfg['auto_tag'],
+        'hooksPath': cfg['hooks_path'],
+        'latestTag': _get_latest_tag(cfg['work_dir']),
+        'hasLegacyWorkDir': cfg['has_legacy_work_dir'],
         'siteDomain': cfg['site_domain'],
         'autoSyncOnExport': cfg['auto_sync_on_export'],
         'branch': cfg['branch'],
@@ -649,8 +741,20 @@ def _has_head_commit(work_dir, env):
     return bool(_get_head_hash(work_dir, env))
 
 
-def _reset_worktree_safely(work_dir, env):
-    """Güvenlik kapısı veya dry-run sonrası staging alanını ve çalışma ağacını temizler."""
+def _reset_worktree_safely(work_dir, env, is_root_repo=False):
+    """Güvenlik kapısı veya dry-run sonrası staging alanını (ve izole modda çalışma ağacını) temizler.
+
+    [TESPİT EDİLEN SÜRÜM: V9.9.1] -> [DÜZELTİLEN SÜRÜM: V9.10.0]
+    [HATA NEDENİ] İzole `.github-sync-work` için yazılan `git reset --hard` ve `git clean -fd`, kök `.git` deposunda çalıştırılırsa geliştiricinin kaydedilmemiş yerel dosyalarını silebilirdi.
+    [ÇÖZÜM VE ÖNLEM] `is_root_repo=True` iken yalnızca tahribatsız `git reset --mixed` ile staging alanı boşaltılır; çalışma ağacına asla dokunulmaz.
+    """
+    if is_root_repo:
+        if _has_head_commit(work_dir, env):
+            _run_git(work_dir, ['reset', '--mixed', 'HEAD'], env, check=False)
+        else:
+            _run_git(work_dir, ['rm', '-rf', '--cached', '--ignore-unmatch', '.'], env, check=False)
+        return
+
     if _has_head_commit(work_dir, env):
         _run_git(work_dir, ['reset', '--hard', 'HEAD'], env, check=False)
         _run_git(work_dir, ['clean', '-fd'], env, check=False)
@@ -666,14 +770,22 @@ def _reset_worktree_safely(work_dir, env):
                 shutil.rmtree(full_p, ignore_errors=True)
 
 
-def _rollback_unpushed_commit(work_dir, pre_commit_head, env):
+def _rollback_unpushed_commit(work_dir, pre_commit_head, env, is_root_repo=False):
     """`git push` başarısız olduğunda yerel commit'i geri alarak yorum ve dosya kaybını önler."""
+    if is_root_repo:
+        if pre_commit_head:
+            _run_git(work_dir, ['reset', '--mixed', pre_commit_head], env, check=False)
+        else:
+            _run_git(work_dir, ['update-ref', '-d', 'HEAD'], env, check=False)
+            _reset_worktree_safely(work_dir, env, is_root_repo=True)
+        return
+
     if pre_commit_head:
         _run_git(work_dir, ['reset', '--hard', pre_commit_head], env, check=False)
         _run_git(work_dir, ['clean', '-fd'], env, check=False)
     else:
         _run_git(work_dir, ['update-ref', '-d', 'HEAD'], env, check=False)
-        _reset_worktree_safely(work_dir, env)
+        _reset_worktree_safely(work_dir, env, is_root_repo=False)
 
 
 def _build_managed_readme(public_repo_url='', site_domain='karapurcekmahallesi.org.tr', site_title='Karapürçek Mahallesi'):
@@ -715,6 +827,35 @@ def _install_worktree_hooks(work_dir, sync_mode='project'):
 
 def _ensure_git_repo_initialized(cfg, env):
     work_dir = cfg['work_dir']
+    is_root_repo = bool(cfg.get('use_root_repo'))
+
+    if is_root_repo:
+        if not os.path.isdir(os.path.join(work_dir, '.git')):
+            raise RuntimeError('Kök dizinde .git deposu bulunamadı.')
+        # Yerel yazar kimliği tanımlı değilse otomasyon yapılandırmasından tamamla (mevcut --local kimliği ezme)
+        existing_name = _run_git(work_dir, ['config', '--local', '--get', 'user.name'], env, check=False)
+        if existing_name.returncode != 0 or not existing_name.stdout.strip():
+            _run_git(work_dir, ['config', '--local', 'user.name', cfg['author_name']], env)
+        existing_email = _run_git(work_dir, ['config', '--local', '--get', 'user.email'], env, check=False)
+        if existing_email.returncode != 0 or not existing_email.stdout.strip():
+            _run_git(work_dir, ['config', '--local', 'user.email', cfg['author_email']], env)
+        _run_git(work_dir, ['config', '--local', 'core.quotepath', 'false'], env)
+        _run_git(work_dir, ['config', '--local', 'pack.threads', '1'], env)
+        _run_git(work_dir, ['config', '--local', 'pack.windowMemory', '16m'], env)
+        _run_git(work_dir, ['config', '--local', 'pack.packSizeLimit', '16m'], env)
+        _run_git(work_dir, ['config', '--local', 'core.bigFileThreshold', '4m'], env)
+        _run_git(work_dir, ['config', '--local', 'gc.auto', '64'], env)
+
+        if not cfg.get('allow_local_remote'):
+            remotes_proc = _run_git(work_dir, ['remote'], env, check=False)
+            remotes = set(remotes_proc.stdout.split())
+            if 'origin' not in remotes:
+                _run_git(work_dir, ['remote', 'add', 'origin', cfg['remote_url']], env)
+
+        if os.path.isdir(os.path.join(work_dir, '.githooks')):
+            install_local_repo_hooks(work_dir, os.path.abspath(__file__), sync_mode=cfg['sync_mode'])
+        return
+
     os.makedirs(work_dir, exist_ok=True)
     git_dir = os.path.join(work_dir, '.git')
     if not os.path.isdir(git_dir):
@@ -739,6 +880,119 @@ def _ensure_git_repo_initialized(cfg, env):
         _run_git(work_dir, ['remote', 'add', 'origin', cfg['remote_url']], env)
 
     _install_worktree_hooks(work_dir, sync_mode=cfg['sync_mode'])
+
+
+def _stage_root_repo_files(work_dir, included_map, env):
+    """Kök `.git` deposunda yalnızca güvenli `included_map` dosyalarını (ve silinmiş takipli yolları) sahneler.
+
+    `.gitignore` kurallarını aşmak için asla `-f` kullanmaz ve diskteki yerel/hassas dosyaları asla silmez.
+    """
+    ls_proc = _run_git(work_dir, ['ls-files', '-z'], env, check=False)
+    tracked_paths = [p for p in ls_proc.stdout.split('\x00') if p] if ls_proc.returncode == 0 else []
+    removed_paths = [p for p in tracked_paths if p not in included_map]
+
+    chunk_size = 200
+    for idx in range(0, len(removed_paths), chunk_size):
+        chunk = removed_paths[idx:idx + chunk_size]
+        _run_git(work_dir, ['rm', '--cached', '--ignore-unmatch', '--'] + chunk, env, check=True)
+
+    add_paths = sorted(included_map.keys())
+    for idx in range(0, len(add_paths), chunk_size):
+        chunk = add_paths[idx:idx + chunk_size]
+        _run_git(work_dir, ['add', '--'] + chunk, env, check=True)
+
+
+def _create_and_push_semantic_tag(
+    work_dir,
+    remote_target,
+    version_str,
+    commit_subject,
+    env,
+    secret_values=(),
+    runtime_secrets=(),
+):
+    """Başarılı push sonrası semantik açıklamalı Git etiketi (`vX.Y.Z`) oluşturur ve gönderir.
+
+    - Mevcut yerel veya uzak etiket varsa üzerine yazmaz (`exists` / `exists_remote`).
+    - Etiket gönderimi başarısız olursa yeni oluşturulan yerel etiketi temizce geri alır (`git tag -d`).
+    """
+    tag_name = format_semantic_tag_name(version_str)
+    if not tag_name:
+        return {
+            'tagName': '',
+            'tagStatus': 'skipped',
+            'tagOk': True,
+            'tagMessage': 'Geçerli semantik sürüm etiketi üretilemedi; etiketleme atlandı.',
+        }
+
+    local_exists = _run_git(
+        work_dir, ['rev-parse', '--verify', '--quiet', f'refs/tags/{tag_name}'], env, check=False
+    ).returncode == 0
+
+    ls_rem_proc = _run_git(
+        work_dir, ['ls-remote', '--tags', remote_target, f'refs/tags/{tag_name}'], env, check=False, secret_values=secret_values
+    )
+    remote_exists = (ls_rem_proc.returncode == 0 and bool(ls_rem_proc.stdout.strip()))
+
+    if local_exists and remote_exists:
+        return {
+            'tagName': tag_name,
+            'tagStatus': 'exists',
+            'tagOk': True,
+            'tagMessage': f'Semantik sürüm etiketi {tag_name} yerelde ve uzak depoda zaten mevcut.',
+        }
+
+    if remote_exists and not local_exists:
+        return {
+            'tagName': tag_name,
+            'tagStatus': 'exists_remote',
+            'tagOk': True,
+            'tagMessage': f'Semantik sürüm etiketi {tag_name} uzak depoda zaten mevcut; üzerine yazılmadı.',
+        }
+
+    created_locally = False
+    if not local_exists:
+        clean_subj = _strip_control_chars(commit_subject) or f'{version_str} sürüm yayını'
+        tag_msg = f'{clean_subj}\n\nSemantik sürüm etiketi: {tag_name}\n'
+        if scan_commit_message(tag_msg, runtime_secrets=runtime_secrets):
+            tag_msg = f'{version_str} sürüm yayını ({tag_name})\n'
+        tag_proc = _run_git(
+            work_dir, ['tag', '-a', tag_name, '-m', tag_msg, 'HEAD'], env, check=False, secret_values=secret_values
+        )
+        if tag_proc.returncode != 0:
+            safe_err = sanitize_git_output(tag_proc.stderr or tag_proc.stdout, secret_values=secret_values)
+            return {
+                'tagName': tag_name,
+                'tagStatus': 'error',
+                'tagOk': False,
+                'tagMessage': f'Açıklamalı etiket ({tag_name}) oluşturulamadı: {safe_err}',
+            }
+        created_locally = True
+
+    push_tag_proc = _run_git(
+        work_dir, ['push', remote_target, f'refs/tags/{tag_name}'], env, check=False, secret_values=secret_values
+    )
+    if push_tag_proc.returncode != 0:
+        if created_locally:
+            # Güvenli geri alma: uzak push başarısızsa yeni oluşturulan yerel etiketi sil
+            _run_git(work_dir, ['tag', '-d', tag_name], env, check=False)
+        err_status, _, friendly = classify_git_error(
+            push_tag_proc.stderr or push_tag_proc.stdout,
+            secret_values=secret_values,
+        )
+        return {
+            'tagName': tag_name,
+            'tagStatus': 'conflict' if err_status == 'conflict' else 'error',
+            'tagOk': False,
+            'tagMessage': f'Etiket ({tag_name}) gönderilemedi ve yerel etiket geri alındı: {friendly}',
+        }
+
+    return {
+        'tagName': tag_name,
+        'tagStatus': 'pushed',
+        'tagOk': True,
+        'tagMessage': f'Açıklamalı sürüm etiketi {tag_name} oluşturuldu ve uzak depoya gönderildi.',
+    }
 
 
 def _sync_files_to_worktree(included_map, cfg):
@@ -840,10 +1094,15 @@ def _collect_staged_changes(work_dir, env):
 
 
 def _load_effective_checkpoint(cfg, env):
-    """Checkpoint dosyasını okur; yoksa çalışma deposu HEAD commit altbilgisinden kurtarır."""
+    """Checkpoint dosyasını okur; yoksa eski checkpoint veya HEAD commit altbilgisinden kurtarır."""
     cp = load_checkpoint(cfg['checkpoint_file'])
     if cp['lastSyncedSeq'] > 0:
         return cp
+    legacy_cp_path = os.path.join(cfg['root_dir'], '.github-sync-work.checkpoint.json')
+    if legacy_cp_path != cfg['checkpoint_file'] and os.path.isfile(legacy_cp_path):
+        legacy_cp = load_checkpoint(legacy_cp_path)
+        if legacy_cp['lastSyncedSeq'] > 0:
+            return legacy_cp
     if _has_head_commit(cfg['work_dir'], env):
         msg_proc = _run_git(cfg['work_dir'], ['log', '-n', '1', '--format=%B', 'HEAD'], env, check=False)
         if msg_proc.returncode == 0 and msg_proc.stdout:
@@ -1099,10 +1358,15 @@ def _acquire_lock(lock_file, timeout_sec):
             time.sleep(0.15)
 
 
-def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=None, publish_note=''):
-    """Kapsam Toplama -> 100 KB Rotasyon -> Seçici Yorum Okuma -> Güvenlik Kapısı -> Commit & Push hattını yürütür."""
-    cfg = load_github_sync_config(root_dir=root_dir, env_file=env_file, overrides=overrides)
+def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=None, publish_note='', no_tag=False):
+    """Kapsam Toplama -> 100 KB Rotasyon -> Seçici Yorum Okuma -> Güvenlik Kapısı -> Commit, Push ve Etiketleme hattını yürütür."""
+    eff_overrides = dict(overrides) if isinstance(overrides, dict) else {}
+    if no_tag:
+        eff_overrides['no_tag'] = True
+    cfg = load_github_sync_config(root_dir=root_dir, env_file=env_file, overrides=eff_overrides)
     ts = _now_iso_utc()
+    is_root_repo = bool(cfg.get('use_root_repo'))
+    repo_strategy = cfg.get('repo_strategy') or ('root_git' if is_root_repo else 'isolated_worktree')
 
     if cfg.get('security_error'):
         _append_safe_log(cfg['log_file'], 'config_security_blocked', {'reason': cfg['security_error']})
@@ -1111,6 +1375,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'status': 'secret_blocked',
             'configured': False,
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'branch': cfg['branch'],
             'timestamp': ts,
             'commitHash': '',
@@ -1125,6 +1390,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'status': 'skipped',
             'configured': cfg['configured'],
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'branch': cfg['branch'],
             'timestamp': ts,
             'commitHash': '',
@@ -1139,6 +1405,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'status': 'skipped',
             'configured': False,
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'branch': cfg['branch'],
             'timestamp': ts,
             'commitHash': '',
@@ -1155,6 +1422,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'status': 'lock_timeout',
             'configured': True,
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'branch': cfg['branch'],
             'timestamp': ts,
             'commitHash': '',
@@ -1166,6 +1434,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
     env = _build_git_env(cfg)
     runtime_secrets = tuple(cfg.get('_runtime_secrets') or ())
     secret_vals = runtime_secrets or ((cfg.get('_auth_token', ''),) if cfg.get('_auth_token') else ())
+    tmp_index_dir = None
     try:
         # Proje modunda yerel hassas olmayan ayarları deterministik biçimde arındırıp tracked dosyaya eşitle
         if cfg['sync_mode'] == 'project' and cfg.get('sync_public_config_on_publish', True):
@@ -1180,6 +1449,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
                     'status': 'secret_blocked' if is_sec else 'error',
                     'configured': True,
                     'syncMode': cfg['sync_mode'],
+                    'repoStrategy': repo_strategy,
                     'branch': cfg['branch'],
                     'timestamp': ts,
                     'commitHash': '',
@@ -1201,11 +1471,12 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             rotated_on_sync = bool(rot_res.get('rotated'))
 
         exclude_reals = [
-            cfg['work_dir'],
             cfg['lock_file'],
             cfg['checkpoint_file'],
             cfg['log_file'],
         ]
+        if not is_root_repo:
+            exclude_reals.insert(0, cfg['work_dir'])
         included_map, excluded_sensitive, excluded_runtime = collect_sync_source_files(
             cfg['source_dir'],
             sync_mode=cfg['sync_mode'],
@@ -1214,34 +1485,52 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
         total_excluded = len(excluded_sensitive) + len(excluded_runtime)
 
         _ensure_git_repo_initialized(cfg, env)
+        remote_target = cfg['remote_url'] if (is_root_repo and cfg.get('allow_local_remote')) else 'origin'
         rec = reconcile_worktree_with_remote(
             cfg['work_dir'],
             cfg['branch'],
             env,
             _run_git,
             secret_values=secret_vals,
+            is_root_repo=is_root_repo,
+            remote_target=remote_target,
         )
+        offline_dry_run_note = ''
         if not rec.get('ok'):
             rec_status = rec.get('status') or 'error'
             rec_code = rec.get('errorCode') or 'git_error'
             rec_msg = rec.get('message') or 'Uzak depo geçmişi eşitlenemedi.'
-            _append_safe_log(cfg['log_file'], rec_code, {'stage': 'reconcile', 'branch': cfg['branch']})
-            return {
-                'ok': False,
-                'status': rec_status,
-                'errorCode': rec_code,
-                'configured': True,
-                'syncMode': cfg['sync_mode'],
-                'branch': cfg['branch'],
-                'timestamp': ts,
-                'commitHash': '',
-                'commitSubject': '',
-                'includedCount': len(included_map),
-                'excludedCount': total_excluded,
-                'excludedSensitiveCount': len(excluded_sensitive),
-                'message': rec_msg,
-            }
+            # Kök .git dry-run modunda çevrimdışı ortamda yerel origin/<branch> önbelleğiyle güvenli doğrulamaya devam et
+            if dry_run and is_root_repo and rec_code == 'network_error':
+                cached_ref = f"refs/remotes/origin/{cfg['branch']}"
+                cached_rev = _run_git(cfg['work_dir'], ['rev-parse', '--verify', cached_ref], env, check=False)
+                ahead_cached = 0
+                if cached_rev.returncode == 0 and _has_head_commit(cfg['work_dir'], env):
+                    cnt_p = _run_git(cfg['work_dir'], ['rev-list', '--count', f'{cached_ref}..HEAD'], env, check=False)
+                    if cnt_p.returncode == 0 and cnt_p.stdout.strip().isdigit():
+                        ahead_cached = int(cnt_p.stdout.strip())
+                rec = {'ok': True, 'remoteExists': cached_rev.returncode == 0, 'action': 'offline_cached', 'aheadCount': ahead_cached}
+                offline_dry_run_note = ' (çevrimdışı yerel origin önbelleğiyle doğrulandı)'
+            else:
+                _append_safe_log(cfg['log_file'], rec_code, {'stage': 'reconcile', 'branch': cfg['branch']})
+                return {
+                    'ok': False,
+                    'status': rec_status,
+                    'errorCode': rec_code,
+                    'configured': True,
+                    'syncMode': cfg['sync_mode'],
+                    'repoStrategy': repo_strategy,
+                    'branch': cfg['branch'],
+                    'timestamp': ts,
+                    'commitHash': '',
+                    'commitSubject': '',
+                    'includedCount': len(included_map),
+                    'excludedCount': total_excluded,
+                    'excludedSensitiveCount': len(excluded_sensitive),
+                    'message': rec_msg,
+                }
 
+        ahead_count = int(rec.get('aheadCount') or 0)
         checkpoint = _load_effective_checkpoint(cfg, env)
         collected_changelog = collect_unsynced_entries(
             cfg['changelog_file'],
@@ -1253,26 +1542,45 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
         used_archives = collected_changelog['usedArchives']
         skipped_archives = collected_changelog['skippedArchives']
 
-        _sync_files_to_worktree(included_map, cfg)
-        _run_git(cfg['work_dir'], ['add', '-A'], env)
+        stage_env = env
+        if is_root_repo:
+            if dry_run:
+                # Kök .git dry-run: gerçek .git/index dosyasına hiç dokunmadan geçici indeksle sahnele ve tara
+                tmp_index_dir = tempfile.mkdtemp(prefix='kpm-dry-idx-')
+                tmp_index_file = os.path.join(tmp_index_dir, 'index')
+                real_index = os.path.join(cfg['work_dir'], '.git', 'index')
+                if os.path.isfile(real_index):
+                    shutil.copy2(real_index, tmp_index_file)
+                stage_env = dict(env)
+                stage_env['GIT_INDEX_FILE'] = tmp_index_file
+            _stage_root_repo_files(cfg['work_dir'], included_map, stage_env)
+        else:
+            _sync_files_to_worktree(included_map, cfg)
+            _run_git(cfg['work_dir'], ['add', '-A'], stage_env)
 
-        staged_changes = _collect_staged_changes(cfg['work_dir'], env)
+        staged_changes = _collect_staged_changes(cfg['work_dir'], stage_env)
         total_changes = (
             len(staged_changes['added'])
             + len(staged_changes['modified'])
             + len(staged_changes['deleted'])
         )
-        if total_changes == 0:
+        has_unpushed_commits = bool(is_root_repo and ahead_count > 0)
+
+        if total_changes == 0 and not has_unpushed_commits:
             _append_safe_log(cfg['log_file'], 'noop', {'excludedCount': total_excluded})
             return {
                 'ok': True,
                 'status': 'noop',
                 'configured': True,
                 'syncMode': cfg['sync_mode'],
+                'repoStrategy': repo_strategy,
                 'branch': cfg['branch'],
                 'timestamp': ts,
                 'commitHash': '',
                 'commitSubject': '',
+                'tagName': '',
+                'tagStatus': 'skipped',
+                'unpushedCommitsCount': 0,
                 'includedCount': len(included_map),
                 'excludedCount': total_excluded,
                 'excludedSensitiveCount': len(excluded_sensitive),
@@ -1280,18 +1588,19 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
                 'changelogIds': [],
                 'usedArchives': [],
                 'skippedArchives': skipped_archives,
-                'message': 'GitHub deposu zaten güncel; yeni değişiklik bulunmuyor.',
+                'message': f'GitHub deposu zaten güncel; yeni değişiklik bulunmuyor{offline_dry_run_note}.',
             }
 
         # Katman 2 & 3: Hassas Dosya/İçerik + Çalışma Zamanı Sır Parmak İzi Tarayıcısı ve son-hal/ Zero-JS Kapısı
         findings = scan_staged_repo(
             cfg['work_dir'],
             sync_mode=cfg['sync_mode'],
-            env=env,
+            env=stage_env,
             runtime_secrets=runtime_secrets,
         )
         if findings:
-            _reset_worktree_safely(cfg['work_dir'], env)
+            if not (is_root_repo and dry_run):
+                _reset_worktree_safely(cfg['work_dir'], env, is_root_repo=is_root_repo)
             rules_summary = sorted({f['rule'] for f in findings})
             _append_safe_log(cfg['log_file'], 'secret_blocked', {
                 'count': len(findings),
@@ -1303,6 +1612,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
                 'status': 'secret_blocked',
                 'configured': True,
                 'syncMode': cfg['sync_mode'],
+                'repoStrategy': repo_strategy,
                 'branch': cfg['branch'],
                 'timestamp': ts,
                 'commitHash': '',
@@ -1318,54 +1628,77 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
 
         is_initial = not _has_head_commit(cfg['work_dir'], env)
         project_version = detect_project_version(root_dir)
-        commit_msg = build_commit_message(
-            cfg['work_dir'],
-            staged_changes,
-            included_map,
-            is_initial=is_initial,
-            unsynced_entries=unsynced_entries,
-            used_archives=used_archives,
-            sync_mode=cfg['sync_mode'],
-            current_version=project_version,
-            publish_note=publish_note,
+        planned_tag = format_semantic_tag_name(project_version) if cfg.get('auto_tag') else ''
+        planned_tag_exists = bool(
+            planned_tag
+            and _run_git(cfg['work_dir'], ['rev-parse', '--verify', '--quiet', f'refs/tags/{planned_tag}'], env, check=False).returncode == 0
         )
-        msg_findings = scan_commit_message(commit_msg, runtime_secrets=runtime_secrets)
-        if msg_findings:
-            _reset_worktree_safely(cfg['work_dir'], env)
-            rules_summary = sorted({f['rule'] for f in msg_findings})
-            _append_safe_log(cfg['log_file'], 'commit_msg_blocked', {'rules': rules_summary})
-            return {
-                'ok': False,
-                'status': 'secret_blocked',
-                'configured': True,
-                'syncMode': cfg['sync_mode'],
-                'branch': cfg['branch'],
-                'timestamp': ts,
-                'commitHash': '',
-                'commitSubject': '',
-                'includedCount': len(included_map),
-                'excludedCount': total_excluded,
-                'excludedSensitiveCount': len(excluded_sensitive),
-                'findingsCount': len(msg_findings),
-                'rules': rules_summary,
-                'message': f"Commit mesajı güvenlik kapısı tarafından engellendi ({', '.join(rules_summary)}).",
-            }
 
-        subject_line = commit_msg.splitlines()[0]
+        if total_changes > 0:
+            commit_msg = build_commit_message(
+                cfg['work_dir'],
+                staged_changes,
+                included_map,
+                is_initial=is_initial,
+                unsynced_entries=unsynced_entries,
+                used_archives=used_archives,
+                sync_mode=cfg['sync_mode'],
+                current_version=project_version,
+                publish_note=publish_note,
+            )
+            msg_findings = scan_commit_message(commit_msg, runtime_secrets=runtime_secrets)
+            if msg_findings:
+                if not (is_root_repo and dry_run):
+                    _reset_worktree_safely(cfg['work_dir'], env, is_root_repo=is_root_repo)
+                rules_summary = sorted({f['rule'] for f in msg_findings})
+                _append_safe_log(cfg['log_file'], 'commit_msg_blocked', {'rules': rules_summary})
+                return {
+                    'ok': False,
+                    'status': 'secret_blocked',
+                    'configured': True,
+                    'syncMode': cfg['sync_mode'],
+                    'repoStrategy': repo_strategy,
+                    'branch': cfg['branch'],
+                    'timestamp': ts,
+                    'commitHash': '',
+                    'commitSubject': '',
+                    'includedCount': len(included_map),
+                    'excludedCount': total_excluded,
+                    'excludedSensitiveCount': len(excluded_sensitive),
+                    'findingsCount': len(msg_findings),
+                    'rules': rules_summary,
+                    'message': f"Commit mesajı güvenlik kapısı tarafından engellendi ({', '.join(rules_summary)}).",
+                }
+            subject_line = commit_msg.splitlines()[0]
+        else:
+            commit_msg = ''
+            head_subj_proc = _run_git(cfg['work_dir'], ['log', '-n', '1', '--format=%s', 'HEAD'], env, check=False)
+            subject_line = _strip_control_chars(head_subj_proc.stdout) or f'{project_version} — {ahead_count} yerel commit gönderime hazır'
+
         changelog_ids = [e['id'] for e in unsynced_entries]
 
         if dry_run:
-            _reset_worktree_safely(cfg['work_dir'], env)
+            if not is_root_repo:
+                _reset_worktree_safely(cfg['work_dir'], env, is_root_repo=False)
+            dry_summary_note = (
+                f'Deneme modu tamamlandı; güvenlik kapısı temiz ({ahead_count} yerel commit gönderime hazır){offline_dry_run_note}.'
+                if total_changes == 0 and has_unpushed_commits
+                else f'Deneme modu tamamlandı; güvenlik kapısı temiz{offline_dry_run_note}. Commit özeti: {subject_line}'
+            )
             return {
                 'ok': True,
                 'status': 'dry_run',
                 'configured': True,
                 'syncMode': cfg['sync_mode'],
+                'repoStrategy': repo_strategy,
                 'branch': cfg['branch'],
                 'timestamp': ts,
                 'commitHash': '',
                 'commitSubject': subject_line,
                 'commitMessage': commit_msg,
+                'tagName': planned_tag,
+                'wouldCreateTag': bool(planned_tag and not planned_tag_exists),
+                'unpushedCommitsCount': ahead_count,
                 'includedCount': len(included_map),
                 'excludedCount': total_excluded,
                 'excludedSensitiveCount': len(excluded_sensitive),
@@ -1375,43 +1708,47 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
                 'usedArchives': used_archives,
                 'skippedArchives': skipped_archives,
                 'changes': staged_changes,
-                'message': f'Deneme modu tamamlandı; güvenlik kapısı temiz. Commit özeti: {subject_line}',
+                'message': dry_summary_note,
             }
 
         pre_commit_head = _get_head_hash(cfg['work_dir'], env)
-        commit_proc = subprocess.run(
-            ['git', '-C', cfg['work_dir'], 'commit', '-F', '-'],
-            input=commit_msg,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if commit_proc.returncode != 0:
-            err_msg = _strip_control_chars(commit_proc.stderr or commit_proc.stdout)[:240]
-            _reset_worktree_safely(cfg['work_dir'], env)
-            is_gate = ('secret_blocked' in err_msg) or ('RULE_' in err_msg) or ('GÜVENLİK KAPISI' in err_msg)
-            return {
-                'ok': False,
-                'status': 'secret_blocked' if is_gate else 'error',
-                'configured': True,
-                'syncMode': cfg['sync_mode'],
-                'branch': cfg['branch'],
-                'timestamp': ts,
-                'commitHash': '',
-                'commitSubject': '',
-                'includedCount': len(included_map),
-                'excludedCount': total_excluded,
-                'excludedSensitiveCount': len(excluded_sensitive),
-                'message': f'Git commit başarısız: {err_msg}',
-            }
+        created_new_commit = False
+        if total_changes > 0:
+            commit_proc = subprocess.run(
+                ['git', '-C', cfg['work_dir'], 'commit', '-F', '-'],
+                input=commit_msg,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if commit_proc.returncode != 0:
+                err_msg = _strip_control_chars(commit_proc.stderr or commit_proc.stdout)[:240]
+                _reset_worktree_safely(cfg['work_dir'], env, is_root_repo=is_root_repo)
+                is_gate = ('secret_blocked' in err_msg) or ('RULE_' in err_msg) or ('GÜVENLİK KAPISI' in err_msg)
+                return {
+                    'ok': False,
+                    'status': 'secret_blocked' if is_gate else 'error',
+                    'configured': True,
+                    'syncMode': cfg['sync_mode'],
+                    'repoStrategy': repo_strategy,
+                    'branch': cfg['branch'],
+                    'timestamp': ts,
+                    'commitHash': '',
+                    'commitSubject': '',
+                    'includedCount': len(included_map),
+                    'excludedCount': total_excluded,
+                    'excludedSensitiveCount': len(excluded_sensitive),
+                    'message': f'Git commit başarısız: {err_msg}',
+                }
+            created_new_commit = True
 
         rev_proc = _run_git(cfg['work_dir'], ['rev-parse', '--short', 'HEAD'], env)
         commit_hash = rev_proc.stdout.strip()
 
         push_proc = _run_git(
             cfg['work_dir'],
-            ['push', 'origin', f"HEAD:refs/heads/{cfg['branch']}"],
+            ['push', remote_target, f"HEAD:refs/heads/{cfg['branch']}"],
             env,
             check=False,
             secret_values=secret_vals,
@@ -1421,15 +1758,17 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
                 push_proc.stderr or push_proc.stdout,
                 secret_values=secret_vals,
             )
-            # Push başarısız olduğunda yerel commit'i geri al ve checkpoint'i GÜNCELLEME
-            _rollback_unpushed_commit(cfg['work_dir'], pre_commit_head, env)
-            _append_safe_log(cfg['log_file'], err_code, {'rolledBackCommit': commit_hash})
+            # Push başarısız olduğunda yalnızca bu adımda oluşturulan yerel commit'i geri al ve checkpoint'i GÜNCELLEME
+            if created_new_commit:
+                _rollback_unpushed_commit(cfg['work_dir'], pre_commit_head, env, is_root_repo=is_root_repo)
+            _append_safe_log(cfg['log_file'], err_code, {'rolledBackCommit': commit_hash if created_new_commit else ''})
             return {
                 'ok': False,
                 'status': err_status,
                 'errorCode': err_code,
                 'configured': True,
                 'syncMode': cfg['sync_mode'],
+                'repoStrategy': repo_strategy,
                 'branch': cfg['branch'],
                 'timestamp': ts,
                 'commitHash': '',
@@ -1442,14 +1781,47 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
                 'message': friendly_msg,
             }
 
+        # Push başarıyla tamamlandı: semantik açıklamalı Git etiketi (vX.Y.Z) oluşturup gönder (--no-tag değilse)
+        if cfg.get('auto_tag'):
+            tag_res = _create_and_push_semantic_tag(
+                cfg['work_dir'],
+                remote_target,
+                project_version,
+                subject_line,
+                env,
+                secret_values=secret_vals,
+                runtime_secrets=runtime_secrets,
+            )
+        else:
+            tag_res = {
+                'tagName': '',
+                'tagStatus': 'disabled',
+                'tagOk': True,
+                'tagMessage': 'Otomatik etiketleme devre dışı (--no-tag).',
+            }
+
         # İşaretçiyi YALNIZCA push başarıyla tamamlandıktan sonra atomik güncelle
         if unsynced_entries:
             save_checkpoint(cfg['checkpoint_file'], unsynced_entries[-1], commit_hash=commit_hash)
+        elif checkpoint.get('lastSyncedSeq', 0) > 0 and not os.path.isfile(cfg['checkpoint_file']):
+            save_checkpoint(
+                cfg['checkpoint_file'],
+                {
+                    'seq': checkpoint['lastSyncedSeq'],
+                    'id': checkpoint.get('lastSyncedId') or format_entry_id(checkpoint['lastSyncedSeq']),
+                    'timestamp': checkpoint.get('lastSyncedTimestamp') or '',
+                    'source_file': checkpoint.get('lastSyncedSourceFile') or DEFAULT_ACTIVE_FILENAME,
+                },
+                commit_hash=commit_hash,
+            )
 
         _append_safe_log(cfg['log_file'], 'synced', {
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'commitHash': commit_hash,
             'commitSubject': subject_line,
+            'tagName': tag_res.get('tagName', ''),
+            'tagStatus': tag_res.get('tagStatus', ''),
             'added': len(staged_changes['added']),
             'modified': len(staged_changes['modified']),
             'deleted': len(staged_changes['deleted']),
@@ -1461,15 +1833,26 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'usedArchives': used_archives,
             'rotatedOnSync': rotated_on_sync,
         })
+        tag_suffix = ''
+        if tag_res.get('tagName') and tag_res.get('tagStatus') == 'pushed':
+            tag_suffix = f" [etiket: {tag_res['tagName']}]"
+        elif tag_res.get('tagName') and not tag_res.get('tagOk', True):
+            tag_suffix = f" [etiket uyarısı: {tag_res['tagName']}]"
         return {
             'ok': True,
             'status': 'synced',
             'configured': True,
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'branch': cfg['branch'],
             'timestamp': ts,
             'commitHash': commit_hash,
             'commitSubject': subject_line,
+            'tagName': tag_res.get('tagName', ''),
+            'tagStatus': tag_res.get('tagStatus', ''),
+            'tagOk': bool(tag_res.get('tagOk', True)),
+            'tagMessage': tag_res.get('tagMessage', ''),
+            'unpushedCommitsCount': ahead_count,
             'includedCount': len(included_map),
             'excludedCount': total_excluded,
             'excludedSensitiveCount': len(excluded_sensitive),
@@ -1478,7 +1861,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'usedArchives': used_archives,
             'skippedArchives': skipped_archives,
             'rotatedOnSync': rotated_on_sync,
-            'message': f'GitHub deposu güncellendi ({subject_line}).',
+            'message': f'GitHub deposu güncellendi ({subject_line}){tag_suffix}.',
         }
     except (OSError, ValueError, RuntimeError) as exc:
         safe_err = sanitize_git_output(str(exc), secret_values=secret_vals)
@@ -1489,6 +1872,7 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'errorCode': 'runtime_error',
             'configured': cfg['configured'],
             'syncMode': cfg['sync_mode'],
+            'repoStrategy': repo_strategy,
             'branch': cfg['branch'],
             'timestamp': ts,
             'commitHash': '',
@@ -1497,6 +1881,8 @@ def sync_to_github(root_dir=ROOT_DIR, env_file=None, dry_run=False, overrides=No
             'message': f'GitHub senkronizasyon hatası: {safe_err}',
         }
     finally:
+        if tmp_index_dir and os.path.isdir(tmp_index_dir):
+            shutil.rmtree(tmp_index_dir, ignore_errors=True)
         try:
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
         except OSError:
@@ -1555,6 +1941,7 @@ def main(argv=None):
     parser.add_argument('--ssh-key', default=None, help='0600 izinli SSH Deploy Key dosya yolu.')
     parser.add_argument('--ssh-known-hosts', default=None, help='Sabit GitHub SSH known_hosts dosyası.')
     parser.add_argument('--allow-local-remote', action='store_true', help='Yerel test bare Git deposunu kabul eder.')
+    parser.add_argument('--no-tag', action='store_true', help='Bu senkronizasyonda otomatik semantik Git etiketi (vX.Y.Z) oluşturmaz.')
     parser.add_argument('--dry-run', action='store_true', help='Commit ve push yapmadan güvenlik/değişiklik kontrolü yürütür.')
     parser.add_argument('--status', action='store_true', help='Gizli bilgi sızdırmadan senkronizasyon ve değişiklik günlüğü durumunu gösterir.')
     parser.add_argument('--audit-security', action='store_true', help='Çalışma dizininde hassas bilgi sızıntısı ve kapsam denetimi yürütür.')
@@ -1600,7 +1987,9 @@ def main(argv=None):
             ch = status.get('changelog') or {}
             print(
                 f"GitHub Senkron Durumu: {state_lbl} "
-                f"(mod: {status['syncMode']}, dal: {status['branch']}, hash: {status.get('repoObjectFormat', 'sha1')}, "
+                f"(mod: {status['syncMode']}, strateji: {status.get('repoStrategy', '-')}, "
+                f"dal: {status['branch']}, hash: {status.get('repoObjectFormat', 'sha1')}, "
+                f"etiket: {status.get('latestTag') or 'yok'}, kanca: {status.get('hooksPath') or '-'}, "
                 f"lisans: {status.get('licenseSpdx') or '-'}, kaynak: {status['configSource']})"
             )
             if status.get('publicRepoUrl'):
@@ -1645,12 +2034,15 @@ def main(argv=None):
         overrides['ssh_known_hosts'] = args.ssh_known_hosts
     if args.allow_local_remote:
         overrides['allow_local_remote'] = True
+    if args.no_tag:
+        overrides['no_tag'] = True
 
     result = sync_to_github(
         root_dir=ROOT_DIR,
         env_file=args.env_file,
         dry_run=args.dry_run,
         overrides=overrides,
+        no_tag=bool(args.no_tag),
     )
 
     if args.json:
@@ -1659,6 +2051,8 @@ def main(argv=None):
         print(f"[{result['timestamp']}] {result['message']}")
         if result.get('commitHash'):
             print(f"Commit: {result['commitHash']} — {result.get('commitSubject', '')}")
+        if result.get('tagName') and result.get('tagStatus') in ('pushed', 'exists'):
+            print(f"Etiket: {result['tagName']} ({result['tagStatus']})")
 
     status_val = result.get('status')
     if status_val in ('synced', 'noop', 'dry_run'):

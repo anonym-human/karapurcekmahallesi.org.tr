@@ -67,7 +67,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
    * (b) Uygulanan Çözüm: `site.title` kesin olarak `Karapürçek Mahallesi` yapıldı, Ankara/Altındağ/Karapürçek misyonu ve 6 değer çerçevesi metinlere işlendi, dosyalara kalıcı takip alanları eklendi ve `activities[]` şeması kuruldu (`V6.0.0`). */
   const DEFAULT_STATE = {
     __editorMeta: {
-      version: 'V9.9.1',
+      version: 'V9.10.0',
       savedAt: 0,
       revision: 0,
       activeTab: 'tab-dossiers',

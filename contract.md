@@ -1,6 +1,6 @@
 # Mimari Sözleşme (`contract.md`) — `karapurcekmahallesi.org.tr`
 
-- **Sürüm:** `V9.9.1` | **Lisans:** GNU GPL v3.0 (`LICENSE`) | **Açık Kaynak Depo:** `https://github.com/anonym-human/karapurcekmahallesi.org.tr` (SHA-1, `main`)
+- **Sürüm:** `V9.10.0` | **Lisans:** GNU GPL v3.0 (`LICENSE`) | **Açık Kaynak Depo:** `https://github.com/anonym-human/karapurcekmahallesi.org.tr` (SHA-1, `main`)
 - **Odak:** Ankara ili, Altındağ ilçesi, **Karapürçek Mahallesi** kent sorunları için kalıcı takip dosyaları ve yerel yurttaş aktiviteleri üreten **Çok Sayfalı Sıfır-JS (HTML5 + CSS3) Statik Site Üretici Editörü**.
 - **Rol:** Bu belge projenin tek doğruluk kaynağıdır (SSoT). Her kural mevcut kaynak kodla birebir doğrulanmıştır; uygulama değişikliği yapan ajanlar bu sözleşmeyi eşzamanlı güncel tutmak zorundadır.
 
@@ -41,28 +41,31 @@
 ### 3.1. Proje Dizin Haritası (Tek Sorumluluk)
 
 ```text
-/home/pc/Projects/karapurcekmahallesi.org.tr/
-├── Editör.html                 # Karanlık temalı stüdyo kabuğu (V9.9.1), 10 sekme ("Hassas Bilgiler" dâhil), 6+3 önizleme çubuğu, tek tık Yayınla, modallar, 36 defer betik
+karapurcekmahallesi.org.tr/
+├── Editör.html                 # Karanlık temalı stüdyo kabuğu (V9.10.0), 10 sekme ("Hassas Bilgiler" dâhil), 6+3 önizleme çubuğu, tek tık Yayınla, modallar, 36 defer betik
 ├── contract.md                 # Bağlayıcı mimari sözleşme (SSoT)
 ├── DEGISIKLIKLER.md            # Aktif değişiklik yorum günlüğü (100 KB eşiğinde atomik rotasyon)
 ├── Arşiv/Değişiklikler/        # 100 KB aşımında oluşan kronolojik arşiv dosyaları (.gitkeep ile korunur)
 ├── LICENSE                     # GNU GPL v3.0 lisans metni (başlangıç commit'i 169be27)
-├── README.md                   # Açık kaynak tanıtım, hızlı başlangıç ve çatallama rehberi
+├── README.md                   # Açık kaynak tanıtım, hızlı başlangıç, kanca/dal/CI akışı ve çatallama rehberi
+├── .gitattributes              # Satır sonu (LF), ikili medya kuralları ve `son-hal/** linguist-generated=true`
+├── .githooks/                  # Depoda takip edilen taşınabilir Git kancaları (`pre-commit`, `pre-push`, `0755`, `git rev-parse --show-toplevel`, `core.hooksPath`)
+├── .github/workflows/ci.yml    # Sıfır harici bağımlılıklı GitHub Actions CI (`py_compile`, config, güvenlik, changelog, `son-hal/` Zero-JS, `.gitattributes`/`.githooks`/`LICENSE`)
 ├── otomasyon-ayarlari.json     # GitHub'da takip edilen kamusal otomasyon yapılandırması (`kpm-automation-config/v1`; `public` senkron, `sensitive` daima boş `""`)
 ├── otomasyon-ayarlari.yerel.json # (Yalnız yerel, `.gitignore` + `0600`) Hassas bilgiler ve yerel ayarlar — GitHub'a ASLA gönderilmez
 ├── automation_config.py        # Katmanlı yapılandırma birleştirici, fail-closed arındırılmış `public` senkron motoru, güvenli atomik `inject_local_sensitive_values` (0600, 11 alan doğrulamalı), sır parmak izi ve `***` maskeleme
 ├── .env.example                # Geriye dönük uyumlu yerel .env şablonu (sıfır gerçek sır)
 ├── .gitignore                  # Hassas dosya (`otomasyon-ayarlari.yerel.json`, `*.yerel.json`, `.env*`, anahtarlar) + dar çalışma artığı dışlaması
 ├── baslat.py                   # Python stdlib yerel HTTP sunucusu (127.0.0.1:8766), API'ler (`/api/automation-config/{status,init,sync,inject}`, `/api/publish` dâhil), `***` yanıt/log maskelemesi ve `/son-hal/` Zero-JS sunumu
-├── publish_pipeline.py         # Tek tık tam otomatik yayın hattı (`dry-run` destekli: Yapılandırma/Güvenlik Kapısı -> Derleme -> Sunucu -> Cloudflare -> Sürüm numaralı GitHub + rollback)
+├── publish_pipeline.py         # Tek tık tam otomatik yayın hattı (`dry-run` + `--no-tag` destekli: Yapılandırma/Güvenlik Kapısı -> Derleme -> Sunucu -> Cloudflare -> Sürüm numaralı & etiketli GitHub + rollback)
 ├── cloudflare_purge.py         # Python stdlib Cloudflare API v4 Purge Everything modülü ve CLI (`automation_config` entegreli)
 ├── changelog_manager.py        # DEGISIKLIKLER.md yazıcı, 100 KB atomik döndürücü, checkpoint ve seçici arşiv okuyucu
 ├── sync_security.py            # Hassas dosya/içerik/yapısal `otomasyon-ayarlari.json`/çalışma zamanı sır parmak izi tarayıcı, `son-hal/` Zero-JS denetçisi
-├── github_repo_bridge.py       # SHA-1 .git algılama, uzak tarihçe uzlaştırma (sıfır --force), sızıntısız SSH/HTTPS kimlik ortamı (`***` maskeli)
-├── github_sync.py              # Değişiklik günlüğü + `automation_config` entegreli, sürüm numaralı (`VX.Y.Z — <özet>`), düşük RAM, kilitli GitHub senkron motoru
-├── yayinla.sh                  # CLI yayın: `automation_config` güvenlik kapısı + Zero-JS kontrol + rsync -> Cloudflare Purge -> sürüm numaralı GitHub Sync
+├── github_repo_bridge.py       # SHA-1 .git algılama, kök `.git` & izole çalışma deposu uzlaştırma (sıfır `--force`), taşınabilir `.githooks/` (`--install-hooks` -> `core.hooksPath`), sızıntısız SSH/HTTPS kimlik ortamı (`***` maskeli)
+├── github_sync.py              # `project` modunda tek kaynak kök `.git` (geçici indeksli dry-run, tahribatsız `reset --mixed`), `static-site` modunda izole çalışma dizini, sürüm numaralı (`VX.Y.Z — <özet>`) ve semantik etiketli (`vX.Y.Z`, `--no-tag`) GitHub senkron motoru
+├── yayinla.sh                  # CLI yayın: `automation_config` güvenlik kapısı + Zero-JS kontrol + rsync -> Cloudflare Purge -> sürüm numaralı & etiketli GitHub Sync (`--no-tag` destekli)
 ├── assets/                     # Editör + site marka varlıkları (logo.{png,webp}, favicon.ico, favicon-{16,32,48}x*.png, apple-touch-icon.png)
-├── değerliler/Karapürçek.jpeg  # Orijinal kaynak amblem (1792x2400, salt-okunur korunur)
+├── değerliler/Karapürçek.webp  # Optimize edilmiş kaynak amblem (1792x2400 WebP, ~52 KB, salt-okunur korunur)
 ├── kayıtlar/                   # Hafif zaman damgalı JSON anlık kayıtlar (kayit_YYYY-AA-GG_SS-DD-sn.json)
 ├── son-hal/                    # "Son Hal Test" / "Yayınla" temiz Zero-JS statik site çıktısı (varsayılan 25 dosya)
 ├── deploy/debian13/            # 512 MB RAM Debian 13 (Rock Pi S D4) şablonları: nginx-512mb.conf, nginx-site.conf.template,
@@ -96,7 +99,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 
 ### 3.3. Modül Sorumluluk Sınırları ve Temel İhracatlar
 
-- **`core/namespace.js`:** `window.KarapurcekStudio` (`KS`), `KS.registerModule(id, factory)`, `KS.exportGlobals(map)` (`KS.api` + `window` köprüsü), `KS.config` (`EDITOR_VERSION: 'V9.9.1'`, `NEWS_SUMMARY_MAX_LENGTH: 300`, depolama anahtarları), `KS.ui`, `KS.persistence` (`publishStatus`, `automationConfigStatus`, `lastPublishResult` dâhil).
+- **`core/namespace.js`:** `window.KarapurcekStudio` (`KS`), `KS.registerModule(id, factory)`, `KS.exportGlobals(map)` (`KS.api` + `window` köprüsü), `KS.config` (`EDITOR_VERSION: 'V9.10.0'`, `NEWS_SUMMARY_MAX_LENGTH: 300`, depolama anahtarları), `KS.ui`, `KS.persistence` (`publishStatus`, `automationConfigStatus`, `lastPublishResult` dâhil).
 - **`core/utils.js`:** `escapeHtml`, `sanitizeStaticMediaSrc`, `sanitizeExternalUrl`, `sanitizePublicRepoUrl`, `sanitizeEmailAddress`, `normalizeContactPhone` (`display`/`digits`/`e164`/`whatsappHref`/`telegramHref`/`signalHref`), `safeJsonForScript`, önizleme sayfa/rota doğrulayıcıları (`isValidPreviewPage`, `isDossierPreviewPage`, `isActivityPreviewPage`, `isNewsPreviewPage`, `isValidPreviewAnchor`, `resolveRouteTokenToPreviewTarget`), Türkçe slug/arama (`toTrLower`, `slugifyTurkish`, `ensureUniqueSlug`, `normalizeSingleWordCategory`), `getNewsSummaryMaxLength`, `validateNewsSummaries`, takvim doğrulamalı tarih yardımcıları (`isValidCalendarDate`, `formatTurkishDate`, `parseTurkishDateToIso`, `formatIsoDateTimeTr`, `sortTimelineEntriesDesc`), `showToast`, `showConfirmModal`/`closeConfirmModal`.
 - **`core/record-summary.js`:** `"Açık Kayıt Özeti"` SSoT motoru (`computeOpenRecordSummary`, `syncOpenRecordSummary`, `renderEditorOpenRecordSummaryHtml`, `refreshEditorOpenRecordSummaryDom`). Yalnız `dossiers[]` ve `activities[]` kayıtlarından `dossierCount`, `timelineCount`, `activityCount`, `lastUpdatedIso`, `lastUpdatedDisplay` hesaplar (`news[]` dâhil değildir; 0 kayıtta `00 / 00 / 00 / —`).
 - **`core/csv-observation-importer.js`:** Yalnız editör katmanında çalışır. Çevrimdışı, izleyicisiz RFC-4180 CSV/TSV ayrıştırıcı (`parseDelimitedTable`) ve PII sütun/satır-içi temizleyici (`redactInlinePii`, `parseAndFilterObservationsFromTable`) sunar.
@@ -172,7 +175,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 ```json
 {
   "__editorMeta": {
-    "version": "V9.9.1", "savedAt": 0, "revision": 0,
+    "version": "V9.10.0", "savedAt": 0, "revision": 0,
     "activeTab": "tab-dossiers", "currentPreviewPage": "dosya-masasi",
     "currentPreviewAnchor": "", "viewport": "desktop"
   },
@@ -329,15 +332,30 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
   ```
 - **Şema (`KPM-CHANGELOG-FORMAT: v1`):** `<!-- KPM-ENTRY-START id="CHG-000001" seq="1" version="VX.Y.Z" timestamp="YYYY-MM-DDTHH:MM:SSZ" kind="..." author="..." -->` … `<!-- KPM-ENTRY-END id="CHG-000001" -->`.
 - **100 KB (`MAX_ACTIVE_CHANGELOG_BYTES = 102400`) Atomik Rotasyon:** Eşik aşılacaksa (en az 1 kayıt varken) dosya `fsync` + mevcut dosyayı ezmeyen özel yazım ile `Arşiv/Değişiklikler/NNNN_degisiklikler_YYYYMMDDTHHMMSSZ_CHG-XXXXXX_CHG-YYYYYY.md` altına taşınır ve temiz `DEGISIKLIKLER.md` `os.replace` ile açılır.
-- **Deterministik İşaretçi & Seçici Arşiv Okuma (`collect_unsynced_entries`):** Son senkronize edilen kayıt `<work_dir>.checkpoint.json` (`lastSyncedSeq`/`Id`/`Timestamp`/`SourceFile`/`lastCommitHash`/`syncedAt`) ve commit altbilgisindeki `Sync-Last-Entry-Id: CHG-XXXXXX` ile izlenir. Önce yalnız `DEGISIKLIKLER.md` okunur; rotasyon yaşanmışsa `Arşiv/Değişiklikler/` en yeniden en eskiye taranıp `last_seq <= lastSyncedSeq` dosyaları hiç açılmadan atlanır. İşaretçi **yalnızca `git push` başarısında** güncellenir; push hatasında yerel commit geri alınır (`_rollback_unpushed_commit`).
+- **Deterministik İşaretçi & Seçici Arşiv Okuma (`collect_unsynced_entries`):** Son senkronize edilen kayıt `project` modunda `.git/kpm-github-sync.checkpoint.json` (izole `static-site` modunda `<work_dir>.checkpoint.json`; `lastSyncedSeq`/`Id`/`Timestamp`/`SourceFile`/`lastCommitHash`/`syncedAt`) ve commit altbilgisindeki `Sync-Last-Entry-Id: CHG-XXXXXX` ile izlenir. Önce yalnız `DEGISIKLIKLER.md` okunur; rotasyon yaşanmışsa `Arşiv/Değişiklikler/` en yeniden en eskiye taranıp `last_seq <= lastSyncedSeq` dosyaları hiç açılmadan atlanır. İşaretçi **yalnızca `git push` başarısında** güncellenir; push hatasında yerel commit geri alınır (`_rollback_unpushed_commit` — kök `.git` modunda tahribatsız `reset --mixed`, izole modda temiz geri alma).
 
-### 8.4. GitHub Depo Köprüsü, Çıkış Kodları ve Sızıntı Güvenlik Kapısı (`github_repo_bridge.py`, `github_sync.py`, `sync_security.py`)
+### 8.4. Git Mimarisi, Dal/Etiket Politikası, Taşınabilir Kancalar, CI ve Sızıntı Güvenlik Kapısı
 
-- **Commit Konu Standardı (`github_sync.py` + `publish_pipeline.py`):** GitHub'a gönderilen her commit konu satırı `VX.Y.Z — <bu güncellemede nelerin yapıldığına dair net Türkçe özet>` biçiminde üretilir; böylece GitHub dosya listesinde güncellenen her dosya sürüm numarası ve değişiklik açıklamasıyla görünür. Tek tık **Yayınla** sırasında bekleyen günlük kaydı yoksa patch sürümü otomatik artırılır, `DEGISIKLIKLER.md` kaydı üretilir ve push başarısızlığında atomik olarak geri alınır.
-- **Depo & Modlar:** Yerel SHA-1 `.git` (`origin`) otomatik algılanır; uzak `origin/<branch>` geçmişi `reconcile_worktree_with_remote()` ile uzlaştırılır (asla `--force` kullanılmaz). Varsayılan `project` modu hassas dosyalar ve dar çalışma artıkları dışındaki tüm açık kaynak dosyaları senkronize eder; `static-site` modu Debian 13 web kökünü (`LICENSE` korunarak) yansıtır.
+- **Tek Kaynak Kök `.git` vs. İzole Çalışma Dizini (`github_sync.py` + `github_repo_bridge.py`):**
+  - **`project` Modu (Yerel Geliştirme & Editör Tek Tık "Yayınla"):** Proje kökünde `.git` mevcutken tek doğruluk kaynağı olarak doğrudan **kök `.git` deposu** kullanılır (`repoStrategy: "root_git"`, kilit `.git/kpm-github-sync.lock`, işaretçi `.git/kpm-github-sync.checkpoint.json`); ikinci `.github-sync-work/.git` deposu oluşturulmaz ve çift depo ayrışması doğmaz. `dry-run` geçici `GIT_INDEX_FILE` ile gerçek `.git/index` ve çalışma ağacına dokunmadan çalışır; uzlaştırma yalnız tahribatsız `merge --ff-only` dener; push hatası veya güvenlik engelinde yalnız `reset --mixed` ile yerel çalışma dosyaları korunarak geri alınır.
+  - **`static-site` Modu (Debian 13 Sunucu — `/var/www/<alan>/html`):** Kökte `.git` bulunmayan sunucu web kökleri için izole çalışma dizini (`/var/lib/static-sites-sync/<alan>/repo` veya özel `--work-dir`) ve `LICENSE` koruma kuralları aynen sürer.
+- **Commit Konu Standardı ve Atomik Commit Kuralı:**
+  - Geliştirme/bakım çalışmalarında **her `CHG-XXXXXX` / mantıksal değişiklik = tek atomik commit** kuralı uygulanır.
+  - Editörde tek tık **"Yayınla"** (`publish_pipeline.py` / `github_sync.py`) akışı doğrudan `main` üzerinde sürtünmesiz çalışır; her yayında `VX.Y.Z — <bu güncellemede nelerin yapıldığına dair net Türkçe özet>` başlığıyla tek atomik commit üretir (bekleyen günlük kaydı yoksa patch sürümünü otomatik artırır, push başarısızlığında atomik geri alır; yerelde zaten commit'lenmiş bekleyen commit'ler varsa sürümü gereksiz artırmadan push eder).
+- **Otomatik Semantik Açıklamalı Git Etiketleri (`vX.Y.Z`):**
+  - Sürümler açıklamalı etiket (`git tag -a vX.Y.Z -m "..."`) ile işaretlenir. `github_sync.py` ve `publish_pipeline.py`, `project` modunda `git push` başarıyla tamamlandıktan sonra ilgili `vX.Y.Z` etiketi yerelde/uzakta yoksa otomatik oluşturup gönderir (`otomasyon-ayarlari.json` `autoTagReleases: true`). Mevcut etiketlerin üzerine asla yazılmaz; etiket gönderimi başarısız olursa yeni yerel etiket `git tag -d` ile temizce geri alınır. `--no-tag` (CLI / `./yayinla.sh` / API `noTag: true`) bayrağı etiketlemeyi isteğe bağlı kapatır.
+- **Hafif Dal (`Branch`) Politikası:**
+  - `main`: Daima temiz, güvenlik kapısından geçmiş ve yayınlanabilir ana dal (Editör tek-tık **"Yayınla"** bu dal üzerinde doğrudan çalışır; başka daldayken `wrong_branch` ile fail-closed durur).
+  - Geliştirme ve bakım işleri kısa ömürlü `feat/<kisa-ad>`, `fix/<kisa-ad>`, `chore/<kisa-ad>` dallarında yürütülür, doğrulandıktan sonra `main`'e temiz birleştirilir ve geçici dal silinir.
+  - Uzak geçmiş (`169be27` dâhil) asla `--force` veya `--force-with-lease` ile ezilmez.
+- **Yerel Commit Yazar Kimliği:** Proje yerelinde (`git config --local user.name` / `user.email`) `Müstakil <pure@etik.com>` kimliği `otomasyon-ayarlari.json` (`gitAuthorName` / `gitAuthorEmail`) ile eşitlenir; küresel `~/.gitconfig` değiştirilmez.
+- **Taşınabilir `.githooks/`, `.gitattributes` ve Sıfır Bağımlılıklı GitHub Actions CI:**
+  - `.githooks/pre-commit` ve `.githooks/pre-push` (`0755`) depoda takip edilir ve `ROOT="$(git rev-parse --show-toplevel)"` kullanır (sıfır sabit yerel yol). `python3 github_repo_bridge.py --install-hooks` komutu `git config --local core.hooksPath .githooks` ayarlar, `0755` iznini doğrular ve `.git/hooks/` altındaki eski sabit yollu yetim kancaları temizler.
+  - `.gitattributes`: `* text=auto eol=lf`, `*.sh`/`*.py` için `text eol=lf`, ikili görseller (`*.png`, `*.jpg`, `*.jpeg`, `*.webp`, `*.ico`) için `binary` ve `son-hal/** linguist-generated=true`.
+  - `.github/workflows/ci.yml`: Yalnızca Python stdlib + bash ile `push` ve `pull_request` tetikleyicisinde tüm `.py` dosyalarında `py_compile`, `automation_config.py --validate`, `github_sync.py --audit-security`, `changelog_manager.py verify`, `son-hal/` %100 Zero-JS doğrulaması, `.gitattributes`/`.githooks/` taşınabilirlik ve `LICENSE` (GNU GPL v3.0) bütünlük denetimini yürütür.
 - **Kimlik Doğrulama:** Repo veya remote URL içinde sır tutulmaz. Sırasıyla `0600` SSH Deploy Key (`GITHUB_SYNC_SSH_KEY_PATH` / `GIT_SSH_COMMAND`), yerel SSH ajanı veya HTTPS için yalnızca alt süreç ortamında `GIT_CONFIG_COUNT` ile çalışan bellek içi belirteç (`GITHUB_SYNC_TOKEN`/`GITHUB_TOKEN`/`GH_TOKEN`) kullanılır; çıktılar `sanitize_git_output()` ile maskelenir.
-- **Çıkış Kodları (`github_sync.py`):** `0` (`synced`/`noop`), `2` (`error`), `3` (`skipped`), `4` (`secret_blocked` — çalışma ağacı geri alınır), `5` (`lock_timeout`), `6` (`auth_required`), `7` (`conflict`).
-- **Çok Katmanlı Otomasyon Yapılandırması ve Sızıntı Engelleme (`automation_config.py` + `.gitignore` + `sync_security.py` + `.git/hooks/pre-commit`/`pre-push`):**
+- **Çıkış Kodları (`github_sync.py`):** `0` (`synced`/`noop`), `2` (`error`), `3` (`skipped`), `4` (`secret_blocked` — kök modda `reset --mixed` ile çalışma dosyaları korunur), `5` (`lock_timeout`), `6` (`auth_required`), `7` (`conflict`).
+- **Çok Katmanlı Otomasyon Yapılandırması ve Sızıntı Engelleme (`automation_config.py` + `.gitignore` + `sync_security.py` + `.githooks/pre-commit`/`pre-push`):**
   - **Katmanlı Şema (`kpm-automation-config/v1`):** GitHub'da takip edilen `otomasyon-ayarlari.json` tüm hassas olmayan (`public`) ayarları ve boş (`""`) `sensitive` şemasını taşır. Gerçek gizli bilgiler yalnızca `.gitignore` + `0600` korumalı `otomasyon-ayarlari.yerel.json` dosyasında tutulur. Birleştirme önceliği: `os.environ` > `otomasyon-ayarlari.yerel.json` > geriye dönük uyumlu `.env` > `otomasyon-ayarlari.json` > varsayılanlar. Her **Yayınla** ve GitHub senkronizasyonu öncesinde yerel `public` değişiklikleri sır taramasından geçirilerek atomik biçimde `otomasyon-ayarlari.json` dosyasına eşitlenir (`sensitive` daima `""`).
   - **Engellenen Hassas Dosyalar:** `otomasyon-ayarlari.yerel.json`, `otomasyon-ayarlari.*.yerel.json`, `*.yerel.json`, `.env`, `.env.*`, `*.env` (`.env.example` ve `deploy/debian13/github-sync.env.example` hariç), `*.secret(s)`, `*.key`, `*.pem`, `*.p8`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.kdbx`, `*.pkcs12`, `*.ppk`, `*.token`, `*.pat`, `*.cookie(s)`, `*.gpg`, `*.pgp`, `*.ovpn`, `id_{rsa,ed25519,ecdsa,dsa}*`, `*deploy_{ed25519,rsa,ecdsa}*`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.dockercfg`, `.htpasswd`, `.ftpconfig`, `sftp-config.json`, `cookies.*`, `session(s).json`, `auth.json`, `token(s).json`, `oauth.json`, `credentials.json`, `secret(s).{json,yaml,yml,toml,ini}`.
   - **Engellenen İçerikler (`exit 4` / `secret_blocked`, tüm uyarı/log/API yanıtlarında `***` maskeli):** Takip edilen `otomasyon-ayarlari.json` içinde herhangi bir dolu `sensitive` alanı (`RULE_TRACKED_CONFIG_SECRET`), yerel gizli dosyadaki aktif sır değerlerinin herhangi bir takip edilen dosyada, commit mesajında veya `son-hal/` statik çıktısında birebir eşleşmesi (`RULE_RUNTIME_SECRET_LEAK`), GitHub PAT/OAuth, `BEGIN ... PRIVATE KEY`, AWS/GCP/AI/Slack/Stripe/SendGrid anahtarları, JWT, Bearer/Cookie başlıkları, kimlikli URL, `.env`/KV sır atamaları, commit mesajında dahili IP/yerel sunucu yolu ve `son-hal/` Zero-JS ihlalleri.
@@ -354,7 +372,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 3. **Modal Z-Index Katmanı:** `#confirmModal` mutlaka `z-index: 1500` kalmalıdır; aksi halde `#savesHistoryModal` (`z-index: 1000`) arkasında kalarak tıklanamaz (`ELEMENT_OCCLUDED`).
 4. **Önizleme `iframe` İzolasyonu:** `#livePreviewFrame` daima `sandbox="allow-scripts"` (`allow-same-origin` **olmadan**) çalışır. Üst pencere yalnızca `ev.source === frame.contentWindow`, `ev.origin === 'null'` ve `routeTable.byFilename` doğrulamasından geçen `kpm-preview-navigate` mesajlarını kabul eder.
 5. **Yerel Testte Otomatik GitHub Sync Tuzağı:** Proje kökünde `.git` `origin` bağlı olduğundan `github_sync.py` varsayılan olarak `enabled=True` ve `auto_sync_on_export=True` döner. İzole yerel tarayıcı testinde "Son Hal Test" çağrısının uzak Git isteği başlatmaması için sunucuyu `GITHUB_SYNC_AUTO_ON_EXPORT=false` ile başlatın.
-6. **`sync_security.py` Kod İçi Yanlış Pozitif Tuzağı:** `.py`/`.js` içinde `auth_token = "..."` gibi sır anahtar kelimesiyle eşleşen düz atamalar `.git/hooks/pre-commit` (`--scan-staged`) ve `pre-push` (`--scan-push`) kancalarında `RULE_ENV_SECRET_ASSIGN` / `RULE_SENSITIVE_KV_*` tetikleyebilir.
+6. **`sync_security.py` Kod İçi Yanlış Pozitif Tuzağı:** `.py`/`.js` içinde `auth_token = "..."` gibi sır anahtar kelimesiyle eşleşen düz atamalar `.githooks/pre-commit` (`--scan-staged`) ve `pre-push` (`--scan-push`) kancalarında `RULE_ENV_SECRET_ASSIGN` / `RULE_SENSITIVE_KV_*` tetikleyebilir.
 7. **`openRecordSummary` Kapsam Farkı:** `computeOpenRecordSummary` (`record-summary.js`) ve `resolveLatestIsoDate` yalnızca `dossiers[]` + `activities[]` verilerini okur (`news[]` dâhil değildir); haber tarihleri `seo-builder.js` içinde `newsLastmod` olarak ayrı hesaplanır.
 8. **İç İçe Editör Koruması:** `app.js` içindeki `isNestedInsideEditorStudio()` editörün önizleme `iframe`'i içinde yanlışlıkla tekrar başlamasını engeller.
 
@@ -365,7 +383,8 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 GITHUB_SYNC_AUTO_ON_EXPORT=false python3 baslat.py --port 8766 --no-browser
 # Editör: http://127.0.0.1:8766/Edit%C3%B6r.html  |  Statik çıktı: http://127.0.0.1:8766/son-hal/index.html
 
-# 2. Otomasyon yapılandırması, güvenlik, kapsam, yayın durumu ve Zero-JS denetimi
+# 2. Taşınabilir kanca kurulumu, yapılandırma, güvenlik, kapsam, yayın durumu ve Zero-JS denetimi
+python3 github_repo_bridge.py --install-hooks
 python3 automation_config.py --validate
 python3 github_sync.py --audit-security
 python3 github_sync.py --status

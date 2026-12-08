@@ -32,7 +32,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-site', function (KS) {
         <img class="studio-logo-preview-img" src="${escapeHtml(logoPreviewUri)}" alt="Karapürçek Mahallesi sınır çizgisi ve büyüteç logosu" width="52" height="52">
         <div class="studio-logo-preview-meta">
           <strong>Aktif Site Logosu &amp; Favicon (assets/logo.png · assets/logo.webp · assets/favicon.ico)</strong>
-          <span>değerliler/Karapürçek.jpeg tabanlı uyarlanmış amblem — favicon, üst/alt bilgi, Open Graph kartı ve Microdata çıktısında aktif.</span>
+          <span>değerliler/Karapürçek.webp tabanlı uyarlanmış amblem — favicon, üst/alt bilgi, Open Graph kartı ve Microdata çıktısında aktif.</span>
         </div>
       </div>
       <div id="editorOpenRecordSummary" class="editor-summary-card" aria-live="polite">

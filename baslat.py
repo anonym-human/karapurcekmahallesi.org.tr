@@ -49,6 +49,7 @@ from cloudflare_purge import (
     purge_everything as cf_purge_everything,
 )
 from github_sync import (
+    detect_project_version,
     get_github_sync_status,
     load_github_sync_config,
     sync_to_github,
@@ -927,6 +928,7 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
                 skip_cloudflare_purge=bool(body.get('skipCloudflarePurge')),
                 skip_github_sync=bool(body.get('skipGithubSync')),
                 dry_run=is_dry_run,
+                no_tag=bool(body.get('noTag')),
             )
             stages = pub_result.get('stages') or {}
             if not is_dry_run:
@@ -949,7 +951,7 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             body = self._read_json_post_body()
             if body is None:
                 return
-            gh_result = sync_to_github()
+            gh_result = sync_to_github(no_tag=bool(body.get('noTag')))
             _set_last_github_sync(gh_result)
             st_val = gh_result.get('status')
             http_out = 400 if st_val == 'secret_blocked' else (502 if st_val in ('error', 'lock_timeout') else 200)
@@ -1029,7 +1031,7 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
                         'message': 'GITHUB_SYNC_AUTO_ON_EXPORT=false nedeniyle Son Hal Test sonrası senkron atlandı.',
                     }
                 else:
-                    gh_result = sync_to_github()
+                    gh_result = sync_to_github(no_tag=bool(body.get('noTag')))
                     _set_last_github_sync(gh_result)
 
                 self._send_json(200, {
@@ -1234,7 +1236,8 @@ def main():
         if (gh_status['enabled'] and gh_status['configured'])
         else f'Yapılandırılmadı ({LOCAL_CONFIG_FILENAME} veya Debian 13 ile etkinleştirilebilir)'
     )
-    print(f'{site_domain} Editör Sunucusu (V9.9.0 • 512 MB RAM profili) çalışıyor: {editor_url}')
+    app_ver = detect_project_version(ROOT_DIR)
+    print(f'{site_domain} Editör Sunucusu ({app_ver} • 512 MB RAM profili) çalışıyor: {editor_url}')
     print(f'Otomasyon Yapılandırması (/api/automation-config/status, /inject): {ac_label}')
     print(f'Kayıt klasörü (/api/saves): {saves_real}')
     print(f'Son Hal Test klasörü (/api/export-son-hal): {son_hal_real}')

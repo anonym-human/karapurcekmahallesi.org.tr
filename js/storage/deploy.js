@@ -194,7 +194,7 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
       }
 
       const pubStat = KS.persistence.publishStatus || {};
-      const nextVerLabel = pubStat.nextPublishVersion || KS.config.EDITOR_VERSION || 'V9.9.1';
+      const nextVerLabel = pubStat.nextPublishVersion || KS.config.EDITOR_VERSION || 'V9.10.0';
       updatePublishLiveFeedback(
         'working',
         isDryRun
@@ -266,7 +266,10 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
 
       const tone = data.overallStatus === 'success' ? 'success' : 'warning';
       const commitInfo = data.commitSubject ? (` • Commit: ${data.commitSubject}`) : '';
-      const finalMsg = (data.message || (isDryRun ? 'Deneme doğrulaması tamamlandı.' : 'Yayın tamamlandı.')) + commitInfo;
+      const tagInfo = (data.tagName && (data.tagStatus === 'pushed' || data.tagStatus === 'exists'))
+        ? (` • Etiket: ${data.tagName}`)
+        : '';
+      const finalMsg = (data.message || (isDryRun ? 'Deneme doğrulaması tamamlandı.' : 'Yayın tamamlandı.')) + commitInfo + tagInfo;
       updatePublishLiveFeedback(tone, finalMsg, {
         previewUrl: !isDryRun ? (data.previewUrl || '/son-hal/index.html') : ''
       });

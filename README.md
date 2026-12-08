@@ -20,23 +20,35 @@ Bu açık kaynak depo; **Ankara ili, Altındağ ilçesi, Karapürçek Mahallesi*
 - `baslat.py`: Yalnızca Python standart kütüphanesiyle çalışan yerel editör sunucusu (`/api/saves`, `/api/export-son-hal`, `/api/automation-config/*` [`/status`, `/init`, `/sync`, `/inject`], `/api/publish`, `/api/cloudflare/*`, `/api/github-sync/*`).
 - `publish_pipeline.py`: Editördeki tek tık **Yayınla** düğmesi ve CLI (`--dry-run` destekli) için Yapılandırma/Sızıntı Kapısı → Zero-JS derleme → otomatik sunucu dağıtımı → Cloudflare Purge → otomatik sürüm numaralı (`VX.Y.Z — <özet>`) GitHub gönderim hattı.
 - `yayinla.sh`: Tek komutla yapılandırma güvenlik kapısı → Zero-JS doğrulama → sunucu `rsync` aktarımı → Cloudflare `Purge Everything` → sürüm numaralı otomatik GitHub senkronizasyonu yürütür.
-- `github_sync.py` + `github_repo_bridge.py` + `sync_security.py` + `changelog_manager.py`: SHA-1 uyumlu, uzak geçmişi koruyan, hassas bilgi sızıntısını (`otomasyon-ayarlari.yerel.json`, `.env`, SSH anahtarları, token/parolalar ve çalışma zamanı sır parmak izleri) engelleyen ve `DEGISIKLIKLER.md` (100 KB `Arşiv/Değişiklikler/` rotasyonlu) yorumlarıyla otomatik commit/push yapan senkronizasyon motoru.
+- `github_sync.py` + `github_repo_bridge.py` + `sync_security.py` + `changelog_manager.py`: `project` modunda tek kaynak kök `.git` (Debian 13 `static-site` modunda izole çalışma dizini), SHA-1 uyumlu uzak tarihçe uzlaştırma (sıfır `--force`), otomatik açıklamalı semantik etiketleme (`vX.Y.Z`, `--no-tag` ve güvenli geri alma), taşınabilir `.githooks/` (`core.hooksPath`) ve `DEGISIKLIKLER.md` (100 KB `Arşiv/Değişiklikler/` rotasyonlu) senkronizasyon motoru.
+- `.githooks/`, `.gitattributes` ve `.github/workflows/ci.yml`: Sabit yerel yolsuz taşınabilir `pre-commit`/`pre-push` sızıntı güvenlik kancaları, satır sonu/ikili/`linguist-generated` kuralları ve sıfır harici bağımlılıklı GitHub Actions CI doğrulaması.
 - `deploy/debian13/`: 512 MB RAM Debian 13 (Rock Pi S D4) sunucuları için Nginx, `cloudflared` ve `systemd` (`site-github-sync@.path`/`.service`) şablonları.
 - `contract.md`: Projenin bağlayıcı mimari sözleşmesi (Single Source of Truth).
 
 ## Hızlı Başlangıç
 
 ```bash
-# Yerel editör sunucusunu başlatır (ek bağımlılık gerektirmez; otomasyon-ayarlari.yerel.json yoksa 0600 ile oluşturur)
+# 1. Taşınabilir Git güvenlik kancalarını (.githooks/ -> core.hooksPath) etkinleştir
+python3 github_repo_bridge.py --install-hooks
+
+# 2. Yerel editör sunucusunu başlatır (ek bağımlılık gerektirmez; otomasyon-ayarlari.yerel.json yoksa 0600 ile oluşturur)
 python3 baslat.py
 
-# Otomasyon yapılandırması ve fail-closed sızıntı güvenlik kapısını doğrula
+# 3. Otomasyon yapılandırması, fail-closed sızıntı güvenlik kapısı ve değişiklik günlüğünü doğrula
 python3 automation_config.py --validate
 python3 github_sync.py --audit-security
+python3 changelog_manager.py verify
 
-# Canlı sunucuya ve GitHub'a dokunmadan uçtan uca deneme (dry-run) doğrulaması
+# 4. Canlı sunucuya ve GitHub'a dokunmadan uçtan uca deneme (dry-run) doğrulaması
 python3 publish_pipeline.py --dry-run
 ```
+
+## Hafif Dal, Atomik Commit, Etiketleme ve CI Politikası
+
+- **Ana Dal (`main`):** Her zaman temiz, güvenlik kapısından geçmiş ve yayınlanabilir durumdadır. Editördeki tek tık **Yayınla** akışı doğrudan `main` üzerinde manuel terminal angaryası olmadan çalışır.
+- **Kısa Ömürlü Çalışma Dalları:** Geliştirme ve bakım işleri `feat/<kisa-ad>`, `fix/<kisa-ad>` veya `chore/<kisa-ad>` dallarında yürütülüp doğrulandıktan sonra `main` dalına temiz biçimde birleştirilir ve çalışma dalı silinir.
+- **Atomik Commit ve Semantik Etiketler (`vX.Y.Z`):** Her `CHG-XXXXXX` / mantıksal değişiklik tek atomik commit olarak işlenir; yayın push'u başarıyla tamamlandığında açıklamalı semantik etiket (`vX.Y.Z`) otomatik oluşturulup gönderilir (`--no-tag` ile kapatılabilir; push hatasında yerel etiket/commit güvenle geri alınır).
+- **Sıfır Bağımlılıklı CI (`.github/workflows/ci.yml`):** Her `push` ve `pull_request` işleminde tüm Python dosyalarının sözdizimi (`py_compile`), fail-closed yapılandırma/güvenlik denetimi, `DEGISIKLIKLER.md` bütünlüğü, `son-hal/` %100 Zero-JS kuralı, `.gitattributes`/`.githooks/` taşınabilirliği ve GNU GPL v3.0 `LICENSE` doğrulaması otomatik çalışır.
 
 ## Güvenli Otomasyon Yapılandırması ve Tek Tık "Yayınla"
 

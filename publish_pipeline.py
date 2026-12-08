@@ -16,6 +16,7 @@ Sorumlulukları (Tek Sorumluluk / Single Responsibility):
 """
 
 import argparse
+import base64
 from datetime import datetime, timezone
 import json
 import os
@@ -63,6 +64,7 @@ from github_sync import (
     sync_to_github,
 )
 from sync_security import (
+    SON_HAL_BINARY_EXTS,
     audit_workspace_security,
     audit_zero_js_content,
     is_placeholder_value,
@@ -809,6 +811,27 @@ def get_publish_pipeline_status(root_dir=ROOT_DIR, env_file=None):
     }
 
 
+def _load_son_hal_files_from_disk(son_hal_dir):
+    """CLI `http_agent` dağıtımı için mevcut `son-hal/` dizininden güvenli dosya paketi listesi okur."""
+    base_real = os.path.realpath(son_hal_dir)
+    out = []
+    for dp, _, fns in os.walk(base_real, followlinks=False):
+        for fn in sorted(fns):
+            fp = os.path.join(dp, fn)
+            if os.path.islink(fp):
+                continue
+            rel = os.path.relpath(fp, base_real).replace(os.sep, '/')
+            _, ext = os.path.splitext(rel)
+            if ext.lower() in SON_HAL_BINARY_EXTS:
+                with open(fp, 'rb') as f:
+                    b64 = base64.b64encode(f.read()).decode('ascii')
+                out.append({'path': rel, 'content': b64, 'encoding': 'base64'})
+            else:
+                with open(fp, 'r', encoding='utf-8') as f:
+                    out.append({'path': rel, 'content': f.read()})
+    return out
+
+
 def _validate_bundle_in_memory(files_list, runtime_secrets=()):
     """Deneme (dry-run) modunda `files_list` paketinin yol, uzantı, magic-byte, Zero-JS ve sıfır-sır uyumunu SSoT olarak denetler."""
     validated = validate_son_hal_bundle(files_list, runtime_secrets=runtime_secrets)
@@ -828,6 +851,7 @@ def run_full_publish_pipeline(
     skip_cloudflare_purge=False,
     skip_github_sync=False,
     dry_run=False,
+    no_tag=False,
     github_overrides=None,
 ):
     """Tek tıkla uçtan uca otomatik yayın: Yapılandırma & Güvenlik Kapısı -> Derleme -> Sunucu -> Cloudflare -> Sürüm Numaralı GitHub."""
@@ -1143,7 +1167,8 @@ def run_full_publish_pipeline(
             server_stage = _deploy_via_ssh_rsync(son_hal_target, server_cfg)
             server_stage['configured'] = True
         elif server_cfg['mode'] == 'http_agent':
-            server_stage = _deploy_via_http_agent(files_list, server_cfg['agentUrl'], server_cfg['_agentCred'])
+            agent_files = files_list if files_list is not None else _load_son_hal_files_from_disk(son_hal_target)
+            server_stage = _deploy_via_http_agent(agent_files, server_cfg['agentUrl'], server_cfg['_agentCred'])
             server_stage['configured'] = True
         elif server_cfg['mode'] == 'local_copy':
             server_stage = _deploy_via_local_copy(son_hal_target, server_cfg['localWebRoot'])
@@ -1183,10 +1208,13 @@ def run_full_publish_pipeline(
         else:
             cf_stage = cf_purge_everything(root_dir=root_dir, env_file=env_file)
 
-        # AŞAMA 4: Otomatik Sürüm Numaralı & Değişiklik Yorumlu GitHub Senkronizasyonu
+        # AŞAMA 4: Otomatik Sürüm Numaralı, Semantik Etiketli & Değişiklik Yorumlu GitHub Senkronizasyonu
         active_version = detect_project_version(root_dir)
         auto_bumped = False
-        gh_cfg = load_github_sync_config(root_dir=root_dir, env_file=env_file, overrides=github_overrides)
+        eff_gh_overrides = dict(github_overrides) if isinstance(github_overrides, dict) else {}
+        if no_tag:
+            eff_gh_overrides['no_tag'] = True
+        gh_cfg = load_github_sync_config(root_dir=root_dir, env_file=env_file, overrides=eff_gh_overrides)
         allow_auto_bump = bool((auto_status.get('publicSummary') or {}).get('autoBumpPatchIfNoChangelog', True))
 
         if skip_github_sync:
@@ -1197,6 +1225,8 @@ def run_full_publish_pipeline(
                 'version': active_version,
                 'commitHash': '',
                 'commitSubject': '',
+                'tagName': '',
+                'tagStatus': 'skipped',
                 'message': 'Bu işlem için GitHub yüklemesi atlandı.',
             }
         elif not gh_cfg['enabled'] or not gh_cfg['configured']:
@@ -1207,6 +1237,8 @@ def run_full_publish_pipeline(
                 'version': active_version,
                 'commitHash': '',
                 'commitSubject': '',
+                'tagName': '',
+                'tagStatus': 'skipped',
                 'message': gh_cfg['config_error'] or 'GitHub otomatik senkronizasyonu yapılandırılmadı.',
             }
         elif dry_run:
@@ -1214,8 +1246,9 @@ def run_full_publish_pipeline(
                 root_dir=root_dir,
                 env_file=env_file,
                 dry_run=True,
-                overrides=github_overrides,
+                overrides=eff_gh_overrides,
                 publish_note=_strip_ctrl(publish_note)[:120],
+                no_tag=bool(no_tag),
             )
             gh_stage['version'] = active_version
         else:
@@ -1223,7 +1256,8 @@ def run_full_publish_pipeline(
                 root_dir=root_dir,
                 env_file=env_file,
                 dry_run=True,
-                overrides=github_overrides,
+                overrides=eff_gh_overrides,
+                no_tag=bool(no_tag),
             )
             dry_status = dry_res.get('status')
             if dry_status == 'noop':
@@ -1237,9 +1271,19 @@ def run_full_publish_pipeline(
                 created_archives = []
                 pending_entries_count = int(dry_res.get('changelogEntriesCount') or 0)
                 staged_changes = dry_res.get('changes') or {}
+                total_staged_diff = (
+                    len(staged_changes.get('added') or [])
+                    + len(staged_changes.get('modified') or [])
+                    + len(staged_changes.get('deleted') or [])
+                )
                 clean_note = _strip_ctrl(publish_note)[:120]
 
-                if gh_cfg['sync_mode'] == 'project' and pending_entries_count == 0 and allow_auto_bump:
+                if (
+                    gh_cfg['sync_mode'] == 'project'
+                    and total_staged_diff > 0
+                    and pending_entries_count == 0
+                    and allow_auto_bump
+                ):
                     # Bekleyen günlük kaydı yok: otomatik yama sürümü + gerçek diff'ten Türkçe günlük kaydı üret
                     next_ver = bump_patch_version(active_version)
                     auto_meta = _build_auto_change_summary(root_dir, staged_changes, publish_note=clean_note)
@@ -1273,8 +1317,9 @@ def run_full_publish_pipeline(
                     root_dir=root_dir,
                     env_file=env_file,
                     dry_run=False,
-                    overrides=github_overrides,
+                    overrides=eff_gh_overrides,
                     publish_note=clean_note,
+                    no_tag=bool(no_tag),
                 )
                 gh_stage['version'] = active_version
                 if auto_bumped and not gh_stage.get('ok'):
@@ -1314,7 +1359,8 @@ def run_full_publish_pipeline(
         elif cf_warn:
             summary_parts.append('Cloudflare UYARI')
         if gh_status_val == 'synced':
-            summary_parts.append(f"GitHub {active_version} güncellendi")
+            tag_lbl = f" ({gh_stage['tagName']})" if gh_stage.get('tagName') and gh_stage.get('tagStatus') == 'pushed' else ''
+            summary_parts.append(f"GitHub {active_version}{tag_lbl} güncellendi")
         elif gh_status_val == 'dry_run':
             summary_parts.append(f"GitHub {active_version} deneme temiz")
         elif gh_status_val == 'noop':
@@ -1332,6 +1378,8 @@ def run_full_publish_pipeline(
             'autoBumpedVersion': auto_bumped,
             'commitHash': gh_stage.get('commitHash', ''),
             'commitSubject': gh_stage.get('commitSubject', ''),
+            'tagName': gh_stage.get('tagName', ''),
+            'tagStatus': gh_stage.get('tagStatus', ''),
             'indexPath': build_stage.get('indexPath', 'son-hal/index.html'),
             'previewUrl': build_stage.get('previewUrl', '/son-hal/index.html'),
             'fileCount': build_stage.get('fileCount', 0),
@@ -1360,6 +1408,7 @@ def main(argv=None):
     parser.add_argument('--status', action='store_true', help='Sır sızdırmadan yayın hazırlık durumunu gösterir.')
     parser.add_argument('--dry-run', action='store_true', help='Uzak sunucu/GitHub değiştirmeden uçtan uca doğrulama ve sızıntı kontrolü yürütür.')
     parser.add_argument('--github-only', action='store_true', help='Yalnızca sürüm numaralı otomatik GitHub senkronunu çalıştırır.')
+    parser.add_argument('--no-tag', action='store_true', help='GitHub senkronizasyonunda otomatik semantik Git etiketi (vX.Y.Z) oluşturmaz.')
     parser.add_argument('--note', default='', help='İsteğe bağlı kısa yayın güncelleme notu.')
     parser.add_argument('--json', action='store_true', help='Çıktıyı JSON biçiminde yazdırır.')
     args = parser.parse_args(argv)
@@ -1376,7 +1425,7 @@ def main(argv=None):
                 f"Sürüm: {st['currentVersion']} (sonraki otomatik: {st['nextPublishVersion']}) | "
                 f"Yapılandırma: {'Temiz' if ac.get('ok') else 'Uyarı/Engel'} ({ac.get('configSource', '-')}) | "
                 f"Sunucu: {'Hazır (' + srv['mode'] + ')' if srv['configured'] else 'Yapılandırılmadı'} | "
-                f"GitHub: {'Hazır (' + gh['branch'] + ')' if (gh['enabled'] and gh['configured']) else 'Devre Dışı'}"
+                f"GitHub: {'Hazır (' + gh['branch'] + ', ' + gh.get('repoStrategy', '-') + ')' if (gh['enabled'] and gh['configured']) else 'Devre Dışı'}"
             )
         return 0
 
@@ -1387,6 +1436,7 @@ def main(argv=None):
         skip_server_deploy=bool(args.github_only),
         skip_cloudflare_purge=bool(args.github_only),
         dry_run=bool(args.dry_run),
+        no_tag=bool(args.no_tag),
     )
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -1394,6 +1444,8 @@ def main(argv=None):
         print(f"[{res.get('timestamp', '')}] {res.get('message', '')}")
         if res.get('commitHash'):
             print(f"GitHub Commit: {res['commitHash']} — {res.get('commitSubject', '')}")
+        if res.get('tagName') and res.get('tagStatus') in ('pushed', 'exists'):
+            print(f"Git Etiketi: {res['tagName']} ({res['tagStatus']})")
 
     if res.get('overallStatus') == 'secret_blocked':
         return 4

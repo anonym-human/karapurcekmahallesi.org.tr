@@ -761,13 +761,23 @@ def verify_changelog_integrity(active_path, archive_dir, max_bytes=MAX_ACTIVE_CH
     }
 
 
+def default_checkpoint_path(root_dir=ROOT_DIR):
+    """Kök `.git` deposu için varsayılan checkpoint dosya yolunu (eski yola geri dönüşlü) döndürür."""
+    root_git_cp = os.path.join(root_dir, '.git', 'kpm-github-sync.checkpoint.json')
+    legacy_cp = os.path.join(root_dir, '.github-sync-work.checkpoint.json')
+    if os.path.isdir(os.path.join(root_dir, '.git')):
+        if os.path.isfile(root_git_cp) or not os.path.isfile(legacy_cp):
+            return root_git_cp
+    return legacy_cp
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description='Karapürçek Mahallesi — Aktif Değişiklik Yorum Dosyası ve 100 KB Arşiv Rotasyon Aracı.'
     )
     parser.add_argument('--active-file', default=os.path.join(ROOT_DIR, DEFAULT_ACTIVE_FILENAME))
     parser.add_argument('--archive-dir', default=os.path.join(ROOT_DIR, DEFAULT_ARCHIVE_REL_DIR))
-    parser.add_argument('--checkpoint-file', default=os.path.join(ROOT_DIR, '.github-sync-work.checkpoint.json'))
+    parser.add_argument('--checkpoint-file', default=default_checkpoint_path(ROOT_DIR))
     parser.add_argument('--max-bytes', type=int, default=MAX_ACTIVE_CHANGELOG_BYTES)
     parser.add_argument('--json', action='store_true', help='JSON çıktısı üretir.')
 

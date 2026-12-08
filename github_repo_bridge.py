@@ -104,6 +104,9 @@ def discover_local_git_repo(root_dir):
         'publicRepoUrl': '',
         'branch': '',
         'objectFormat': '',
+        'hooksPath': '',
+        'authorName': '',
+        'authorEmail': '',
         'hasLicense': has_license,
         'licenseSpdx': license_spdx,
         'hasReadme': has_readme,
@@ -146,6 +149,18 @@ def discover_local_git_repo(root_dir):
     obj_fmt = _query(['rev-parse', '--show-object-format'])
     if obj_fmt:
         info['objectFormat'] = _strip_ctrl(obj_fmt).lower()
+
+    hooks_path = _query(['config', '--local', '--get', 'core.hooksPath'])
+    if hooks_path:
+        info['hooksPath'] = _strip_ctrl(hooks_path)
+
+    author_name = _query(['config', '--local', '--get', 'user.name'])
+    if author_name:
+        info['authorName'] = _strip_ctrl(author_name)
+
+    author_email = _query(['config', '--local', '--get', 'user.email'])
+    if author_email:
+        info['authorEmail'] = _strip_ctrl(author_email)
 
     return info
 
@@ -329,27 +344,83 @@ def init_sha1_repo(work_dir, branch, env, run_git_fn):
     return 'sha1'
 
 
-def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_values=()):
+def reconcile_worktree_with_remote(
+    work_dir,
+    branch,
+    env,
+    run_git_fn,
+    secret_values=(),
+    is_root_repo=False,
+    remote_target='origin',
+):
     """Uzak depodaki başlangıç (`LICENSE`, `README.md`) ve mevcut geçmişi koruyarak eşitler.
 
+    [TESPİT EDİLEN SÜRÜM: V9.9.1] -> [DÜZELTİLEN SÜRÜM: V9.10.0]
+    [HATA NEDENİ] `project` modunda izole `.github-sync-work/.git` deposu kök `.git` ile aynı uzak depoyu paylaştığından geçmiş ayrışmasına yol açıyordu; kök `.git` üzerinde `checkout -B` ise yerel çalışma ağacını tehlikeye atardı.
+    [ÇÖZÜM VE ÖNLEM] `is_root_repo=True` modunda mevcut dal doğrulaması, tahribatsız `merge --ff-only` ve yerel ileri commit sayımı (`aheadCount`) eklendi; `--force` kesinlikle yasak kaldı.
+
     - Uzak dal henüz yoksa (boş depo) ilk commit akışına izin verir.
-    - Uzak dal varsa ve yerel `HEAD` yoksa `origin/<branch>` üzerine oturarak uzak geçmişi korur.
-    - Yerel `HEAD` uzak dalın gerisindeyse fast-forward ile günceller.
+    - `is_root_repo=True` iken yerel çalışma ağacı korunur: aktif dal `branch` değilse fail-closed durur,
+      gerideyse yalnızca tahribatsız `merge --ff-only` dener, ilerideyse `aheadCount` ile devam eder.
+    - `is_root_repo=False` (izole `static-site` / yedek çalışma deposu) iken `checkout -B` ile uzlaştırır.
     - İki geçmiş ayrışmışsa asla `--force` yapmadan `conflict` döndürür.
     """
+    target_remote = _strip_ctrl(remote_target) or 'origin'
+    if is_root_repo:
+        cur_branch_proc = run_git_fn(work_dir, ['symbolic-ref', '--short', 'HEAD'], env, check=False)
+        cur_branch = cur_branch_proc.stdout.strip() if cur_branch_proc.returncode == 0 else ''
+        if not cur_branch:
+            return {
+                'ok': False,
+                'status': 'conflict',
+                'errorCode': 'detached_head',
+                'message': (
+                    f"Yerel Git deposu ayrık HEAD (detached HEAD) durumunda. Otomatik yayın için '{branch}' dalına geçin."
+                ),
+            }
+        if cur_branch != branch:
+            return {
+                'ok': False,
+                'status': 'conflict',
+                'errorCode': 'wrong_branch',
+                'message': (
+                    f"Aktif yerel dal '{cur_branch}', ancak otomatik yayın dalı '{branch}' olarak ayarlı. "
+                    f"Çalışma dalını '{branch}' dalına birleştirip geçtikten sonra yeniden yayınlayın."
+                ),
+            }
+
+    def _empty_remote_result():
+        ahead_local = 0
+        if is_root_repo:
+            cnt_p = run_git_fn(work_dir, ['rev-list', '--count', 'HEAD'], env, check=False)
+            if cnt_p.returncode == 0 and cnt_p.stdout.strip().isdigit():
+                ahead_local = int(cnt_p.stdout.strip())
+        return {
+            'ok': True,
+            'remoteExists': False,
+            'reconciled': False,
+            'action': 'empty_remote',
+            'aheadCount': ahead_local,
+        }
+
+    remote_ref = (
+        f'refs/remotes/origin/{branch}'
+        if target_remote == 'origin'
+        else f'refs/kpm-sync-remote/{branch}'
+    )
     fetch_proc = run_git_fn(
         work_dir,
-        ['fetch', '--no-tags', 'origin', f'refs/heads/{branch}:refs/remotes/origin/{branch}'],
+        ['fetch', '--no-tags', target_remote, f'refs/heads/{branch}:{remote_ref}'],
         env,
         check=False,
     )
     if fetch_proc.returncode != 0:
         raw_err = (fetch_proc.stderr or fetch_proc.stdout or '').strip()
         low_err = raw_err.lower()
-        if "couldn't find remote ref" in low_err or 'does not appear to be a git repository' in low_err and 'empty' in low_err:
-            return {'ok': True, 'remoteExists': False, 'reconciled': False, 'action': 'empty_remote'}
+        if "couldn't find remote ref" in low_err or ('does not appear to be a git repository' in low_err and 'empty' in low_err):
+            return _empty_remote_result()
         if 'remote ref' in low_err and 'not found' in low_err:
-            return {'ok': True, 'remoteExists': False, 'reconciled': False, 'action': 'empty_remote'}
+            return _empty_remote_result()
         status, err_code, friendly = classify_git_error(raw_err, secret_values=secret_values)
         return {
             'ok': False,
@@ -358,14 +429,20 @@ def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_val
             'message': friendly,
         }
 
-    remote_ref = f'refs/remotes/origin/{branch}'
     remote_rev_proc = run_git_fn(work_dir, ['rev-parse', '--verify', remote_ref], env, check=False)
     if remote_rev_proc.returncode != 0:
-        return {'ok': True, 'remoteExists': False, 'reconciled': False, 'action': 'empty_remote'}
+        return _empty_remote_result()
     remote_hash = remote_rev_proc.stdout.strip()
 
     local_rev_proc = run_git_fn(work_dir, ['rev-parse', '--verify', 'HEAD'], env, check=False)
     if local_rev_proc.returncode != 0:
+        if is_root_repo:
+            return {
+                'ok': False,
+                'status': 'conflict',
+                'errorCode': 'empty_local_head',
+                'message': 'Yerel kök Git deposunda henüz başlangıç commit bulunmuyor.',
+            }
         run_git_fn(work_dir, ['checkout', '-B', branch, remote_ref], env, check=True)
         return {
             'ok': True,
@@ -373,6 +450,7 @@ def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_val
             'reconciled': True,
             'action': 'checked_out_remote',
             'remoteHash': remote_hash,
+            'aheadCount': 0,
         }
 
     local_hash = local_rev_proc.stdout.strip()
@@ -383,6 +461,7 @@ def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_val
             'reconciled': False,
             'action': 'up_to_date',
             'remoteHash': remote_hash,
+            'aheadCount': 0,
         }
 
     # Yerel HEAD uzak dalın atasıysa güvenle fast-forward yap
@@ -390,13 +469,27 @@ def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_val
         work_dir, ['merge-base', '--is-ancestor', local_hash, remote_hash], env, check=False
     ).returncode == 0
     if is_behind:
-        run_git_fn(work_dir, ['checkout', '-B', branch, remote_ref], env, check=True)
+        if is_root_repo:
+            ff_proc = run_git_fn(work_dir, ['merge', '--ff-only', remote_ref], env, check=False)
+            if ff_proc.returncode != 0:
+                return {
+                    'ok': False,
+                    'status': 'conflict',
+                    'errorCode': 'remote_conflict',
+                    'message': (
+                        'Uzak GitHub deposunda yeni commit\'ler var ve yerel düzenlemelerle çakıştığı için '
+                        'otomatik fast-forward yapılamadı. Yerel dosyalarınız korundu.'
+                    ),
+                }
+        else:
+            run_git_fn(work_dir, ['checkout', '-B', branch, remote_ref], env, check=True)
         return {
             'ok': True,
             'remoteExists': True,
             'reconciled': True,
             'action': 'fast_forwarded',
             'remoteHash': remote_hash,
+            'aheadCount': 0,
         }
 
     # Uzak dal yerel HEAD'in atasıysa yerel ileridedir, güvenle devam et
@@ -404,12 +497,15 @@ def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_val
         work_dir, ['merge-base', '--is-ancestor', remote_hash, local_hash], env, check=False
     ).returncode == 0
     if is_ahead:
+        cnt_proc = run_git_fn(work_dir, ['rev-list', '--count', f'{remote_ref}..HEAD'], env, check=False)
+        ahead_count = int(cnt_proc.stdout.strip()) if (cnt_proc.returncode == 0 and cnt_proc.stdout.strip().isdigit()) else 1
         return {
             'ok': True,
             'remoteExists': True,
             'reconciled': False,
             'action': 'local_ahead',
             'remoteHash': remote_hash,
+            'aheadCount': ahead_count,
         }
 
     return {
@@ -423,26 +519,63 @@ def reconcile_worktree_with_remote(work_dir, branch, env, run_git_fn, secret_val
     }
 
 
-def install_local_repo_hooks(root_dir, sync_script_path, sync_mode='project'):
-    """Proje kökündeki `.git/hooks/` altına Zero-Secret ve Zero-JS güvenlik kancalarını kurar."""
+def install_local_repo_hooks(root_dir, sync_script_path=None, sync_mode='project'):
+    """Depoda takip edilen taşınabilir `.githooks/` kancalarını `core.hooksPath` ile etkinleştirir.
+
+    [TESPİT EDİLEN SÜRÜM: V9.9.1] -> [DÜZELTİLEN SÜRÜM: V9.10.0]
+    [HATA NEDENİ] Eski kurulum `.git/hooks/` altına sabit makine yolu içeren takip edilmeyen kancalar yazdığı için farklı makine veya çatallamalarda kırılıyordu.
+    [ÇÖZÜM VE ÖNLEM] Taşınabilir `.githooks/{pre-commit,pre-push}` dosyalarına `0755` izni verilir, `git config --local core.hooksPath .githooks` ayarlanır ve `.git/hooks/` altındaki yetim eski kancalar temizlenir.
+    """
     git_dir = os.path.join(root_dir, '.git')
     if not os.path.isdir(git_dir):
         return False
-    hooks_dir = os.path.join(git_dir, 'hooks')
-    os.makedirs(hooks_dir, exist_ok=True)
-    script_abs = os.path.abspath(sync_script_path)
-    root_abs = os.path.realpath(root_dir)
-    for hook_name, flag in (('pre-commit', '--scan-staged'), ('pre-push', '--scan-push')):
-        hook_path = os.path.join(hooks_dir, hook_name)
-        content = (
-            '#!/usr/bin/env bash\n'
-            'set -euo pipefail\n'
-            f'exec python3 {shlex.quote(script_abs)} {flag} --mode {shlex.quote(sync_mode)} --work-dir {shlex.quote(root_abs)}\n'
-        )
-        with open(hook_path, 'w', encoding='utf-8') as f:
-            f.write(content)
+
+    portable_dir = os.path.join(root_dir, '.githooks')
+    os.makedirs(portable_dir, exist_ok=True)
+    hook_specs = (
+        ('pre-commit', '--scan-staged'),
+        ('pre-push', '--scan-push'),
+    )
+    for hook_name, flag in hook_specs:
+        hook_path = os.path.join(portable_dir, hook_name)
+        if not os.path.isfile(hook_path) or os.path.islink(hook_path):
+            content = (
+                '#!/usr/bin/env bash\n'
+                'set -euo pipefail\n'
+                'ROOT="$(git rev-parse --show-toplevel)"\n'
+                f'exec python3 "$ROOT/github_sync.py" {flag} --mode {shlex.quote(sync_mode)} --work-dir "$ROOT"\n'
+            )
+            with open(hook_path, 'w', encoding='utf-8') as f:
+                f.write(content)
         os.chmod(hook_path, 0o755)
-    return True
+
+    # Eski sabit yollu yetim .git/hooks/{pre-commit,pre-push} kancalarını temizle (.sample korunur)
+    legacy_hooks_dir = os.path.join(git_dir, 'hooks')
+    if os.path.isdir(legacy_hooks_dir):
+        for hook_name, _ in hook_specs:
+            legacy_path = os.path.join(legacy_hooks_dir, hook_name)
+            if os.path.isfile(legacy_path) and not os.path.islink(legacy_path):
+                try:
+                    with open(legacy_path, 'r', encoding='utf-8', errors='replace') as f:
+                        body = f.read(4096)
+                    if 'github_sync.py' in body:
+                        os.unlink(legacy_path)
+                except OSError:
+                    pass
+
+    base_env = {
+        'PATH': os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin'),
+        'LANG': 'C.UTF-8',
+        'LC_ALL': 'C.UTF-8',
+    }
+    proc = subprocess.run(
+        ['git', '-C', root_dir, 'config', '--local', 'core.hooksPath', '.githooks'],
+        env=base_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode == 0
 
 
 def main(argv=None):
@@ -450,7 +583,11 @@ def main(argv=None):
         description='Karapürçek Mahallesi — Yerel SHA-1 Git & GitHub Depo Köprüsü Denetim Aracı.'
     )
     parser.add_argument('--root-dir', default=os.path.dirname(os.path.abspath(__file__)), help='Proje kök dizini.')
-    parser.add_argument('--install-hooks', action='store_true', help='Yerel .git/hooks güvenlik kancalarını kurar.')
+    parser.add_argument(
+        '--install-hooks',
+        action='store_true',
+        help='Taşınabilir .githooks/ güvenlik kancalarını (core.hooksPath + 0755) etkinleştirir.',
+    )
     parser.add_argument('--json', action='store_true', help='Çıktıyı JSON biçiminde yazdırır.')
     args = parser.parse_args(argv)
 
@@ -458,11 +595,19 @@ def main(argv=None):
     if args.install_hooks:
         sync_script = os.path.join(root_dir, 'github_sync.py')
         installed = install_local_repo_hooks(root_dir, sync_script, sync_mode='project')
-        payload = {'ok': installed, 'hooksInstalled': installed}
+        payload = {
+            'ok': installed,
+            'hooksInstalled': installed,
+            'hooksPath': '.githooks' if installed else '',
+        }
         if args.json:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
         else:
-            print('Yerel güvenlik kancaları kuruldu (pre-commit, pre-push).' if installed else 'Yerel .git dizini bulunamadı.')
+            print(
+                'Taşınabilir güvenlik kancaları etkinleştirildi (core.hooksPath=.githooks, 0755).'
+                if installed
+                else 'Yerel .git dizini bulunamadı veya core.hooksPath ayarlanamadı.'
+            )
         return 0 if installed else 1
 
     info = discover_local_git_repo(root_dir)
@@ -473,6 +618,7 @@ def main(argv=None):
             f"Yerel Git: {'Evet' if info['hasGitDir'] else 'Hayır'} | "
             f"Hash: {info['objectFormat'] or '-'} | "
             f"Dal: {info['branch'] or '-'} | "
+            f"Kanca Yolu: {info['hooksPath'] or '-'} | "
             f"Uzak: {info['remoteUrl'] or '-'} | "
             f"Lisans: {info['licenseSpdx'] or '-'}"
         )

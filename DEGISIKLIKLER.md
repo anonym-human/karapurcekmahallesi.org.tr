@@ -67,3 +67,12 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   İletişim sayfasında 'Doğrudan E-posta' etiketi 'E-Posta' olarak güncellendi ve geçersiz HTML5 <address> içi <article>/<h2> yerleşimi <div class='contact-address-block'> ile düzeltildi. webRoot/SSH_PORT komut enjeksiyonu, mailto: parametre enjeksiyonu, Zero-JS/dry-run denetim eksikleri (xlink:href, vbscript:, çalıştırılabilir data:, srcdoc, meta refresh, object/embed), ~/ SSH anahtar yolu genişletmesi, Debian 13 kurulum betiğindeki eksik automation_config.py, göreli changelog yolu, /api/saves sır temizliği, Referer/islink/eşzamanlı yazma kilidi, slug önizleme sıçraması, bozuk görsel kabulü, boş <time datetime>, CSV takvim/PII hataları ve etkinlik slug normalizasyonu kök nedeninden giderildi.
 <!-- KPM-ENTRY-END id="CHG-000007" -->
+
+<!-- KPM-ENTRY-START id="CHG-000008" seq="8" version="V9.10.0" timestamp="2026-12-08T21:14:39Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000008] V9.10.0 — 2026-12-08T21:14:39Z (HYBRID)
+- **Özet:** Tek kaynak kök .git senkronizasyonu, otomatik semantik etiketleme, taşınabilir .githooks, CI ve repo hijyeni
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `.gitattributes`, `.githooks/pre-commit`, `.githooks/pre-push`, `.github/workflows/ci.yml`, `github_sync.py`, `github_repo_bridge.py`, `publish_pipeline.py`, `automation_config.py`, `otomasyon-ayarlari.json`, `changelog_manager.py`, `baslat.py`, `yayinla.sh`, `js/storage/deploy.js`, `js/tabs/tab-publish.js`, `js/tabs/tab-site.js`, `js/guides/publish-guide-content.js`, `js/core/namespace.js`, `js/core/defaults.js`, `Editör.html`, `değerliler/Karapürçek.webp`, `README.md`, `contract.md`
+- **Açıklama:**
+  Geliştirme ortamındaki çift .git deposu çatışması giderilerek project modunda tek kaynak kök .git stratejisi (geçici indeksli dry-run, tahribatsız reset --mixed geri alma ve bekleyen yerel commit gönderimi) kuruldu; Debian 13 static-site izole çalışma dizini korundu. github_sync.py, publish_pipeline.py, baslat.py ve yayinla.sh içine push sonrası otomatik açıklamalı semantik Git etiketleme (vX.Y.Z, güvenli geri alma ve --no-tag) eklendi. Taşınabilir .githooks/ (git rev-parse --show-toplevel, core.hooksPath), .gitattributes, sıfır harici bağımlılıklı .github/workflows/ci.yml, hafif dal politikası ve tutarlı yerel yazar kimliği (Müstakil) yapılandırıldı; 2.0 MB kaynak amblem 52 KB değerliler/Karapürçek.webp olarak optimize edildi ve 4 SSoT çapası, README.md ile contract.md V9.10.0 sürümüyle eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000008" -->
