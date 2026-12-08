@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <!-- =========================================================================
+       YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.9.1)
+       =========================================================================
+       1. YORUMLARA YÜKSEK ÖNCELİK VERME VE KORUMA KURALI:
+          - Bu dosyadaki ve `css/` + `js/` modüllerindeki tüm HTML, CSS ve
+            JavaScript yorumlarına EN YÜKSEK ÖNCELİĞİ verin.
+          - Mevcut yorumları ve geçmişe yönelik hata kayıtlarını ASLA silmeyin.
+          - Bir özelliği değiştirdiğinizde ilgili yorumu güncelleyin; yeni bir özellik
+            eklediğinizde ne işe yaradığını açıklayan yorumu mutlaka ekleyin.
+
+       2. PROJENİN AMACI VE MODÜLER MİMARİ YAPISI (KARAPÜRÇEK MAHALLESİ EDİTÖR V9.9.1):
+          - Bu proje, harici bir sunucuya veya derleme aracına ihtiyaç duymadan
+            doğrudan `file://` protokolü üzerinden de açılabilen modüler bir
+            Çok Sayfalı Sıfır-JS (HTML5+CSS3) Statik Site Üretici Editörüdür:
+            a) Stil Katmanı (`css/`): `tokens.css`, `studio-shell.css`,
+               `components.css`, `modals.css`, `publish-guide.css`, `secrets-tab.css` (yalnız
+               editöre özgü WCAG AA+ karanlık tema; üretilen açık temalı siteye kesinlikle sızmaz).
+            b) Çekirdek ve Varlık Katmanı (`js/core/`, `js/assets/`): `window.KarapurcekStudio` ad alanı
+               ve modül kayıtlayıcı (`namespace.js`), `değerliler/Karapürçek.jpeg` tabanlı
+               optimize favicon/logo ikili sözlüğü (`brand-media.js`), XSS/URL/tarih yardımcıları
+               (`utils.js`), çevrimdışı CSV/TSV ve PII filtreleme motoru (`csv-observation-importer.js`),
+               varsayılan 4 kent dosyası + etkinlikler + haberler + Hakkında + İletişim + yerel coğrafya/SEO
+               verileri (`defaults.js`), tek doğruluk kaynaklı `Açık Kayıt Özeti` motoru
+               (`record-summary.js`), durum normalizasyonu ve V7.1.0 `hakkinda.html` göçü (`state.js`).
+            c) Çok Sayfalı Zero-JS Site ve SEO Derleyicisi (`js/generator/`):
+               Türkçe slug/çakışma çözümleyici ve ortak filtre modeli (`slug-resolver.js`),
+               sayfa bazlı yerel coğrafya/SEO + OG/Twitter + HTML5 Microdata üreticisi (`seo-builder.js`),
+               `sitemap.xml`/`robots.txt` üreticisi (`sitemap-builder.js`), paylaşılan
+               `assets/site.css`/`og-card.svg` + saf CSS3 etkileşim kabuğu
+               (`live-site-shell.js`), semantik sayfa gövdeleri (`live-site-pages.js`)
+               ve sıfır-JS paket derleyici (`compiler.js`).
+            d) Kalıcılık, `.zip` Dışa Aktarım, Güvenli Enjeksiyon ve Tek Tık Yayın Katmanı (`js/storage/`):
+               `localStorage` (`STORAGE_KEY`), `kayıtlar/` klasörü tabanlı hafif JSON kayıt ve
+               geçmiş yöneticisi (`indexeddb.js`, `autosave.js`, `saves-manager.js`),
+               sıfır-bağımlılıklı PKZIP STORE `.zip` kodlayıcı (`zip-builder.js`),
+               `.zip` site paketi indirme + JSON yedekleme (`portable.js`), `son-hal/` test
+               aktarımı (`son-hal-export.js`), tek tık tam otomatik sunucu + GitHub yayını (`deploy.js`)
+               ve sızdırmaz yerel hassas bilgi enjeksiyonu (`secrets-injector.js`).
+            e) Sol Panel Sekmeleri (`js/tabs/`): 10 editör sekmesi modülü (`tab-site.js`,
+               `tab-dossiers.js`, `tab-activities.js`, `tab-news.js`, `tab-about.js`,
+               `tab-contact.js`, `tab-appearance.js`, `tab-archive.js`, `tab-publish.js`,
+               `tab-secrets.js`) ve merkezi sekme yönlendiricisi (`tab-router.js`).
+            f) Editör, Hassas Bilgi Temin ve Yayın Kılavuzu Katmanı (`js/guides/`): Yalnızca editör
+               arayüzünde çalışan kapsamlı editör kullanım, güvenli hassas bilgi enjeksiyonu, tek tık
+               yayın, yerel SEO ve 512 MB RAM Debian 13 kılavuz verisi (`publish-guide-content.js`),
+               her iki kılavuzun paylaştığı ortak modal etkileşim motoru (`publish-guide-ui.js`) ve
+               "Hassas Bilgiler" sayfasına özel alan şeması + kutucuk temin kılavuzu (`secrets-guide-content.js`).
+
+       3. SEMANTİK VERSİYONLAMA PROTOKOLÜ (BAŞLANGIÇ: V1.0.0 -> ÖNCEKİ: V9.9.0 -> AKTİF: V9.9.1):
+          - Bu editörün başlangıç sürümü `V1.0.0` olarak başlatılmıştır.
+          - Yapılacak HER yeni düzenlemede sürüm numarasını hem bu üst yönergede,
+            hem `js/core/namespace.js` (`EDITOR_VERSION`) sabitinde, hem de
+            `<title>` ile üst çubuktaki sürüm etiketinde güncellemek ZORUNLUDUR:
+            * Basit düzeltmeler (hata onarımı, küçük metin/stil/etiket ayarı):
+              Son sayı artırılır -> Örn: V1.0.0 -> V1.0.1
+            * Orta düzey güncellemeler (yeni form alanı, sıralama/filtreleme
+              geliştirmesi, mevcut modüle yeni işlev eklenmesi):
+              Ortadaki sayı artırılır ve son sayı sıfırlanır -> Örn: V1.0.0 -> V1.1.0
+            * Devasa güncellemeler (mimari değişiklik, veri şeması dönüşümü,
+              köklü arayüz veya modül yenilemesi):
+              Baştaki sayı artırılır ve orta/son sayılar sıfırlanır -> Örn: V1.0.4 -> V2.0.0
+
+       4. AKTİF DEĞİŞİKLİK YORUM DOSYASI (`DEGISIKLIKLER.md`) VE 100 KB ARŞİV ROTASYONU KURALI:
+          - Projede yeni bir değişiklik tamamlandığında yapay zeka ajanı, yapılan
+            değişikliği mutlaka proje kökündeki `DEGISIKLIKLER.md` dosyasına
+            `python3 changelog_manager.py add --version <VX.Y.Z> --kind <TÜR> --summary "<ÖZET>" --files "<DOSYALAR>" --description "<AÇIKLAMA>"`
+            komutuyla (veya `contract.md` Bölüm 4.6'daki kesin `KPM-ENTRY-START`/`KPM-ENTRY-END`
+            şemasıyla) kaydetmek ZORUNDADIR.
+          - `DEGISIKLIKLER.md` boyutu 100 KB (`102400` bayt) sınırını aşacak duruma
+            geldiğinde `changelog_manager.py` dosyayı atomik olarak `Arşiv/Değişiklikler/`
+            altına taşır ve temiz yeni aktif dosya açar; `github_sync.py` yalnızca son
+            senkronizasyon işaretçisinden sonraki GEREKLİ yorumları kronolojik toplar.
+
+       5. GEÇMİŞE YÖNELİK HATA TESPİT VE ÇÖZÜM GÜNLÜĞÜ KURALI:
+          - Projede herhangi bir hata fark ettiğinizde veya bir hatayı onardığınızda,
+            ilgili kod bloğunun hemen üzerine geçmişe yönelik kalıcı bir yorum ekleyin.
+          - Ekleyeceğiniz her hata yorumunda şu 4 bilgi açıkça yer almalıdır:
+            * [TESPİT EDİLEN SÜRÜM: VX.Y.Z]
+            * [DÜZELTİLEN SÜRÜM: VX.Y.Z]
+            * [HATA NEDENİ]: Hatanın teknik kök nedeni.
+            * [ÇÖZÜM VE ÖNLEM]: Uygulanan düzeltme ve tekrarını önleme kuralı.
+          - ÖNEMLİ PARSER KURALLARI:
+            1) HTML `script` blokları içindeki yorumlarda asla ham kapanış script
+               etiketi yazmayın; aksi halde HTML ayrıştırıcı betiği erken sonlandırır.
+            2) `generatePageHtml()` ve `buildSiteCss()` gibi ters
+               tırnakla (backtick) açılmış şablon dizgilerinin içindeki yorumlarda
+               veya metinlerde asla kaçırılmamış ters tırnak kullanmayın; aksi halde
+               şablon dizgisi erken kapanır ve `SyntaxError` hatası oluşur.
+       ========================================================================= -->
+  <!-- [TESPİT EDİLEN SÜRÜM: V1.0.3] -> [DÜZELTİLEN SÜRÜM: V1.0.4]
+       (a) Hata ve Gerçek Hayat Etkisi: Editör kabuğunda İçerik Güvenlik Politikası (`Content-Security-Policy`) ve `Referrer-Policy` başlıklarının bulunmaması savunma derinliğini zayıflatıyor; ayrıca CSP `connect-src` içinde `http://[::1]:*` sözdizimi CSP Level 3 `host-source` kuralına aykırı olduğundan Chromium konsolunda geçersiz kaynak uyarısı üretiyordu.
+       (b) Uygulanan Çözüm: Editör kabuğu için `object-src 'none'`, `base-uri 'self'`, `frame-src 'self'` ve geçerli CSP sözdizimli `connect-src 'self' http://127.0.0.1:* http://localhost:* https:` içeren CSP ile `no-referrer` meta etiketleri eklendi; sürüm `V1.0.4` olarak güncellendi. -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:* https:; frame-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <title>karapurcekmahallesi.org.tr — Statik Site Editörü (V9.9.1)</title>
+
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+
+  <!-- Modüler Stüdyo Stilleri -->
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/studio-shell.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/modals.css">
+  <link rel="stylesheet" href="css/publish-guide.css">
+  <link rel="stylesheet" href="css/secrets-tab.css">
+</head>
+<body>
+
+  <!-- Üst Stüdyo Çubuğu -->
+  <header class="studio-bar">
+    <div class="brand-group">
+      <div class="brand-badge">
+        <img class="studio-brand-logo" src="assets/logo.png" alt="Karapürçek Mahallesi sınır çizgisi ve büyüteç logosu" width="28" height="28" decoding="async">
+        <span>karapurcekmahallesi.org.tr</span>
+        <span class="brand-badge-tag" id="editorVersionBadge">Kamusal Dosya Editörü • V9.9.1</span>
+      </div>
+      <button type="button" class="autosave-pill" id="autosavePill" onclick="handleAutoSavePillClick()" title="Otomatik kayıt durumu">
+        Hazır
+      </button>
+    </div>
+
+    <!-- Görünüm Boyutu Değiştirici -->
+    <div class="viewport-switcher" role="group" aria-label="Önizleme ekran boyutu">
+      <button type="button" class="vp-btn active" onclick="setViewport('desktop')" id="vp-desktop">Masaüstü</button>
+      <button type="button" class="vp-btn" onclick="setViewport('tablet')" id="vp-tablet">Tablet</button>
+      <button type="button" class="vp-btn" onclick="setViewport('mobile')" id="vp-mobile">Mobil</button>
+    </div>
+
+    <!-- Dosya ve Yayınlama Eylemleri -->
+    <div class="studio-actions">
+      <button type="button" class="action-btn amber" id="linkSavesDirBtn" onclick="linkSavesDirectory(false)" title="kayıtlar/ klasörünü bağlar veya en son kaydı otomatik yükler">kayıtlar/ Bağla</button>
+      <button type="button" class="action-btn" id="historyBtn" onclick="openSavesHistoryModal()" title="kayıtlar/ klasöründeki geçmiş kayıtları en yeniden en eskiye listeler">Geçmiş Kayıtlar</button>
+      <button type="button" class="action-btn amber" onclick="saveEditorSnapshot()" title="Güncel veriyi hafif JSON olarak kayıtlar/ klasörüne kaydeder (Ctrl+S)">Editörü Kaydet</button>
+      <!-- [TESPİT EDİLEN SÜRÜM: V2.0.0] -> [DÜZELTİLEN SÜRÜM: V3.0.0]
+           (a) Hata ve Gerçek Hayat Etkisi: Üst çubuktaki "Siteyi İndir (.zip)" düğmesi 3 ayrı HTML dosyası içeren arşiv indirerek sunucuya tek dosya yükleme kolaylığını bozuyordu.
+           (b) Uygulanan Çözüm: Düğme doğrudan 3 ayrık görünümü kendi içinde barındıran tek `index.html` dosyasını indiren `downloadBuiltIndex()` işlevine bağlandı. -->
+      <!-- [TESPİT EDİLEN SÜRÜM: V3.1.0] -> [DÜZELTİLEN SÜRÜM: V4.0.0]
+           (a) Hata ve Gerçek Hayat Etkisi: Tekil `index.html` indirme akışı çok sayfalı SEO URL'lerini (`<slug>.html`), `sitemap.xml` ve `robots.txt` dosyalarını dışa aktaramıyordu.
+           (b) Uygulanan Çözüm: Üst çubuk eylemi tüm sayfaları, varlıkları ve SEO tarama dosyalarını `.zip` arşivi olarak indiren `downloadBuiltSiteZip()` işlevine bağlandı. -->
+      <button type="button" class="action-btn son-hal-btn" id="sonHalTestBtn" onclick="exportSonHalTest()" title="Sitenin güncel son halini doğrudan proje kökündeki son-hal/ klasörüne aktarır">Son Hal Test</button>
+      <button type="button" class="action-btn" id="topDownloadSiteBtn" onclick="downloadBuiltSiteZip()" title="Tüm sayfaları (index.html, kamusal-dosyalar.html, yurttas-etkinlikleri.html, haberler.html, haber detay sayfaları, hakkinda.html, iletisim.html, dosya sayfaları), varlıkları, sitemap.xml ve robots.txt dosyalarını .zip arşivi olarak indirir">Siteyi İndir (.zip)</button>
+      <button type="button" class="action-btn publish-primary-btn" id="topPublishBtn" onclick="publishAllOneClick()" title="Tek tıkla Zero-JS siteyi derler, sunucuya yükler, Cloudflare önbelleğini temizler ve sürüm numarası + otomatik değişiklik özetiyle GitHub'a gönderir">Yayınla</button>
+      <!-- [TESPİT EDİLEN SÜRÜM: V6.0.0] -> [DÜZELTİLEN SÜRÜM: V6.1.0]
+           (a) Hata ve Gerçek Hayat Etkisi: Editörde dışa aktarılan Zero-JS sitenin Debian 12 + Nginx + Cloudflared ile çoklu alan adlı sunucuda nasıl yayınlanacağını anlatan rehber bulunmuyordu.
+           (b) Uygulanan Çözüm: Yalnız editör katmanında çalışan izole "Nasıl Yayınlanır?" tetikleyicisi (`#publishGuideBtn`) eklendi. -->
+      <!-- [TESPİT EDİLEN SÜRÜM: V6.1.0] -> [DÜZELTİLEN SÜRÜM: V6.2.0]
+           (a) Hata ve Gerçek Hayat Etkisi: Kılavuz tetikleyicisinin ipucu metni ve modal açıklaması Debian 12 (bookworm) sürümüne atıf yapıyor, ev internetinden yayın yapan yurttaşlar için upload tasarrufu sağlayan kenar önbelleği adımını duyurmuyordu.
+           (b) Uygulanan Çözüm: `#publishGuideBtn` title metni ve `#publishGuideLead` açıklaması Debian 13 (trixie) + Cloudflare Edge Cache kapsamına güncellendi. -->
+      <!-- [TESPİT EDİLEN SÜRÜM: V6.2.0] -> [DÜZELTİLEN SÜRÜM: V6.3.0]
+           (a) Hata ve Gerçek Hayat Etkisi: Yayın sonrası Cloudflare önbellek temizliği manuel panele bırakılıyordu.
+           (b) Uygulanan Çözüm: Otomatik Cloudflare Purge Everything altyapısı eklendi ve kılavuz açıklaması güncellendi. -->
+      <button type="button" class="action-btn guide-btn" id="publishGuideBtn" onclick="openPublishGuide()" title="Editör kullanımını, kalıcı kent dosyası ve yerel SEO kurallarını, tek tıkla tam otomatik Yayınla (Sunucu + GitHub) sürecini ve 512 MB RAM Debian 13 barındırma adımlarını anlatan kapsamlı kılavuzu açar">Editör Kılavuzu</button>
+    </div>
+  </header>
+
+  <!-- Ana Çalışma Alanı -->
+  <div class="workspace">
+    <!-- Sol Kenar Çubuğu Sekmeleri -->
+    <aside class="sidebar" aria-label="Editör kontrol paneli">
+      <!-- [TESPİT EDİLEN SÜRÜM: V1.0.2] -> [DÜZELTİLEN SÜRÜM: V1.0.3]
+           (a) Hata ve Gerçek Hayat Etkisi: `role="tab"` düğmelerinde `aria-selected` özniteliği bulunmadığı için ekran okuyucular hangi editör sekmesinin aktif olduğunu anlayamıyordu.
+           (b) Uygulanan Çözüm: Tüm sekme düğmelerine başlangıç `aria-selected` öznitelikleri eklendi. -->
+      <div class="tab-grid" role="tablist" aria-label="Editör bölümleri">
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-site')" id="btn-tab-site">Platform</button>
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('tab-dossiers')" id="btn-tab-dossiers">Dosyalar</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-activities')" id="btn-tab-activities">Etkinlikler</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-news')" id="btn-tab-news">Haberler</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-about')" id="btn-tab-about">Hakkında</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-contact')" id="btn-tab-contact">İletişim</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-appearance')" id="btn-tab-appearance">Görünüm</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-archive')" id="btn-tab-archive">Kayıt &amp; Yedek</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('tab-publish')" id="btn-tab-publish">Çıktı &amp; Yayın</button>
+        <button type="button" class="tab-btn tab-btn-secrets" role="tab" aria-selected="false" onclick="switchTab('tab-secrets')" id="btn-tab-secrets">Hassas Bilgiler</button>
+      </div>
+
+      <div class="tab-content" id="editorTabBody"></div>
+    </aside>
+
+    <!-- Sağ Canlı Önizleme Çerçevesi -->
+    <!-- [TESPİT EDİLEN SÜRÜM: V1.0.3] -> [DÜZELTİLEN SÜRÜM: V1.0.4]
+         (a) Hata ve Gerçek Hayat Etkisi: Önizleme `iframe` elemanı `sandbox` niteliği olmadan çalıştırıldığında üst editör penceresiyle aynı köken DOM, `localStorage` ve `/api/saves` ayrıcalıklarını paylaşıyordu.
+         (b) Uygulanan Çözüm: `allow-same-origin` olmadan `sandbox="allow-scripts"` eklenerek önizleme opak kökene yalıtıldı ve iletişim `postMessage` köprüsüne taşındı. -->
+    <!-- [TESPİT EDİLEN SÜRÜM: V1.0.4] -> [DÜZELTİLEN SÜRÜM: V2.0.0]
+         (a) Hata ve Gerçek Hayat Etkisi: Önizleme kabuğunda hangi bağımsız sayfanın (`index.html`, `kamusal-dosyalar.html`, `hakkimda.html`) ve `<title>` değerinin yüklü olduğunu gösteren çoklu sayfa çubuğu bulunmuyordu.
+         (b) Uygulanan Çözüm: `.preview-page-bar` (3 sayfa düğmesi + canlı dosya yolu ve `<title>` göstergesi) eklenerek her tıklamada ayrı HTML belgesi yüklenmesi görünür kılındı. -->
+    <!-- [TESPİT EDİLEN SÜRÜM: V2.0.0] -> [DÜZELTİLEN SÜRÜM: V3.0.0]
+         (a) Hata ve Gerçek Hayat Etkisi: Önizleme üst çubuğu 3 ayrı `.html` dosya adı (`kamusal-dosyalar.html`, `hakkimda.html`) gösterdiğinden tek `.html` dosya içi görünüm yönlendirmesiyle çelişiyordu.
+         (b) Uygulanan Çözüm: Önizleme görünüm çubuğu tek `index.html` içindeki 3 ayrık hash rotasına (`#dosya-masasi`, `#kamusal-dosyalar`, `#hakkimda`) güncellendi. -->
+    <!-- [TESPİT EDİLEN SÜRÜM: V3.1.0] -> [DÜZELTİLEN SÜRÜM: V4.0.0]
+         (a) Hata ve Gerçek Hayat Etkisi: Çok sayfalı statik HTML5 çıktısında önizleme çubuğu gerçek `.html` dosya yollarını (`index.html`, `kamusal-dosyalar.html`, `hakkimda.html`, `<slug>.html`) göstermeliydi.
+         (b) Uygulanan Çözüm: Önizleme sayfa çubuğu gerçek `.html` dosyalarına ve canlı `<slug>.html` dosya okuma göstergesine güncellendi. -->
+    <main class="preview-container">
+      <div class="preview-wrapper" id="previewWrapper">
+        <div class="preview-page-bar" role="navigation" aria-label="Önizleme sayfaları">
+          <div class="preview-page-tabs">
+            <button type="button" class="preview-page-btn active" data-preview-page="dosya-masasi" aria-current="page" onclick="navigatePreviewPage('dosya-masasi')">
+              <span class="preview-page-btn-label">Dosya Masası</span>
+              <span class="preview-page-btn-file">index.html</span>
+            </button>
+            <button type="button" class="preview-page-btn" data-preview-page="kamusal-dosyalar" onclick="navigatePreviewPage('kamusal-dosyalar')">
+              <span class="preview-page-btn-label">Kamusal Dosyalar</span>
+              <span class="preview-page-btn-file">kamusal-dosyalar.html</span>
+            </button>
+            <button type="button" class="preview-page-btn" data-preview-page="yurttas-etkinlikleri" onclick="navigatePreviewPage('yurttas-etkinlikleri')">
+              <span class="preview-page-btn-label">Etkinlikler</span>
+              <span class="preview-page-btn-file">yurttas-etkinlikleri.html</span>
+            </button>
+            <button type="button" class="preview-page-btn" data-preview-page="haberler" onclick="navigatePreviewPage('haberler')">
+              <span class="preview-page-btn-label">Haberler</span>
+              <span class="preview-page-btn-file">haberler.html</span>
+            </button>
+            <button type="button" class="preview-page-btn" data-preview-page="hakkinda" onclick="navigatePreviewPage('hakkinda')">
+              <span class="preview-page-btn-label">Hakkında</span>
+              <span class="preview-page-btn-file">hakkinda.html</span>
+            </button>
+            <button type="button" class="preview-page-btn" data-preview-page="iletisim" onclick="navigatePreviewPage('iletisim')">
+              <span class="preview-page-btn-label">İletişim</span>
+              <span class="preview-page-btn-file">iletisim.html</span>
+            </button>
+          </div>
+          <div class="preview-route-meta">
+            <span class="preview-route-file" id="previewRouteReadout">index.html</span>
+            <span class="preview-route-title" id="previewTitleReadout"></span>
+          </div>
+        </div>
+        <div class="son-hal-feedback-bar" id="sonHalFeedbackBar" role="status" aria-live="polite" style="display:none;">
+          <span class="son-hal-feedback-text" id="sonHalFeedbackText"></span>
+          <div class="son-hal-feedback-actions">
+            <a class="btn-sm btn-edit" id="sonHalOpenLink" href="/son-hal/index.html" target="_blank" rel="noopener noreferrer" style="display:none; text-decoration:none;">son-hal/index.html Aç ↗</a>
+            <button type="button" class="btn-sm btn-secondary" onclick="closeSonHalFeedback()" aria-label="Durum çubuğunu kapat">Kapat</button>
+          </div>
+        </div>
+        <iframe id="livePreviewFrame" sandbox="allow-scripts" title="karapurcekmahallesi.org.tr Çok Sayfalı Canlı Önizleme"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <!-- Sunucuya Yayınlama Modalı -->
+  <div class="modal-overlay" id="deployModal" onclick="if(event.target===this)closeDeployModal()">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="deployModalTitle">
+      <div class="modal-header">
+        <span id="deployModalTitle">Sunucuya Yayınla (deploy-agent.py)</span>
+        <button type="button" class="modal-close" aria-label="Kapat" onclick="closeDeployModal()">&times;</button>
+      </div>
+      <p class="hint-box" style="margin-bottom:14px;">
+        Arka planda otomatik gönderim yapılmaz. Çok sayfalı statik site paketi (tüm <code>.html</code> sayfaları, <code>assets/*</code>, <code>sitemap.xml</code> ve <code>robots.txt</code>) yalnızca <strong>Şimdi Yayına Al</strong> düğmesine bastığınızda gönderilir.
+      </p>
+      <div class="form-group">
+        <label class="form-label" for="deployUrl">Deploy Endpoint URL (http/https)</label>
+        <input type="text" class="form-input" id="deployUrl" value="http://127.0.0.1:8765/deploy">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="deployToken">Güvenlik Anahtarı (DEPLOY_TOKEN)</label>
+        <input type="password" class="form-input" id="deployToken" placeholder="Token giriniz...">
+      </div>
+      <div id="deployStatus" style="font-size:12.5px; margin-top:8px;"></div>
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:20px;">
+        <button type="button" class="btn-sm btn-secondary" onclick="closeDeployModal()">Kapat</button>
+        <button type="button" class="action-btn primary" id="deploySubmitBtn" onclick="executeDeploy()">Şimdi Yayına Al</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ortak Kılavuz Modalı: Genel Editör & Yayınlama Kılavuzu + Hassas Bilgiler Kılavuzu (Yalnız Editör Katmanı — Statik Çıktıya Sızmaz) -->
+  <div class="modal-overlay publish-guide-overlay" id="publishGuideModal">
+    <div class="modal-content publish-guide-content" role="dialog" aria-modal="true" aria-labelledby="publishGuideTitle" aria-describedby="publishGuideLead">
+      <header class="publish-guide-header">
+        <div>
+          <h2 class="publish-guide-title" id="publishGuideTitle" tabindex="-1">Editör ve Yayınlama Kılavuzu</h2>
+          <p class="publish-guide-lead" id="publishGuideLead">Karapürçek Mahallesi kalıcı kent dosyası oluşturma, doğrulanabilir kanıt ve kronoloji ekleme, yurttaş etkinlikleri ve çevrimdışı CSV gözlem arşivi, mahalle haberleri, yerel SEO, Hassas Bilgiler güvenli enjeksiyonu, tek tıkla tam otomatik Yayınla (Sunucu + GitHub) ve 512 MB RAM Debian 13 barındırma rehberi.</p>
+        </div>
+        <button type="button" class="modal-close" id="publishGuideCloseBtn" aria-label="Kılavuzu kapat">&times;</button>
+      </header>
+      <div class="publish-guide-layout">
+        <nav class="publish-guide-toc" aria-label="Kılavuz bölümleri">
+          <p class="publish-guide-toc-title">İçindekiler</p>
+          <ol id="publishGuideTocList"></ol>
+        </nav>
+        <article class="publish-guide-body" id="publishGuideBody" tabindex="0" aria-labelledby="publishGuideTitle"></article>
+      </div>
+      <p class="pg-sr-only" id="publishGuideLiveRegion" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <!-- Geçmiş Kayıtlar Modalı -->
+  <div class="modal-overlay" id="savesHistoryModal" onclick="if(event.target===this)closeSavesHistoryModal()">
+    <div class="modal-content history-modal-content" role="dialog" aria-modal="true" aria-labelledby="savesHistoryTitle">
+      <div class="modal-header">
+        <span id="savesHistoryTitle">Geçmiş Kayıtlar (kayıtlar/)</span>
+        <button type="button" class="modal-close" aria-label="Kapat" onclick="closeSavesHistoryModal()">&times;</button>
+      </div>
+      <div class="hint-box" id="savesHistorySourceInfo" style="margin-bottom:8px;">
+        Kayıt kaynağı kontrol ediliyor...
+      </div>
+      <div class="history-list" id="savesHistoryList"></div>
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+        <button type="button" class="btn-sm btn-secondary" onclick="refreshSavesHistoryList()">Listeyi Yenile</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="closeSavesHistoryModal()">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bloklayıcı Olmayan Özel Onay Modalı (Diğer tüm modalların üstünde yer alır) -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle" style="max-width:400px;">
+      <div class="modal-header">
+        <span id="confirmModalTitle">Onay Gerekli</span>
+        <button type="button" class="modal-close" aria-label="Kapat" onclick="closeConfirmModal()">&times;</button>
+      </div>
+      <p id="confirmModalText" style="font-size:13.5px; color:var(--studio-text); line-height:1.5; margin-bottom:20px;"></p>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" class="btn-sm btn-secondary" onclick="closeConfirmModal()">Vazgeç</button>
+        <button type="button" class="btn-sm btn-danger" id="confirmModalYesBtn">Evet, Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="studio-toast" id="studioToast" role="status" aria-live="polite"></div>
+
+  <!-- Çevrimdışı file:// uyumlu sıralı klasik betik yükleyicisi -->
+  <script defer src="js/core/namespace.js"></script>
+  <script defer src="js/core/utils.js"></script>
+  <script defer src="js/core/csv-observation-importer.js"></script>
+  <script defer src="js/assets/brand-media.js"></script>
+  <script defer src="js/core/defaults.js"></script>
+  <script defer src="js/core/record-summary.js"></script>
+  <script defer src="js/core/state.js"></script>
+
+  <script defer src="js/generator/slug-resolver.js"></script>
+  <script defer src="js/generator/seo-builder.js"></script>
+  <script defer src="js/generator/sitemap-builder.js"></script>
+  <script defer src="js/generator/live-site-shell.js"></script>
+  <script defer src="js/generator/live-site-pages.js"></script>
+  <!-- [TESPİT EDİLEN SÜRÜM: V4.0.0] -> [DÜZELTİLEN SÜRÜM: V5.0.0]
+       (a) Hata ve Gerçek Hayat Etkisi: `live-site-runtime.js` modülü üretilen statik siteye `assets/site.js` ekliyordu.
+       (b) Uygulanan Çözüm: Statik site %100 Zero-JS (HTML5+CSS3) mimarisine geçirildiği için `live-site-runtime.js` yüklemesi ve dosyası kaldırıldı. -->
+  <script defer src="js/generator/compiler.js"></script>
+
+  <script defer src="js/storage/indexeddb.js"></script>
+  <script defer src="js/storage/autosave.js"></script>
+  <script defer src="js/storage/saves-manager.js"></script>
+  <script defer src="js/storage/zip-builder.js"></script>
+  <script defer src="js/storage/portable.js"></script>
+  <script defer src="js/storage/son-hal-export.js"></script>
+  <script defer src="js/storage/deploy.js"></script>
+  <!-- Yalnızca editör katmanında çalışan sızdırmaz hassas bilgi enjeksiyon modülü -->
+  <script defer src="js/storage/secrets-injector.js"></script>
+  <!-- Yalnızca editör katmanında çalışan kılavuz ve hassas bilgi temin rehberi modülleri -->
+  <script defer src="js/guides/publish-guide-content.js"></script>
+  <script defer src="js/guides/publish-guide-ui.js"></script>
+  <script defer src="js/guides/secrets-guide-content.js"></script>
+
+  <script defer src="js/tabs/tab-site.js"></script>
+  <script defer src="js/tabs/tab-dossiers.js"></script>
+  <script defer src="js/tabs/tab-activities.js"></script>
+  <script defer src="js/tabs/tab-news.js"></script>
+  <script defer src="js/tabs/tab-about.js"></script>
+  <script defer src="js/tabs/tab-contact.js"></script>
+  <script defer src="js/tabs/tab-appearance.js"></script>
+  <script defer src="js/tabs/tab-archive.js"></script>
+  <script defer src="js/tabs/tab-publish.js"></script>
+  <script defer src="js/tabs/tab-secrets.js"></script>
+  <script defer src="js/tabs/tab-router.js"></script>
+
+  <script defer src="js/app.js"></script>
+</body>
+</html>

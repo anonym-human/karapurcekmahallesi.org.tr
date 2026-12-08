@@ -1,0 +1,476 @@
+/**
+ * @fileoverview "Hassas Bilgiler" editör sayfası için proje genelinde kullanılan
+ * tüm hassas yapılandırma alanlarının (3 kanal, 11 alan) tek doğruluk kaynaklı
+ * şemasını, yer tutucularını ve ortak kılavuz kutucuğu (modal) için adım adım
+ * temin & güvenlik kılavuzu bölümlerini üretir (`V9.9.0`).
+ *
+ * Yalnızca editör arayüz katmanında çalışır; dışa aktarılan Zero-JS statik site
+ * dosyalarına kesinlikle sızmaz.
+ */
+window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function (KS) {
+  'use strict';
+
+  KS.guides = KS.guides || {};
+
+  /**
+   * Mevcut editör durumundan alan adı, depo bağlantısı ve web kökü bağlamını türetir;
+   * başka mahalle/topluluklarca çatallandığında rehber metinleri otomatik uyarlanır.
+   * @param {Object} [state] - Editör durum nesnesi
+   * @returns {Object} Kılavuz bağlamı
+   */
+  function buildSecretsGuideContext(state) {
+    const st = state || KS.state || {};
+    let domain = 'karapurcekmahallesi.org.tr';
+    try {
+      if (KS.generator && typeof KS.generator.buildSiteRouteTable === 'function') {
+        const rt = KS.generator.buildSiteRouteTable(st);
+        if (rt && rt.cleanDomain) domain = rt.cleanDomain;
+      }
+    } catch (e) {
+      domain = 'karapurcekmahallesi.org.tr';
+    }
+    const repoUrl = (st.about && st.about.sourceCode && st.about.sourceCode.repoUrl)
+      ? String(st.about.sourceCode.repoUrl).trim()
+      : 'https://github.com/anonym-human/karapurcekmahallesi.org.tr';
+    const webRoot = '/var/www/' + domain + '/html';
+    const slugPrefix = domain.replace(/[^a-zA-Z0-9_-]/g, '').split('.')[0] || 'karapurcekmahallesi';
+    return {
+      domain,
+      repoUrl,
+      webRoot,
+      slugPrefix
+    };
+  }
+
+  /**
+   * `otomasyon-ayarlari.yerel.json` dosyasındaki `sensitive` şemasıyla birebir eşleşen
+   * 3 kanal ve 11 hassas bilgi alanını, biçim kurallarını ve adım adım temin kılavuzunu döndürür.
+   * @param {Object} ctx - buildSecretsGuideContext çıktısı
+   * @returns {Array<Object>} Kanal grupları dizisi
+   */
+  function buildSecretsFieldGroups(ctx) {
+    const domain = ctx.domain;
+    const repoUrl = ctx.repoUrl;
+    const webRoot = ctx.webRoot;
+    const slugPrefix = ctx.slugPrefix;
+
+    return [
+      {
+        id: 'githubSync',
+        title: '1. GitHub Otomatik Senkronizasyon (Açık Kaynak Depo)',
+        badge: 'sensitive.githubSync',
+        description:
+          'Üst çubuktaki "Yayınla" veya "GitHub ile Şimdi Eşitle" çalıştığında, açık kaynak kod ve kalıcı kent dosyalarını sürüm numaralı commit ile GitHub deponuza (' + repoUrl + ') aktarmak için kullanılır. HTTPS için Erişim Belirteci (PAT) VEYA SSH için Deploy Key yolundan yalnızca birini girmeniz yeterlidir.',
+        fields: [
+          {
+            section: 'githubSync',
+            key: 'token',
+            dotPath: 'githubSync.token',
+            presenceKey: 'hasGithubToken',
+            inputId: 'secretField-githubSync-token',
+            guideSectionId: 'githubSync-token',
+            label: 'GitHub Erişim Belirteci (Fine-Grained PAT)',
+            placeholder: 'github_pat_... (en az 12 karakter, boşluksuz)',
+            formatHint: 'Boşluksuz Fine-Grained PAT; yalnızca tek depoya Contents (Read & Write) izni verilmelidir.',
+            guide: {
+              purpose:
+                'Editörde "Yayınla" düğmesine bastığınızda güncellenen Karapürçek Mahallesi açık kaynak proje dosyalarının, DEGISIKLIKLER.md günlüğünün ve son-hal/ çıktısının HTTPS üzerinden GitHub deposuna (' + repoUrl + ') otomatik gönderilmesini sağlar.',
+              steps: [
+                'GitHub hesabınıza giriş yapın; sağ üstteki profil simgenize tıklayıp **Settings** (Ayarlar) ekranını açın.',
+                'Sol menünün en altından **Developer settings → Personal access tokens → Fine-grained tokens** yoluna girin.',
+                '**Generate new token** düğmesine basın; belirtece anlaşılır bir ad (ör. {{karapurcek-yayin}}) ve sınırlı bir geçerlilik süresi (ör. 90 gün) seçin.',
+                '**Repository access** bölümünde kesinlikle **Only select repositories** seçeneğini işaretleyip yalnızca kendi açık kaynak deponuzu ({{' + domain + '}}) seçin.',
+                '**Permissions → Repository permissions** altında yalnızca **Contents → Read and write** (ve gerekirse Metadata: Read-only) iznini verin; başka hiçbir hesap/depo yetkisi açmayın.',
+                '**Generate token** düğmesine basın, ekranda tek seferlik gösterilen {{github_pat_...}} değerini kopyalayıp yukarıdaki alana yapıştırın ve **Bilgileri enjekte et** düğmesine tıklayın.'
+              ],
+              format:
+                'Genellikle {{github_pat_}} ile başlayan, boşluk ve satır sonu içermeyen en az 12 karakterlik tek satırlık belirteç.',
+              securityNote:
+                'Klasik sınırsız (classic repo) belirteç yerine mutlaka tek depoya kısıtlı Fine-Grained PAT kullanın. Belirteç süresi dolduğunda aynı ekrandan yenileyip tekrar enjekte edebilirsiniz; asla ekran görüntüsü veya mesajla paylaşmayın.'
+            }
+          },
+          {
+            section: 'githubSync',
+            key: 'sshKeyPath',
+            dotPath: 'githubSync.sshKeyPath',
+            presenceKey: 'hasGithubSshKeyPath',
+            inputId: 'secretField-githubSync-sshKeyPath',
+            guideSectionId: 'githubSync-sshKeyPath',
+            label: 'GitHub SSH Deploy Key Dosya Yolu (İsteğe Bağlı — PAT Alternatifi)',
+            placeholder: '/home/kullanici/.ssh/github_deploy_ed25519',
+            formatHint: 'Proje klasörü DIŞINDA, chmod 600 izinli özel SSH anahtarının mutlak (/...) veya ~/... yolu.',
+            guide: {
+              purpose:
+                'HTTPS belirteci (PAT) yerine parola/süre yönetimi gerektirmeyen SSH protokolüyle GitHub deposuna push yapmak isteyen gönüllü editörler veya Debian 13 sunucular içindir.',
+              steps: [
+                'Bilgisayarınızda proje klasörünün DIŞINDA yeni bir anahtar çifti üretin: {{ssh-keygen -t ed25519 -f ~/.ssh/' + slugPrefix + '_github_ed25519 -C "github-deploy"}}',
+                'Özel anahtarın izinlerini kilitleyin: {{chmod 600 ~/.ssh/' + slugPrefix + '_github_ed25519}}',
+                'Açık anahtarın içeriğini görüntüleyip kopyalayın: {{cat ~/.ssh/' + slugPrefix + '_github_ed25519.pub}}',
+                'GitHub deponuzda **Settings → Deploy keys → Add deploy key** ekranını açın, açık anahtarı (.pub) yapıştırın ve **Allow write access** kutucuğunu işaretleyip kaydedin.',
+                'Editördeki bu alana açık anahtarın değil, **özel anahtar dosyasının yolunu** (ör. {{~/.ssh/' + slugPrefix + '_github_ed25519}}) yazın; {{otomasyon-ayarlari.json}} içindeki {{remoteUrl}} değerinin de {{git@github.com:...}} biçiminde olduğundan emin olun.'
+              ],
+              format:
+                'Mutlak ({{/home/...}}) veya ev dizini ({{~/.ssh/...}}) dosya yolu. Anahtarın içeriğini değil, dosya yolunu girin.',
+              securityNote:
+                'Özel anahtar dosyası kesinlikle bu proje klasörünün içine kopyalanmamalı ve dosya izni mutlaka {{chmod 600}} olmalıdır; sistem proje içi yolları güvenlik gereği reddeder.'
+            }
+          },
+          {
+            section: 'githubSync',
+            key: 'sshKnownHosts',
+            dotPath: 'githubSync.sshKnownHosts',
+            presenceKey: 'hasGithubSshKnownHosts',
+            inputId: 'secretField-githubSync-sshKnownHosts',
+            guideSectionId: 'githubSync-sshKnownHosts',
+            label: 'GitHub SSH known_hosts Dosya Yolu (İsteğe Bağlı)',
+            placeholder: '/home/kullanici/.ssh/known_hosts',
+            formatHint: 'Yalnızca SSH Deploy Key kullanırken özel known_hosts dosyası belirtmek isterseniz doldurun.',
+            guide: {
+              purpose:
+                'SSH üzerinden GitHub sunucusuna bağlanırken kimlik doğrulaması (ortadaki adam saldırısına karşı anahtar parmak izi kontrolü) için kullanılacak {{known_hosts}} dosyasını belirler.',
+              steps: [
+                'Standart olarak ev dizininizdeki {{~/.ssh/known_hosts}} dosyası yeterlidir; çoğu kullanıcı bu alanı boş bırakabilir.',
+                'Özel bir dosya oluşturmak için terminalde çalıştırın: {{ssh-keyscan -t ed25519 github.com > ~/.ssh/github_known_hosts && chmod 644 ~/.ssh/github_known_hosts}}',
+                'GitHub resmi SSH parmak izlerini docs.github.com sayfasıyla karşılaştırıp dosya yolunu bu alana girin.'
+              ],
+              format:
+                'Proje klasörü dışında mutlak (/...) veya ~/... dosya yolu.',
+              securityNote:
+                'Boş bırakıldığında sistem varsayılan güvenli SSH doğrulamasını uygular; proje klasörü içindeki yollar kabul edilmez.'
+            }
+          }
+        ]
+      },
+      {
+        id: 'cloudflare',
+        title: '2. Cloudflare Kenar Önbelleği (Otomatik Purge Everything)',
+        badge: 'sensitive.cloudflare',
+        description:
+          'Site güncellendiğinde Cloudflare kenar sunucularındaki eski HTML önbelleğini otomatik temizler; ziyaretçiler yeni Karapürçek dosyalarını beklemeden görür ve ev interneti/512 MB sunucu upload kapasitesi korunur. Cloudflare kullanmıyorsanız her iki alanı da boş bırakabilirsiniz.',
+        fields: [
+          {
+            section: 'cloudflare',
+            key: 'zoneId',
+            dotPath: 'cloudflare.zoneId',
+            presenceKey: 'hasCloudflareZoneId',
+            inputId: 'secretField-cloudflare-zoneId',
+            guideSectionId: 'cloudflare-zoneId',
+            label: 'Cloudflare Zone ID (Bölge Kimliği)',
+            placeholder: '32 karakterlik harf ve rakam (ör. a1b2c3...)',
+            formatHint: '16–64 karakterlik yalnızca harf ve rakam (genellikle 32 onaltılık karakter).',
+            guide: {
+              purpose:
+                'Cloudflare API v4 çağrısında hangi alan adının ({{' + domain + '}}) önbelleğinin temizleneceğini kesin biçimde tanımlar.',
+              steps: [
+                'Cloudflare kontrol paneline (dash.cloudflare.com) giriş yapın.',
+                'Alan adları listenizden **' + domain + '** kaydına tıklayın.',
+                'Açılan **Overview** (Genel Bakış) sayfasında sağ sütunu hafifçe aşağı kaydırın.',
+                '**API** başlığı altındaki **Zone ID** değerinin yanındaki **Click to copy** düğmesine basıp kopyalayın.',
+                'Kopyaladığınız kimliği yukarıdaki **Cloudflare Zone ID** kutusuna yapıştırıp enjekte edin.'
+              ],
+              format:
+                '16 ile 64 karakter arasında yalnızca İngilizce harf ve rakamdan oluşan boşluksuz kimlik (tipik olarak 32 karakter).',
+              securityNote:
+                'Zone ID tek başına işlem yapmasa da hesap altyapı kimliğidir; asla takip edilen otomasyon-ayarlari.json dosyasına veya statik HTML çıktılarına yazılmaz.'
+            }
+          },
+          {
+            section: 'cloudflare',
+            key: 'apiToken',
+            dotPath: 'cloudflare.apiToken',
+            presenceKey: 'hasCloudflareApiToken',
+            inputId: 'secretField-cloudflare-apiToken',
+            guideSectionId: 'cloudflare-apiToken',
+            label: 'Cloudflare API Token (Yalnızca Cache Purge Yetkili)',
+            placeholder: 'En az 16 karakterlik Cloudflare API Token',
+            formatHint: 'Boşluksuz, yalnızca Zone → Cache Purge → Purge yetkisine sahip kısıtlı API Token.',
+            guide: {
+              purpose:
+                '"Yayınla", "Son Hal Test" veya "Önbelleği Şimdi Temizle" çalıştığında Cloudflare API v4 üzerinden yalnızca ilgili alan adının kenar önbelleğini temizler.',
+              steps: [
+                'Cloudflare panelinde sağ üstteki profil simgesinden **My Profile → API Tokens** sayfasını açın.',
+                '**Create Token** düğmesine basın, ardından sayfanın altındaki **Create Custom Token → Get started** seçeneğine tıklayın.',
+                'Token adına anlaşılır bir etiket yazın (ör. {{' + slugPrefix + '-cache-purge}}).',
+                '**Permissions** (İzinler) satırında tam olarak **Zone → Cache Purge → Purge** seçin; DNS, SSL veya hesap yönetimi izinlerini kesinlikle EKLEMEYİN.',
+                '**Zone Resources** bölümünde **Include → Specific zone → ' + domain + '** seçerek etki alanını tek siteyle sınırlandırın.',
+                '**Continue to summary → Create Token** adımıyla oluşturulan belirteci kopyalayıp yukarıdaki alana yapıştırın ve **Bilgileri enjekte et** düğmesine basın.'
+              ],
+              format:
+                'Boşluksuz, en az 16 karakterlik tek satırlık Cloudflare API belirteci.',
+              securityNote:
+                'Asla tüm hesap yetkisi veren "Global API Key" kullanmayın! Yalnızca Cache Purge izinli özel token sızıntı durumunda dahi DNS veya site ayarlarınızın değiştirilmesini önler.'
+            }
+          }
+        ]
+      },
+      {
+        id: 'serverDeploy',
+        title: '3. Canlı Sunucu Dağıtımı (SSH/rsync, Deploy Agent veya Yerel Kök)',
+        badge: 'sensitive.serverDeploy',
+        description:
+          'Üretilen %100 Zero-JS statik site dosyalarını (son-hal/) kendi Debian 13 (Rock Pi S D4) sunucunuza veya web kökünüze tek tıkla aktarmak içindir. Yalnızca kullandığınız tek bir yöntemin alanlarını doldurmanız yeterlidir (ör. sadece SSH/rsync kullanıyorsanız agentUrl ve localWebRoot boş kalabilir).',
+        fields: [
+          {
+            section: 'serverDeploy',
+            key: 'sshHost',
+            dotPath: 'serverDeploy.sshHost',
+            presenceKey: 'hasSshHost',
+            inputId: 'secretField-serverDeploy-sshHost',
+            guideSectionId: 'serverDeploy-sshHost',
+            label: 'Sunucu IP Adresi veya SSH Alan Adı (SSH/rsync)',
+            placeholder: 'Örn. 203.0.113.10 veya ssh.ornek-sunucu.org',
+            formatHint: 'Yalnızca IPv4/IPv6 adresi veya alan adı; tire (-) ile başlayamaz, boşluk içeremez.',
+            guide: {
+              purpose:
+                'Tek tık "Yayınla" ve ./yayinla.sh komutlarının rsync/SSH üzerinden bağlanacağı canlı web sunucusunun adresini belirler (kullanıcı adı ve web kökü gibi hassas olmayan ayarlar otomasyon-ayarlari.json içindeki public.serverDeploy altından okunur).',
+              steps: [
+                'Kendi VPS / Debian 13 sunucunuzun yönetim panelinden (veya sunucuda {{hostname -I}} / yerel ağ yönlendiricinizden) SSH erişim IP adresini ya da yalnızca SSH için tanımlı alan adını öğrenin.',
+                'Öncesinde terminalden {{ssh yayinci@<SUNUCU_ADRESI>}} ile bağlantının çalıştığını doğrulayın.',
+                'Yalnızca sunucu adresini/IP’sini (kullanıcı adı veya port olmadan) yukarıdaki alana yazıp enjekte edin.'
+              ],
+              format:
+                'Geçerli IP adresi (ör. {{203.0.113.10}}) veya alan adı; başında {{ssh://}}, kullanıcı adı veya port numarası olmamalıdır.',
+              securityNote:
+                'Ev sunucunuzun veya VPS’inizin gerçek IP adresi Cloudflare arkasında gizli tutulduğu için herkese açık GitHub deposuna sızmamalıdır; bu alan yalnızca yerel 0600 dosyada saklanır.'
+            }
+          },
+          {
+            section: 'serverDeploy',
+            key: 'sshKeyPath',
+            dotPath: 'serverDeploy.sshKeyPath',
+            presenceKey: 'hasSshKeyPath',
+            inputId: 'secretField-serverDeploy-sshKeyPath',
+            guideSectionId: 'serverDeploy-sshKeyPath',
+            label: 'Sunucu SSH Özel Anahtar Yolu (SSH/rsync)',
+            placeholder: '/home/kullanici/.ssh/sunucu_yayin_ed25519',
+            formatHint: 'Proje klasörü DIŞINDA, chmod 600 izinli SSH özel anahtar yolu (SSH ajanı kullanıyorsanız boş kalabilir).',
+            guide: {
+              purpose:
+                'Sunucuya her yayında parola sormadan şifreli anahtar doğrulamasıyla rsync dosya aktarımı yapılmasını sağlar.',
+              steps: [
+                'Yerel bilgisayarınızda yeni bir SSH anahtarı üretin: {{ssh-keygen -t ed25519 -f ~/.ssh/' + slugPrefix + '_sunucu_ed25519 -C "site-yayin"}}',
+                'İzni sıkılaştırın: {{chmod 600 ~/.ssh/' + slugPrefix + '_sunucu_ed25519}}',
+                'Açık anahtarı sunucudaki yayın kullanıcısına kopyalayın: {{ssh-copy-id -i ~/.ssh/' + slugPrefix + '_sunucu_ed25519.pub yayinci@<SUNUCU_ADRESI>}}',
+                'Yukarıdaki alana özel anahtarın dosya yolunu (ör. {{~/.ssh/' + slugPrefix + '_sunucu_ed25519}}) yazıp enjekte edin.'
+              ],
+              format:
+                'Proje klasörü dışında mutlak (/...) veya ~/... dosya yolu.',
+              securityNote:
+                'Özel anahtarı asla proje klasörüne taşımayın ve dosya iznini daima {{chmod 600}} tutun. İzin açık kalırsa yayın hattı güvenlik gereği aktarımı reddeder.'
+            }
+          },
+          {
+            section: 'serverDeploy',
+            key: 'sshKnownHosts',
+            dotPath: 'serverDeploy.sshKnownHosts',
+            presenceKey: 'hasSshKnownHosts',
+            inputId: 'secretField-serverDeploy-sshKnownHosts',
+            guideSectionId: 'serverDeploy-sshKnownHosts',
+            label: 'Sunucu SSH known_hosts Dosya Yolu (İsteğe Bağlı)',
+            placeholder: '/home/kullanici/.ssh/known_hosts',
+            formatHint: 'Özel bir known_hosts dosyası kullanıyorsanız mutlak (/...) veya ~/... yolunu girin.',
+            guide: {
+              purpose:
+                'Canlı sunucunun SSH anahtar parmak izini sabitleyerek bağlantı sırasında sunucu kimliğini doğrular.',
+              steps: [
+                'Sunucuya ilk kez SSH ile bağlanıp parmak izini onayladığınızda kayıt otomatik olarak {{~/.ssh/known_hosts}} dosyasına eklenir.',
+                'Ayrı bir dosya kullanmak isterseniz {{ssh-keyscan -p 22 <SUNUCU_ADRESI> > ~/.ssh/sunucu_known_hosts}} komutuyla oluşturup yolunu bu alana girin.'
+              ],
+              format:
+                'Proje klasörü dışında mutlak (/...) veya ~/... dosya yolu (çoğu kurulumda boş bırakılabilir).',
+              securityNote:
+                'Yalnızca proje dışı güvenilir yollar kabul edilir.'
+            }
+          },
+          {
+            section: 'serverDeploy',
+            key: 'agentUrl',
+            dotPath: 'serverDeploy.agentUrl',
+            presenceKey: 'hasAgentUrl',
+            inputId: 'secretField-serverDeploy-agentUrl',
+            guideSectionId: 'serverDeploy-agentUrl',
+            label: 'Özel HTTP/HTTPS Deploy Uç Noktası (İsteğe Bağlı — deploy-agent.py)',
+            placeholder: 'https://yayin.ornek-sunucu.org/deploy',
+            formatHint: 'Uzak sunucularda mutlaka https:// (http:// yalnızca localhost/127.0.0.1 için kabul edilir).',
+            guide: {
+              purpose:
+                'SSH/rsync yerine sunucuda çalışan özel bir HTTPS deploy-agent.py alıcı servisi kullanıyorsanız, paketlerin POST edileceği uç nokta adresini tanımlar.',
+              steps: [
+                'Sunucunuzda veya ters vekil (Nginx/Cloudflared) arkasında HTTPS üzerinden çalışan deploy uç noktanızı yapılandırın.',
+                'Kullanıcı adı/parola içermeyen temiz uç nokta adresini (ör. {{https://yayin.' + domain + '/deploy}} veya yerel test için {{http://127.0.0.1:8765/deploy}}) kopyalayın.',
+                'Adresi yukarıdaki alana, eşleşen gizli belirteci de hemen altındaki **Özel Deploy Güvenlik Belirteci** alanına girip enjekte edin.'
+              ],
+              format:
+                'Uzak adreslerde kesinlikle {{https://...}} (şifresiz {{http://}} yalnızca yerel {{127.0.0.1}}/{{localhost}} testlerinde kabul edilir).',
+              securityNote:
+                'URL içine asla kullanıcı adı veya parola gömmeyin; kimlik doğrulaması yalnızca aşağıdaki Bearer belirteci üzerinden yapılır.'
+            }
+          },
+          {
+            section: 'serverDeploy',
+            key: 'deployToken',
+            dotPath: 'serverDeploy.deployToken',
+            presenceKey: 'hasDeployToken',
+            inputId: 'secretField-serverDeploy-deployToken',
+            guideSectionId: 'serverDeploy-deployToken',
+            label: 'Özel Deploy Güvenlik Belirteci (DEPLOY_TOKEN — İsteğe Bağlı)',
+            placeholder: 'En az 6 karakterlik güçlü rastgele belirteç',
+            formatHint: 'Yalnızca Özel Deploy Uç Noktası (agentUrl) kullanılıyorsa gereklidir; boşluksuz güçlü parola.',
+            guide: {
+              purpose:
+                'Özel HTTP/HTTPS deploy uç noktasına gönderilen statik site paketinin yetkili editörden geldiğini {{Authorization: Bearer}} başlığıyla doğrular.',
+              steps: [
+                'Terminalde yüksek entropili rastgele bir anahtar üretin: {{python3 -c "import secrets; print(secrets.token_urlsafe(32))"}}',
+                'Üretilen anahtarı sunucudaki deploy-agent servisinizin ortam değişkenine ({{DEPLOY_TOKEN}}) kaydedin.',
+                'Aynı anahtarı yukarıdaki **Özel Deploy Güvenlik Belirteci** kutusuna yapıştırıp **Bilgileri enjekte et** düğmesine basın.'
+              ],
+              format:
+                'Boşluksuz, en az 6 (önerilen 32+) karakterlik rastgele harf/rakam/tire dizisi.',
+              securityNote:
+                'Belirteç yalnızca yerel 0600 dosyada saklanır; tarayıcı depolamasına (localStorage) veya dışa aktarılan statik site dosyalarına kesinlikle yazılmaz.'
+            }
+          },
+          {
+            section: 'serverDeploy',
+            key: 'localWebRoot',
+            dotPath: 'serverDeploy.localWebRoot',
+            presenceKey: 'hasLocalWebRoot',
+            inputId: 'secretField-serverDeploy-localWebRoot',
+            guideSectionId: 'serverDeploy-localWebRoot',
+            label: 'Yerel Sunucu Web Kökü Dizini (İsteğe Bağlı — Aynı Makinede Yayın)',
+            placeholder: webRoot,
+            formatHint: 'Editör doğrudan web sunucusu üzerinde çalışıyorsa proje dışı mutlak (/...) hedef dizin.',
+            guide: {
+              purpose:
+                'Editör ve Nginx web sunucusu aynı Linux bilgisayarında çalışıyorsa SSH/ağ kullanmadan üretilen Zero-JS dosyalarını doğrudan web köküne atomik kopyalamak içindir.',
+              steps: [
+                'Sunucuda Nginx site bloğunuzun {{root}} satırındaki izole site dizinini kontrol edin (ör. {{' + webRoot + '}}).',
+                'Dizinin mevcut olduğunu ve editörü çalıştıran kullanıcının bu dizine yazma iznine sahip olduğunu doğrulayın.',
+                'Tam mutlak yolu yukarıdaki alana girip enjekte edin; uzak sunucu kullanıyorsanız bu alanı boş bırakın.'
+              ],
+              format:
+                'Mutlak dizin yolu (ör. {{' + webRoot + '}}). Kök sistem dizinleri ({{/}}, {{/etc}}, {{/var/www}}, {{/home}}) ve proje klasörü güvenlik gereği reddedilir.',
+              securityNote:
+                'Silinen dosyalar hedef dizinden temizleneceği için her zaman yalnızca bu siteye ayrılmış izole {{html}} alt dizinini belirtin.'
+            }
+          }
+        ]
+      }
+    ];
+  }
+
+  /**
+   * "Hassas Bilgiler" sayfası kılavuz kutucuğu (ortak modal) için 3 kanal ve 11 alana ait
+   * tüm temin, biçim, mahremiyet ve güvenlik uyarısı içeriğini bölüm listesi olarak üretir.
+   * @param {Object} [ctx] - buildSecretsGuideContext çıktısı
+   * @returns {Array<Object>} Ortak kılavuz modalı bölümleri dizisi
+   */
+  function buildSecretsGuideSections(ctx) {
+    const safeCtx = ctx || buildSecretsGuideContext(KS.state);
+    const groups = buildSecretsFieldGroups(safeCtx);
+    const sections = [
+      {
+        id: 'genel-bakis',
+        title: 'Genel Bakış ve Sızdırmazlık İlkeleri',
+        blocks: [
+          {
+            type: 'p',
+            text:
+              'Bu kılavuz; **' + safeCtx.domain + '** statik sitesini tek tıkla yayınlamak, Cloudflare önbelleğini temizlemek ve açık kaynak GitHub deposunu güncellemek için gereken her hassas bilginin **ne işe yaradığını** ve **nereden adım adım alınacağını** teknik jargon olmadan özetler. Yalnızca kullandığınız kanalları doldurmanız yeterlidir.'
+          },
+          {
+            type: 'step',
+            title: '3 Otomasyon Kanalı ve Kapsamı'
+          },
+          {
+            type: 'list',
+            ordered: false,
+            items: groups.map(group => '**' + group.title + ' ({{' + group.badge + '}}):** ' + group.description)
+          },
+          {
+            type: 'step',
+            title: 'Kişisel Veri Güvenliği, Mahremiyet ve Kamusal Şeffaflık Dengesi'
+          },
+          {
+            type: 'list',
+            ordered: false,
+            items: [
+              '**Yalnızca yerel 0600 dosya:** Girilen tüm anahtar ve belirteçler yalnızca bilgisayarınızdaki {{otomasyon-ayarlari.yerel.json}} ({{.gitignore}} + {{chmod 600}}) dosyasına atomik JSON kaçışıyla enjekte edilir.',
+              '**Sıfır tarayıcı ve statik site sızıntısı:** Hiçbir gizli değer {{localStorage}}, {{sessionStorage}}, {{IndexedDB}}, {{KS.state}}, tarayıcı konsolu, takip edilen {{otomasyon-ayarlari.json}} veya üretilen %100 Zero-JS {{son-hal/}} statik sitesine yazılmaz.',
+              '**En az ayrıcalık ilkesi:** GitHub için yalnızca tek depoya sınırlı Fine-Grained PAT (veya 0600 SSH Deploy Key), Cloudflare için yalnızca *Zone → Cache Purge → Purge* izinli özel token kullanın.',
+              '**Form verisi koruması:** Bu kılavuz kutucuğunu açıp kapatmak **Hassas Bilgiler** sayfasında doldurmakta olduğunuz geçici form alanlarını silmez; veriler yalnızca enjeksiyon tamamlandığında, başka sekmeye geçtiğinizde veya **Formu Temizle** düğmesine bastığınızda temizlenir.'
+            ]
+          }
+        ]
+      }
+    ];
+
+    groups.forEach((group, gIdx) => {
+      (group.fields || []).forEach((field, fIdx) => {
+        const g = field.guide || {};
+        sections.push({
+          id: field.guideSectionId || (field.section + '-' + field.key),
+          title: (gIdx + 1) + '.' + (fIdx + 1) + ' ' + field.label,
+          blocks: [
+            {
+              type: 'p',
+              text: '**Kanal:** ' + group.title + ' • **Hedef anahtar:** {{sensitive.' + field.dotPath + '}}'
+            },
+            {
+              type: 'step',
+              title: 'Ne işe yarar?'
+            },
+            {
+              type: 'p',
+              text: g.purpose || ''
+            },
+            {
+              type: 'step',
+              title: 'Nereden ve adım adım nasıl temin edilir?'
+            },
+            {
+              type: 'list',
+              ordered: true,
+              items: Array.isArray(g.steps) ? g.steps : []
+            },
+            {
+              type: 'step',
+              title: 'Beklenen giriş biçimi'
+            },
+            {
+              type: 'p',
+              text: g.format || ''
+            },
+            {
+              type: 'note',
+              tone: 'warn',
+              text: '**Güvenlik uyarısı:** ' + (g.securityNote || '')
+            }
+          ]
+        });
+      });
+    });
+
+    return sections;
+  }
+
+  /**
+   * Tüm hassas alan tanımlarını düz liste olarak döndürür.
+   * @param {Object} [state] - Editör durum nesnesi
+   * @returns {Array<Object>} Düz alan listesi
+   */
+  function getAllSensitiveFieldSpecs(state) {
+    const ctx = buildSecretsGuideContext(state);
+    const groups = buildSecretsFieldGroups(ctx);
+    const out = [];
+    groups.forEach(group => {
+      (group.fields || []).forEach(field => out.push(field));
+    });
+    return out;
+  }
+
+  KS.guides.buildSecretsGuideContext = buildSecretsGuideContext;
+  KS.guides.buildSecretsFieldGroups = buildSecretsFieldGroups;
+  KS.guides.buildSecretsGuideSections = buildSecretsGuideSections;
+  KS.guides.getAllSensitiveFieldSpecs = getAllSensitiveFieldSpecs;
+});

@@ -1,0 +1,794 @@
+/**
+ * @fileoverview Sol paneldeki "Etkinlikler" (`tab-activities`) sekmesini yönetir.
+ * Ankara Altındağ Karapürçek Mahallesi yerel yurttaş aktivitelerinin
+ * (`KS.state.activities[]`) eklenmesi, düzenlenmesi, bağımsız `<slug>.html`
+ * önizlemesi, Otobüs Saha Gözlemleri için çevrimdışı CSV/TSV ve PII-filtreli
+ * içe aktarım paneli ile Ortak Dilekçe Başvurusu düzenleme alanlarını sağlar.
+ */
+window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
+  'use strict';
+
+  const observationImportNotes = Object.create(null);
+
+  const {
+    escapeHtml,
+    sanitizeExternalUrl,
+    isValidPreviewPage,
+    createUniqueId,
+    ensureUniqueSlug,
+    normalizeSingleWordCategory,
+    getIsoDateString,
+    formatTurkishDate,
+    parseTurkishDateToIso,
+    showToast,
+    showConfirmModal
+  } = KS.utils;
+
+  /**
+   * Kimliğe göre etkinlik/aktivite kaydını bulur.
+   * @param {string} activityId - Aktivite kimliği
+   * @returns {Object|null} Aktivite nesnesi veya null
+   */
+  function findActivityById(activityId) {
+    if (!Array.isArray(KS.state.activities)) return null;
+    return KS.state.activities.find(a => a && a.id === activityId) || null;
+  }
+
+  /**
+   * Veri özniteliğine göre aktivite kartı DOM elemanını bulur.
+   * @param {string} activityId - Aktivite kimliği
+   * @returns {HTMLElement|null} Kart elemanı
+   */
+  function findActivityCardEl(activityId) {
+    const expected = String(activityId || '');
+    const cards = document.querySelectorAll('[data-activity-id]');
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i].getAttribute('data-activity-id') === expected) {
+        return cards[i];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Aktivite kartı özet satırını formu yeniden çizmeden günceller (odağı korur).
+   * @param {Object} act - Güncel aktivite nesnesi
+   */
+  function refreshActivitySummaryDom(act) {
+    if (!act) return;
+    const cardEl = findActivityCardEl(act.id);
+    if (!cardEl) return;
+    const titleEl = cardEl.querySelector('.activity-summary-title-text');
+    if (titleEl) {
+      titleEl.textContent = act.title || 'İsimsiz Aktivite';
+    }
+    const metaEl = cardEl.querySelector('.dossier-row-meta');
+    if (metaEl) {
+      const slugFile = (act.slug || 'yurttas-aktivitesi') + '.html';
+      const updatedTr = formatTurkishDate(act.updatedAt || act.date) || '-';
+      const catLabel = normalizeSingleWordCategory(act.category || 'Yurttaş');
+      const obsBadge = act.activityType === 'bus-observations'
+        ? `<span class="dossier-row-badge">${(Array.isArray(act.observations) ? act.observations.length : 0)} Gözlem</span>`
+        : '';
+      metaEl.innerHTML = `
+        <span class="dossier-row-badge tone-active">${escapeHtml(act.status || 'Düzenli Çağrı')}</span>
+        <span class="dossier-row-badge">${escapeHtml(catLabel)}</span>
+        <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
+        <span class="dossier-row-badge">Güncelleme: ${escapeHtml(updatedTr)}</span>
+        ${obsBadge}
+      `;
+    }
+    const filenameReadout = cardEl.querySelector('.activity-filename-readout');
+    if (filenameReadout) {
+      filenameReadout.textContent = (act.slug || 'yurttas-aktivitesi') + '.html';
+    }
+  }
+
+  /**
+   * Aktivite düzenleme akordeonunu açar veya kapatır.
+   * @param {string} activityId - Aktivite kimliği
+   */
+  function toggleActivityEdit(activityId) {
+    KS.ui.expandedActivityId = (KS.ui.expandedActivityId === activityId) ? null : activityId;
+    KS.api.renderTabContent();
+  }
+
+  /**
+   * Canlı önizlemede seçili aktivitenin bağımsız `<slug>.html` detay sayfasını açar.
+   * @param {string} activityId - Aktivite kimliği
+   */
+  function focusPreviewActivityById(activityId) {
+    const act = findActivityById(activityId);
+    if (!act) return;
+    const clean = ensureUniqueSlug(act.slug, act.title, KS.state.activities, act.id);
+    if (clean !== act.slug) {
+      act.slug = clean;
+      refreshActivitySummaryDom(act);
+      KS.api.persistState(true);
+    }
+    const pageId = 'activity:' + act.slug;
+    if (!isValidPreviewPage(pageId)) return;
+    if (typeof KS.api.navigatePreviewPage === 'function') {
+      KS.api.navigatePreviewPage(pageId);
+      return;
+    }
+    KS.ui.currentPreviewPage = pageId;
+    KS.ui.currentPreviewAnchor = '';
+    KS.api.persistState(false);
+    KS.api.updateLivePreview();
+  }
+
+  /**
+   * Yeni bir yerel yurttaş aktivitesi ekler ve bağımsız detay sayfası önizlemesini açar.
+   */
+  function addActivity() {
+    if (!Array.isArray(KS.state.activities)) KS.state.activities = [];
+    const todayIso = getIsoDateString(new Date());
+    const newId = createUniqueId('etkinlik-', KS.state.activities);
+    const title = 'Yeni Karapürçek Yurttaş Aktivitesi';
+    const slug = ensureUniqueSlug('', title, KS.state.activities, newId);
+    const created = {
+      id: newId,
+      slug,
+      title,
+      activityType: 'standard',
+      category: 'Yurttaş',
+      date: todayIso,
+      time: '',
+      updatedAt: todayIso,
+      location: 'Karapürçek Mahallesi, Altındağ / Ankara',
+      status: 'Düzenli Çağrı',
+      summary: 'Karapürçek Mahallesi kent sorununun çözümü için açık katılımlı yurttaş çalışması ve kamusal takip adımları.',
+      purpose: 'Mahalle sakinlerinin ortak kent sorununa ilişkin doğrulanabilir veri ve kurumsal başvuru adımlarını ortaklaştırması.',
+      actionSteps: '- İlgili kent dosyasındaki verileri inceleyin.\n- Kendi gözleminizi veya bireysel başvurunuzu kayda geçirin.',
+      participationInfo: 'Tüm Karapürçek Mahallesi sakinlerinin ücretsiz ve açık katılımına uygundur.',
+      relatedDossierSlug: '',
+      sourceUrl: '',
+      seoTitle: '',
+      seoDescription: ''
+    };
+    KS.state.activities.unshift(created);
+    KS.ui.expandedActivityId = newId;
+    KS.ui.currentPreviewPage = 'activity:' + slug;
+    KS.ui.currentPreviewAnchor = '';
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('Yeni yerel yurttaş aktivitesi eklendi.');
+  }
+
+  /**
+   * Onay aldıktan sonra belirtilen kimliğe sahip aktiviteyi siler.
+   * @param {string} activityId - Silinecek aktivite kimliği
+   */
+  function deleteActivityById(activityId) {
+    const idx = Array.isArray(KS.state.activities)
+      ? KS.state.activities.findIndex(a => a && a.id === activityId)
+      : -1;
+    if (idx === -1) return;
+    const target = KS.state.activities[idx];
+    showConfirmModal(`"${target.title || 'Bu aktivite'}" kaydını silmek istiyor musunuz?`, function () {
+      const liveIdx = Array.isArray(KS.state.activities)
+        ? KS.state.activities.findIndex(a => a && a.id === activityId)
+        : -1;
+      if (liveIdx === -1) return;
+      const removed = KS.state.activities[liveIdx];
+      if (KS.ui.expandedActivityId === activityId) KS.ui.expandedActivityId = null;
+      if (removed && KS.ui.currentPreviewPage === 'activity:' + removed.slug) {
+        KS.ui.currentPreviewPage = 'yurttas-etkinlikleri';
+        KS.ui.currentPreviewAnchor = '';
+      }
+      KS.state.activities.splice(liveIdx, 1);
+      KS.api.persistState(true);
+      KS.api.renderTabContent();
+      KS.api.updateLivePreview();
+      showToast('Aktivite silindi.');
+    });
+  }
+
+  /**
+   * Aktivitenin temel bir alanını günceller.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {string} key - Güncellenecek alan adı
+   * @param {string} val - Yeni değer
+   */
+  /* [TESPİT EDİLEN SÜRÜM: V9.9.0] -> [DÜZELTİLEN SÜRÜM: V9.9.1]
+   * [HATA NEDENİ] Aktivite detay sayfası önizlenirken `slug` alanına yazıldığında `KS.ui.currentPreviewPage` senkronize edilmediği için önizleme ana sayfaya sıçrıyordu.
+   * [ÇÖZÜM VE ÖNLEM] `slug` düzenlenirken önceki rota eşleşmesi aktifse yeni rota kimliği canlı olarak güncellendi. */
+  function updateActivityField(activityId, key, val) {
+    const act = findActivityById(activityId);
+    if (!act) return;
+    let wasPreviewingThis = false;
+    if (key === 'slug' && KS.generator && typeof KS.generator.buildSiteRouteTable === 'function') {
+      const prevEntry = KS.generator.buildSiteRouteTable(KS.state).byActivity.get(act);
+      if (prevEntry && KS.ui.currentPreviewPage === prevEntry.id) {
+        wasPreviewingThis = true;
+      }
+    }
+    if (key === 'date') {
+      act.date = parseTurkishDateToIso(val) || act.date || getIsoDateString(new Date());
+    } else if (key === 'sourceUrl') {
+      const trimmed = String(val || '').trim();
+      act.sourceUrl = trimmed;
+      const errEl = document.getElementById('actUrlErr_' + activityId);
+      if (errEl) {
+        errEl.textContent = (!trimmed || sanitizeExternalUrl(trimmed, ''))
+          ? ''
+          : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.';
+      }
+    } else {
+      act[key] = val;
+    }
+    if (wasPreviewingThis && KS.generator && typeof KS.generator.buildSiteRouteTable === 'function') {
+      const nextEntry = KS.generator.buildSiteRouteTable(KS.state).byActivity.get(act);
+      if (nextEntry) KS.ui.currentPreviewPage = nextEntry.id;
+    }
+    act.updatedAt = getIsoDateString(new Date());
+    refreshActivitySummaryDom(act);
+    KS.api.persistState(true);
+    (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
+  }
+
+  /**
+   * Aktivitenin URL kökünü (`slug`) odaktan çıkıldığında benzersiz ASCII biçime normalleştirir.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {string} rawSlug - Ham slug
+   */
+  function normalizeActivitySlug(activityId, rawSlug) {
+    const act = findActivityById(activityId);
+    if (!act) return;
+    const oldSlug = act.slug;
+    const uniqueSlug = ensureUniqueSlug(rawSlug, act.title, KS.state.activities, act.id);
+    act.slug = uniqueSlug;
+    if (KS.ui.currentPreviewPage === 'activity:' + oldSlug) {
+      KS.ui.currentPreviewPage = 'activity:' + uniqueSlug;
+    }
+    const cardEl = findActivityCardEl(act.id);
+    if (cardEl) {
+      const slugInput = cardEl.querySelector('.activity-slug-input');
+      if (slugInput && slugInput.value !== uniqueSlug) slugInput.value = uniqueSlug;
+    }
+    refreshActivitySummaryDom(act);
+    KS.api.persistState(true);
+    (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
+  }
+
+  /**
+   * Başlıktan aktivite URL kökü (`slug`) üretir.
+   * @param {string} activityId - Aktivite kimliği
+   */
+  function regenerateActivitySlugFromTitle(activityId) {
+    const act = findActivityById(activityId);
+    if (!act) return;
+    const oldSlug = act.slug;
+    act.slug = ensureUniqueSlug('', act.title, KS.state.activities, act.id);
+    if (KS.ui.currentPreviewPage === 'activity:' + oldSlug) {
+      KS.ui.currentPreviewPage = 'activity:' + act.slug;
+    }
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('Aktivite URL kökü (slug) başlıktan yenilendi.');
+  }
+
+  /**
+   * Ayrıştırılmış ve PII-filtrelenmiş saha gözlemi listesini aktiviteye uygular.
+   * @param {Object} act - Hedef aktivite
+   * @param {{observations: Array<Object>, skippedPiiHeaders: Array<string>, skippedEmptyCount: number}} parsed
+   * @param {string} sourceLabel - Kaynak açıklaması
+   */
+  function applyImportedObservations(act, parsed, sourceLabel) {
+    const list = (parsed && Array.isArray(parsed.observations)) ? parsed.observations : [];
+    const todayIso = getIsoDateString(new Date());
+    act.observations = list;
+    const piiSkipped = (parsed && Array.isArray(parsed.skippedPiiHeaders)) ? parsed.skippedPiiHeaders : [];
+    observationImportNotes[act.id] = piiSkipped.length
+      ? `${sourceLabel}: ${list.length} gözlem aktarıldı; PII sütunları dışlandı (${piiSkipped.join(', ')}).`
+      : `${sourceLabel}: ${list.length} gözlem anonim olarak aktarıldı.`;
+    act.updatedAt = todayIso;
+
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast(`${list.length} otobüs saha gözlemi aktarıldı.`);
+  }
+
+  /**
+   * Editördeki yapıştırma alanından CSV/TSV saha gözlemi metnini içe aktarır.
+   * @param {string} activityId - Aktivite kimliği
+   */
+  function importObservationsFromPaste(activityId) {
+    const act = findActivityById(activityId);
+    if (!act || typeof KS.utils.parseAndFilterObservationsFromTable !== 'function') return;
+    const textarea = document.getElementById('obsPasteInput_' + activityId);
+    const rawText = textarea ? textarea.value : '';
+    const statusEl = document.getElementById('obsSyncStatus_' + activityId);
+    if (!rawText || !rawText.trim()) {
+      if (statusEl) {
+        statusEl.className = 'son-hal-inline-status is-warning';
+        statusEl.textContent = 'İçe aktarmak için CSV veya TSV satırlarını yapıştırın.';
+      }
+      return;
+    }
+    const parsed = KS.utils.parseAndFilterObservationsFromTable(rawText);
+    if (!parsed.observations.length) {
+      if (statusEl) {
+        statusEl.className = 'son-hal-inline-status is-warning';
+        statusEl.textContent = 'Geçerli gözlem satırı bulunamadı. En az Hat/Durak ve Gözlem sütunlarını ekleyin.';
+      }
+      return;
+    }
+    applyImportedObservations(act, parsed, 'CSV/TSV Yapıştırma');
+  }
+
+  /**
+   * Kullanıcının seçtiği yerel `.csv`/`.tsv`/`.txt` dosyasından gözlemleri içe aktarır.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {HTMLInputElement} inputEl - Dosya input elemanı
+   */
+  function importObservationsFile(activityId, inputEl) {
+    const act = findActivityById(activityId);
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!act || !file) return;
+    if (typeof file.size === 'number' && file.size > 5 * 1024 * 1024) {
+      inputEl.value = '';
+      showToast('Hata: Seçilen CSV/TSV dosyası 5 MB sınırını aşıyor.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const text = String((ev && ev.target && ev.target.result) || '');
+      const parsed = KS.utils.parseAndFilterObservationsFromTable(text);
+      if (!parsed.observations.length) {
+        showToast('Dosyada geçerli gözlem satırı bulunamadı.');
+        return;
+      }
+      applyImportedObservations(act, parsed, 'CSV Dosyası');
+    };
+    reader.readAsText(file, 'UTF-8');
+    inputEl.value = '';
+  }
+
+  /**
+   * Tek bir saha gözlemi kaydını aktiviteden siler.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {string} obsId - Gözlem kimliği
+   */
+  function deleteObservationEntry(activityId, obsId) {
+    const act = findActivityById(activityId);
+    if (!act || !Array.isArray(act.observations)) return;
+    const idx = act.observations.findIndex(o => o && o.id === obsId);
+    if (idx === -1) return;
+    act.observations.splice(idx, 1);
+    act.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('Saha gözlemi kaydı kaldırıldı.');
+  }
+
+  /**
+   * Aktivitedeki tüm saha gözlemlerini onay sonrası temizler.
+   * @param {string} activityId - Aktivite kimliği
+   */
+  function clearActivityObservations(activityId) {
+    const act = findActivityById(activityId);
+    if (!act || !Array.isArray(act.observations) || !act.observations.length) return;
+    showConfirmModal('Tüm içe aktarılmış otobüs saha gözlemlerini temizlemek istiyor musunuz?', function () {
+      act.observations = [];
+      observationImportNotes[act.id] = 'Gözlem listesi temizlendi.';
+      act.updatedAt = getIsoDateString(new Date());
+      KS.api.persistState(true);
+      KS.api.renderTabContent();
+      KS.api.updateLivePreview();
+      showToast('Saha gözlemi listesi temizlendi.');
+    });
+  }
+
+  /**
+   * Ortak Dilekçe Başvurusu aktivitesinin alanlarını günceller.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {string} fieldKey - Alan adı
+   * @param {string} val - Yeni değer
+   */
+  function updatePetitionField(activityId, fieldKey, val) {
+    const act = findActivityById(activityId);
+    if (!act) return;
+    if (!act.petition || typeof act.petition !== 'object') {
+      act.petition = {
+        draftTitle: '',
+        draftBody: '',
+        targetInstitutionsIntro: '',
+        channels: [],
+        collectiveImpactTitle: '',
+        collectiveImpactText: ''
+      };
+    }
+    act.petition[fieldKey] = val;
+    act.updatedAt = getIsoDateString(new Date());
+    refreshActivitySummaryDom(act);
+    KS.api.persistState(true);
+    (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
+  }
+
+  /**
+   * Ortak Dilekçe Başvurusu kurum kanalı alanını günceller.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {number} chIdx - Kanal indeksi
+   * @param {'name'|'url'|'note'} key - Alan adı
+   * @param {string} val - Yeni değer
+   */
+  function updatePetitionChannel(activityId, chIdx, key, val) {
+    const act = findActivityById(activityId);
+    if (!act || !act.petition || !Array.isArray(act.petition.channels)) return;
+    const ch = act.petition.channels[chIdx];
+    if (!ch) return;
+    ch[key] = (key === 'url') ? String(val || '').trim() : val;
+    act.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
+  }
+
+  /**
+   * Ortak Dilekçe Başvurusu listesine yeni kurum kanalı ekler.
+   * @param {string} activityId - Aktivite kimliği
+   */
+  function addPetitionChannel(activityId) {
+    const act = findActivityById(activityId);
+    if (!act) return;
+    if (!act.petition || typeof act.petition !== 'object') act.petition = { channels: [] };
+    if (!Array.isArray(act.petition.channels)) act.petition.channels = [];
+    act.petition.channels.push({
+      name: 'Yeni Başvuru Kanalı',
+      url: 'https://www.cimer.gov.tr',
+      note: 'Resmî başvuru kapsamı açıklaması.'
+    });
+    act.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+  }
+
+  /**
+   * Ortak Dilekçe Başvurusu kurum kanalını siler.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {number} chIdx - Silinecek kanal indeksi
+   */
+  function deletePetitionChannel(activityId, chIdx) {
+    const act = findActivityById(activityId);
+    if (!act || !act.petition || !Array.isArray(act.petition.channels)) return;
+    if (chIdx < 0 || chIdx >= act.petition.channels.length) return;
+    act.petition.channels.splice(chIdx, 1);
+    act.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+  }
+
+  function renderBusObservationEditorPanel(act) {
+    const observations = Array.isArray(act.observations) ? act.observations : [];
+    const importNote = observationImportNotes[act.id] || '';
+
+    return `
+      <div class="dossier-sub-section" data-obs-panel="${escapeHtml(act.id)}">
+        <div class="dossier-sub-header">
+          <span>Otobüs Saha Gözlemleri — Yerel CSV / TSV Arşivi</span>
+          <span class="dossier-row-badge studio-mono">${observations.length} Kayıt</span>
+        </div>
+
+        <div class="subblock-panel">
+          <div class="subblock-panel-header">
+            <span>Açık Kaynak CSV / TSV İçe Aktarma (Yerel &amp; İzleyicisiz)</span>
+          </div>
+          <div id="obsSyncStatus_${escapeHtml(act.id)}" class="son-hal-inline-status ${importNote ? 'is-success' : ''}" role="status" aria-live="polite" style="margin-bottom:10px;">
+            ${escapeHtml(importNote || 'Kişisel veriler (e-posta, telefon, T.C. kimlik, adres) içe aktarma sırasında otomatik filtrelenir; yalnızca anonim gözlemler statik sayfaya yazılır.')}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="obs-file-${escapeHtml(act.id)}">CSV veya TSV Dosyası Yükle</label>
+            <input type="file" id="obs-file-${escapeHtml(act.id)}" class="form-input" accept=".csv,.tsv,.txt" onchange="importObservationsFile(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this)">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label" for="obsPasteInput_${escapeHtml(act.id)}">Veya CSV / TSV Satırlarını Yapıştırın (Örn: Tarih, Hat/Durak, Gözlem, Rumuz)</label>
+            <textarea id="obsPasteInput_${escapeHtml(act.id)}" class="form-textarea studio-mono" style="min-height:82px;" placeholder="Zaman Damgası,Hat / Durak,Gözlem,Rumuz,E-posta&#10;2026-12-06 08:15,340 Karapürçek Son Durak,Sabah 07:45-08:15 arası 30 dk araç gelmedi,Mahalle Sakini,ornek@mail.com"></textarea>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between;">
+            <button type="button" class="btn-sm btn-edit" onclick="importObservationsFromPaste(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">CSV / TSV Metnini İçe Aktar</button>
+            ${observations.length ? `<button type="button" class="btn-sm btn-danger" onclick="clearActivityObservations(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">Tüm Gözlemleri Temizle</button>` : ''}
+          </div>
+        </div>
+
+        ${observations.length ? `
+        <div class="subblock-panel" style="margin-top:10px; margin-bottom:0;">
+          <div class="subblock-panel-header">
+            <span>Statik Siteye Gömülecek Anonim Gözlemler (${observations.length})</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:7px; max-height:240px; overflow-y:auto;">
+            ${observations.map(obs => `
+              <div style="padding:8px 10px; background:var(--studio-input); border:1px solid var(--studio-border); border-radius:4px; display:flex; justify-content:space-between; gap:8px; align-items:flex-start;" data-obs-id="${escapeHtml(obs.id)}">
+                <div style="min-width:0; flex:1;">
+                  <div style="font-size:11.5px; font-weight:700; color:var(--studio-accent-ink);">${escapeHtml(obs.routeOrStop)} <span class="studio-mono" style="color:var(--studio-muted); font-weight:600;">(${escapeHtml(formatTurkishDate(obs.observedAt) || obs.observedAt)}${obs.observedTime ? ' ' + escapeHtml(obs.observedTime) : ''})</span></div>
+                  <div style="font-size:12px; color:var(--studio-text); line-height:1.45; margin-top:3px;">${escapeHtml(obs.note)}</div>
+                  <div style="font-size:10.5px; color:var(--studio-muted); margin-top:2px;">Gözlemci: ${escapeHtml(obs.reporterAlias)}</div>
+                </div>
+                <button type="button" class="btn-sm btn-danger" onclick="deleteObservationEntry(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-obs-id]').getAttribute('data-obs-id'))">Sil</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function renderPetitionEditorPanel(act) {
+    const pet = (act.petition && typeof act.petition === 'object') ? act.petition : {};
+    const channels = Array.isArray(pet.channels) ? pet.channels : [];
+
+    return `
+      <div class="dossier-sub-section" data-petition-panel="${escapeHtml(act.id)}">
+        <div class="dossier-sub-header">
+          <span>Ortak Dilekçe Başvurusu — Taslak, Kurumlar &amp; Toplu Etki</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pet-draft-title-${escapeHtml(act.id)}">Taslak Dilekçe Bölüm Başlığı</label>
+          <input type="text" id="pet-draft-title-${escapeHtml(act.id)}" class="form-input" value="${escapeHtml(pet.draftTitle || '')}" oninput="updatePetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'draftTitle', this.value)">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pet-draft-body-${escapeHtml(act.id)}">Hazır Taslak Dilekçe Metni (Kopyalanabilir Zero-JS Kutu)</label>
+          <textarea id="pet-draft-body-${escapeHtml(act.id)}" class="form-textarea" style="min-height:175px;" oninput="updatePetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'draftBody', this.value)">${escapeHtml(pet.draftBody || '')}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pet-inst-intro-${escapeHtml(act.id)}">Kurum Yönlendirme Açıklaması</label>
+          <textarea id="pet-inst-intro-${escapeHtml(act.id)}" class="form-textarea" style="min-height:66px;" oninput="updatePetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'targetInstitutionsIntro', this.value)">${escapeHtml(pet.targetInstitutionsIntro || '')}</textarea>
+        </div>
+
+        <div class="subblock-panel">
+          <div class="subblock-panel-header">
+            <span>Resmî Başvuru Kanalları (${channels.length})</span>
+            <button type="button" class="btn-sm btn-edit" onclick="addPetitionChannel(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">+ Kanal Ekle</button>
+          </div>
+          ${channels.map((ch, cIdx) => `
+            <div class="subblock-panel" style="margin-bottom:8px;" data-channel-idx="${cIdx}">
+              <div class="subblock-panel-header">
+                <span>Kanal #${cIdx + 1}</span>
+                <button type="button" class="btn-sm btn-danger" onclick="deletePetitionChannel(this.closest('[data-activity-id]').getAttribute('data-activity-id'), Number(this.closest('[data-channel-idx]').getAttribute('data-channel-idx')))">Sil</button>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Kurum / Kanal Adı</label>
+                  <input type="text" class="form-input" value="${escapeHtml(ch.name || '')}" oninput="updatePetitionChannel(this.closest('[data-activity-id]').getAttribute('data-activity-id'), Number(this.closest('[data-channel-idx]').getAttribute('data-channel-idx')), 'name', this.value)">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Resmî URL</label>
+                  <input type="url" class="form-input studio-mono" value="${escapeHtml(ch.url || '')}" oninput="updatePetitionChannel(this.closest('[data-activity-id]').getAttribute('data-activity-id'), Number(this.closest('[data-channel-idx]').getAttribute('data-channel-idx')), 'url', this.value)">
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Kapsam Notu</label>
+                <input type="text" class="form-input" value="${escapeHtml(ch.note || '')}" oninput="updatePetitionChannel(this.closest('[data-activity-id]').getAttribute('data-activity-id'), Number(this.closest('[data-channel-idx]').getAttribute('data-channel-idx')), 'note', this.value)">
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pet-impact-title-${escapeHtml(act.id)}">Çoklu Başvuru Etkisi Başlığı</label>
+          <input type="text" id="pet-impact-title-${escapeHtml(act.id)}" class="form-input" value="${escapeHtml(pet.collectiveImpactTitle || '')}" oninput="updatePetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'collectiveImpactTitle', this.value)">
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="pet-impact-text-${escapeHtml(act.id)}">Aynı / Benzer Dilekçeyi Çok Kişinin Göndermesinin Etkisi Açıklaması</label>
+          <textarea id="pet-impact-text-${escapeHtml(act.id)}" class="form-textarea" style="min-height:94px;" oninput="updatePetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'collectiveImpactText', this.value)">${escapeHtml(pet.collectiveImpactText || '')}</textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  /**
+   * "Etkinlikler" sekmesi HTML'ini üretir.
+   * @returns {string} Sekme içeriği HTML metni
+   */
+  function renderActivitiesTab() {
+    const activities = Array.isArray(KS.state.activities) ? KS.state.activities : [];
+    const dossiers = Array.isArray(KS.state.dossiers) ? KS.state.dossiers : [];
+    const statusOptions = KS.assets.ACTIVITY_STATUS_OPTIONS || [];
+    const site = KS.state.site || {};
+
+    return `
+      <div class="section-title">
+        <span>Yerel Yurttaş Aktiviteleri (${activities.length})</span>
+        <button type="button" class="btn-sm action-btn primary" id="addActivityBtn" onclick="addActivity()">+ Yeni Aktivite Ekle</button>
+      </div>
+      <div class="hint-box">
+        Buradaki her aktivite <code>index.html</code> ve <code>yurttas-etkinlikleri.html</code> üzerinde tıklanabilir kart olarak gösterilir ve kendi bağımsız <code>&lt;slug&gt;.html</code> detay sayfasını Zero-JS olarak üretir.
+      </div>
+      <div id="editorOpenRecordSummary" class="editor-summary-card" aria-live="polite">
+        ${typeof KS.utils.renderEditorOpenRecordSummaryHtml === 'function' ? KS.utils.renderEditorOpenRecordSummaryHtml(KS.state) : ''}
+      </div>
+
+      ${activities.length === 0 ? `
+        <div class="hint-box warn" style="text-align:center;">
+          Henüz aktivite kaydı bulunmuyor. Başlamak için <strong>+ Yeni Aktivite Ekle</strong> düğmesini kullanın.
+        </div>
+      ` : activities.map((act, idx) => {
+        const isExpanded = KS.ui.expandedActivityId === act.id;
+        const updatedTr = formatTurkishDate(act.updatedAt || act.date) || '-';
+        const slugFile = (act.slug || 'yurttas-aktivitesi') + '.html';
+        const catLabel = normalizeSingleWordCategory(act.category || 'Yurttaş');
+        const srcValid = !String(act.sourceUrl || '').trim() || Boolean(sanitizeExternalUrl(act.sourceUrl, ''));
+
+        return `
+        <div class="dossier-row-card ${isExpanded ? 'is-expanded' : ''}" data-activity-id="${escapeHtml(act.id)}">
+          <div class="dossier-row-summary">
+            <div class="dossier-row-info" onclick="toggleActivityEdit(this.closest('[data-activity-id]').getAttribute('data-activity-id'))" title="Aktiviteyi düzenlemek için tıklayın">
+              <div class="dossier-row-title">
+                <span class="dossier-row-index">#${idx + 1}</span>
+                <span class="activity-summary-title-text">${escapeHtml(act.title || 'İsimsiz Aktivite')}</span>
+              </div>
+              <div class="dossier-row-meta">
+                <span class="dossier-row-badge tone-active">${escapeHtml(act.status || 'Düzenli Çağrı')}</span>
+                <span class="dossier-row-badge">${escapeHtml(catLabel)}</span>
+                <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
+                <span class="dossier-row-badge">Güncelleme: ${escapeHtml(updatedTr)}</span>
+                ${act.activityType === 'bus-observations' ? `<span class="dossier-row-badge">${(Array.isArray(act.observations) ? act.observations.length : 0)} Gözlem</span>` : ''}
+              </div>
+            </div>
+            <div class="dossier-row-actions">
+              <button type="button" class="btn-sm btn-edit ${isExpanded ? 'active' : ''}" onclick="toggleActivityEdit(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">${isExpanded ? 'Kapat' : 'Düzenle'}</button>
+              <button type="button" class="btn-sm btn-danger" onclick="deleteActivityById(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">Sil</button>
+            </div>
+          </div>
+
+          ${isExpanded ? `
+          <div class="dossier-edit-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+              <span class="studio-mono" style="font-size:11px; color:var(--studio-muted);">ID: ${escapeHtml(act.id)}</span>
+              <button type="button" class="btn-sm btn-secondary" onclick="focusPreviewActivityById(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">Detay Sayfasını Önizle</button>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-title-${escapeHtml(act.id)}">Aktivite Başlığı</label>
+              <input type="text" id="act-title-${escapeHtml(act.id)}" class="form-input" value="${escapeHtml(act.title)}" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'title', this.value)">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-slug-${escapeHtml(act.id)}">URL Kökü (Slug)</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="act-slug-${escapeHtml(act.id)}" class="form-input studio-mono activity-slug-input" value="${escapeHtml(act.slug || '')}" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'slug', this.value)" onblur="normalizeActivitySlug(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.value)">
+                <button type="button" class="btn-sm btn-secondary" onclick="regenerateActivitySlugFromTitle(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">Üret</button>
+              </div>
+              <div style="font-size:11px; color:var(--studio-muted); margin-top:4px;">
+                Bağımsız HTML Dosyası: <code class="activity-filename-readout studio-mono">${escapeHtml(slugFile)}</code>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="act-category-${escapeHtml(act.id)}">Kategori (Tek Kelime)</label>
+                <input type="text" id="act-category-${escapeHtml(act.id)}" class="form-input" value="${escapeHtml(catLabel)}" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'category', this.value)">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="act-status-${escapeHtml(act.id)}">Durum</label>
+                <select id="act-status-${escapeHtml(act.id)}" class="form-select" onchange="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'status', this.value)">
+                  ${statusOptions.map(opt => `<option value="${escapeHtml(opt.value)}" ${act.status === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="act-date-${escapeHtml(act.id)}">Kayıt Tarihi</label>
+                <input type="date" id="act-date-${escapeHtml(act.id)}" class="form-input" value="${escapeHtml(parseTurkishDateToIso(act.date))}" onchange="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'date', this.value)">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="act-dossier-${escapeHtml(act.id)}">Bağlı Kent Dosyası</label>
+                <select id="act-dossier-${escapeHtml(act.id)}" class="form-select" onchange="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'relatedDossierSlug', this.value)">
+                  <option value="">Bağlı dosya seçilmedi</option>
+                  ${dossiers.map(d => `<option value="${escapeHtml(d.slug)}" ${act.relatedDossierSlug === d.slug ? 'selected' : ''}>${escapeHtml((d.recordCode ? d.recordCode + ' — ' : '') + d.title)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-location-${escapeHtml(act.id)}">Kapsam / Uygulama Alanı (Karapürçek, Altındağ, Ankara)</label>
+              <input type="text" id="act-location-${escapeHtml(act.id)}" class="form-input" value="${escapeHtml(act.location)}" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'location', this.value)">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-summary-${escapeHtml(act.id)}">Kart Kısa Özeti</label>
+              <textarea id="act-summary-${escapeHtml(act.id)}" class="form-textarea" style="min-height:66px;" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'summary', this.value)">${escapeHtml(act.summary || '')}</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-purpose-${escapeHtml(act.id)}">Amaç ve Karapürçek Bağlamı</label>
+              <textarea id="act-purpose-${escapeHtml(act.id)}" class="form-textarea" style="min-height:84px;" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'purpose', this.value)">${escapeHtml(act.purpose)}</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-steps-${escapeHtml(act.id)}">Eylem Adımları (- Madde biçiminde)</label>
+              <textarea id="act-steps-${escapeHtml(act.id)}" class="form-textarea" style="min-height:84px;" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'actionSteps', this.value)">${escapeHtml(act.actionSteps || '')}</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-participation-${escapeHtml(act.id)}">Açık Katılım İlkeleri</label>
+              <textarea id="act-participation-${escapeHtml(act.id)}" class="form-textarea" style="min-height:66px;" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'participationInfo', this.value)">${escapeHtml(act.participationInfo)}</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="act-source-url-${escapeHtml(act.id)}">Ek Kaynak Bağlantısı URL (İsteğe Bağlı)</label>
+              <input type="url" id="act-source-url-${escapeHtml(act.id)}" class="form-input studio-mono" placeholder="https://..." value="${escapeHtml(act.sourceUrl || '')}" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'sourceUrl', this.value)">
+              <div id="actUrlErr_${escapeHtml(act.id)}" class="studio-field-error">${srcValid ? '' : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.'}</div>
+            </div>
+
+            ${act.activityType === 'bus-observations' ? renderBusObservationEditorPanel(act) : ''}
+            ${act.activityType === 'petition' ? renderPetitionEditorPanel(act) : ''}
+
+            <details class="seo-details" style="margin-top:10px;">
+              <summary>Detay Sayfası SEO Ayarları (${escapeHtml(slugFile)})</summary>
+              <div class="form-group">
+                <label class="form-label" for="act-seo-title-${escapeHtml(act.id)}">Özel SEO Başlığı</label>
+                <input type="text" id="act-seo-title-${escapeHtml(act.id)}" class="form-input" placeholder="Boş bırakılırsa başlıktan üretilir" value="${escapeHtml(act.seoTitle || '')}" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'seoTitle', this.value)">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="act-seo-desc-${escapeHtml(act.id)}">Özel Meta Açıklaması</label>
+                <textarea id="act-seo-desc-${escapeHtml(act.id)}" class="form-textarea" style="min-height:62px;" placeholder="Boş bırakılırsa özetten otomatik üretilir" oninput="updateActivityField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), 'seoDescription', this.value)">${escapeHtml(act.seoDescription || '')}</textarea>
+              </div>
+            </details>
+          </div>
+          ` : ''}
+        </div>
+        `;
+      }).join('')}
+
+      <details class="seo-details" style="margin-top:12px;">
+        <summary>SEO Meta Ayarları (yurttas-etkinlikleri.html — İsteğe Bağlı)</summary>
+        <div class="form-group">
+          <label class="form-label" for="activitiesSeoTitleInput">Sayfa SEO Başlığı (&lt;title&gt;)</label>
+          <input type="text" id="activitiesSeoTitleInput" class="form-input" placeholder="Boş bırakılırsa: Yerel Yurttaş Aktiviteleri | Karapürçek Mahallesi" value="${escapeHtml(site.activitiesSeoTitle || '')}" oninput="updateState('site.activitiesSeoTitle', this.value)">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="activitiesSeoDescInput">Meta Açıklaması</label>
+          <textarea id="activitiesSeoDescInput" class="form-textarea" style="min-height:66px;" placeholder="Boş bırakılırsa aktivite sayısına göre otomatik üretilir." oninput="updateState('site.activitiesSeoDescription', this.value)">${escapeHtml(site.activitiesSeoDescription || '')}</textarea>
+        </div>
+      </details>
+    `;
+  }
+
+  /**
+   * Tüm yerel yurttaş aktivitelerinin URL köklerini (`slug`) dışa aktarım ve kayıt öncesi tekilleştirir.
+   *
+   * [TESPİT EDİLEN SÜRÜM: V9.9.0] -> [DÜZELTİLEN SÜRÜM: V9.9.1]
+   * [HATA NEDENİ] Kayıt, `.zip` ve `son-hal/` dışa aktarımı öncesi yalnızca dosya ve haber slug'ları normalize ediliyor, etkinlik slug'ları eksik kalıyordu.
+   * [ÇÖZÜM VE ÖNLEM] `normalizeAllActivitySlugs` eklendi ve tüm kayıt/yayın/dışa aktarım akışlarına bağlandı.
+   */
+  function normalizeAllActivitySlugs() {
+    if (!Array.isArray(KS.state.activities)) return;
+    KS.state.activities.forEach(act => {
+      if (!act || typeof act !== 'object') return;
+      act.slug = ensureUniqueSlug(act.slug, act.title, KS.state.activities, act.id);
+    });
+  }
+
+  KS.tabs['tab-activities'] = renderActivitiesTab;
+  KS.exportGlobals({
+    toggleActivityEdit,
+    focusPreviewActivityById,
+    normalizeAllActivitySlugs,
+    addActivity,
+    deleteActivityById,
+    updateActivityField,
+    normalizeActivitySlug,
+    regenerateActivitySlugFromTitle,
+    importObservationsFromPaste,
+    importObservationsFile,
+    deleteObservationEntry,
+    clearActivityObservations,
+    updatePetitionField,
+    updatePetitionChannel,
+    addPetitionChannel,
+    deletePetitionChannel
+  });
+});
