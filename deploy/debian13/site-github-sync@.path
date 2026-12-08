@@ -1,0 +1,11 @@
+[Unit]
+Description=%i Statik Site Değişiklik İzleyici (GitHub Otomatik Senkron)
+Documentation=https://%i/hakkinda.html#kaynak-kodu
+
+[Path]
+PathModified=/var/www/%i/html
+PathChanged=/var/www/%i/html
+Unit=site-github-sync@%i.service
+
+[Install]
+WantedBy=multi-user.target

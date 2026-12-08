@@ -1,0 +1,39 @@
+[Unit]
+Description=%i Zero-JS Statik Site -> GitHub Sızıntısız Senkronizasyon Servisi (512 MB RAM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=yayinci
+Group=www-data
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/static-sites/%i/github-sync.env
+# rsync çoklu dosya aktarımının tamamlanmasını beklemek için kısa dengeleme gecikmesi
+ExecStartPre=/bin/sleep 2
+ExecStart=/usr/bin/python3 /opt/static-site-sync/github_sync.py --env-file /etc/static-sites/%i/github-sync.env --site-domain %i
+TimeoutStartSec=120
+
+# 512 MB RAM Debian 13 (Rock Pi S D4) kaynak kotaları
+MemoryHigh=64M
+MemoryMax=96M
+MemorySwapMax=64M
+TasksMax=32
+CPUQuota=50%
+Nice=15
+IOSchedulingClass=idle
+
+# Sıkılaştırılmış systemd yalıtımı
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadOnlyPaths=/var/www/%i/html /etc/static-sites/%i /opt/static-site-sync
+ReadWritePaths=/var/lib/static-sites-sync/%i /var/lock /var/log/static-sites/%i
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=site-github-sync-%i
