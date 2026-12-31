@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.29.0)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.29.1)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.28.2 | Aktif Sürüm: V9.29.0
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.29.0 | Aktif Sürüm: V9.29.1
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -290,9 +290,12 @@
    * öncesi SEO sıra sayısı/kısaltma meta açıklama koruması, kelime-sınırı kart özet kısaltması,
    * Zero-JS `404.html` + Nginx `error_page 404` desteği, mobil `scroll-margin-top` tamamlaması ve
    * editör seçici/yer-tutucu/URL doğrulama güvenlik sertleştirmeleri uygulandı (`V9.29.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.29.0] -> [DÜZELTİLEN SÜRÜM: V9.29.1]
+   * [HATA NEDENİ] Canlı kurulum sırasında yaşanan 8 pratik sürtünme (Cloudflare yeni Zone policy token arayüzü, `sshUser` `yayinci`->`root` değişim yolu, eksik web kökünde `rsync kod 11`, sunucuda `deploy/debian13/*` eksikliği ve Debian 13 `nginx-512mb.conf` `"directive is duplicate"` çakışması, `cloudflared` `<TUNEL_UUID>` ve DNS `code: 1003`, Cloudflare `Email Address Obfuscation` Zero-JS `iletisim.html` kırılması, `Always Use HTTPS` + Nginx `return 301` döngü uyarısı, GitHub PAT `without 'workflow' scope` + `tab-publish.js` gizlenen `g.message` + Linguist dil çubuğu) kılavuzlarda/şablonda/yayın sekmesinde eksikti.
+   * [ÇÖZÜM VE ÖNLEM] `publish-guide-content.js`, `secrets-guide-content.js`, `tab-publish.js` ve `deploy/debian13/nginx-512mb.conf` bu 8 sürtünmeyi tamamen giderecek şekilde güncellendi (`V9.29.1`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.29.0',
+    EDITOR_VERSION: 'V9.29.1',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',

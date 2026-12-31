@@ -2,11 +2,14 @@
  * @fileoverview "Hassas Bilgiler" editör sayfası için proje genelinde kullanılan
  * tüm hassas yapılandırma alanlarının (3 kanal, 11 alan) tek doğruluk kaynaklı
  * şemasını, yer tutucularını ve ortak kılavuz kutucuğu (modal) için adım adım
- * temin & güvenlik kılavuzu bölümlerini üretir (`V9.14.1`).
+ * temin & güvenlik kılavuzu bölümlerini üretir (`V9.29.1`).
  *
  * Yalnızca editör arayüz katmanında çalışır; dışa aktarılan Zero-JS statik site
  * dosyalarına kesinlikle sızmaz.
  */
+/* [TESPİT EDİLEN SÜRÜM: V9.29.0] -> [DÜZELTİLEN SÜRÜM: V9.29.1]
+ * [HATA NEDENİ] Canlı kurulum sırasında (1) Cloudflare yeni API Token ekranında eski "Create Custom Token" yerine "Start from scratch -> Start with a Zone policy" akışına geçilmiş, (2) GitHub Fine-Grained PAT rehberi `.github/workflows/*.yml` için gereken `Workflows: Read and write` iznini yasakladığı için ilk tam kapsamlı gönderim `without 'workflow' scope` hatasıyla reddedilmiş, (3) `serverDeploy` rehberi varsayılan `sshUser` (`yayinci`) yerine `root` veya farklı kullanıcı seçiminin "Çıktı & Yayın -> Kamusal Otomasyon Ayarlarını Düzenle" panelinden yapılacağını ve ilk yayından önce sunucuda `mkdir -p` ile web kökünün açılması gerektiğini açıkça vurgulamamıştı.
+ * [ÇÖZÜM VE ÖNLEM] `1.1 githubSync.token`, `2.2 cloudflare.apiToken`, `3.1 serverDeploy.sshHost` ve `3.2 serverDeploy.sshKeyPath` temin adımları ile güvenlik notları gerçek kurulum sürtünmelerini sıfırlayacak şekilde güncellendi (`V9.29.1`). */
 /* [TESPİT EDİLEN SÜRÜM: V9.14.0] -> [DÜZELTİLEN SÜRÜM: V9.14.1]
  * (a) Hata ve Gerçek Hayat Etkisi: Hassas Bilgiler Kılavuzu içinde `cloudflare.apiToken` açıklaması V9.12.0 öncesi `Son Hal Test` otomatik purge davranışına atıf yapıyor; `genel-bakis` bölümünde ise kamusal şeffaflık ile kişisel veri/mahremiyet/güvenlik dengesi, editörün yerleşik denetim mekanizmaları (rozetler, Göster/Gizle, Kayıtlı değeri temizle, CSV/PII filtresi, Dry-Run) ve `BatchMode=yes`/yetki ayrımı ayrıntıları eksik kalıyordu.
  * (b) Uygulanan Çözüm: Tüm 11 alanın açıklamaları `automation_config.py`, `secrets-injector.js`, `tab-secrets.js` ve `contract.md` ile birebir doğrulandı; kamusal şeffaflık–mahremiyet dengesi ve gerçek denetim adımları netleştirildi (`V9.14.1`). */
@@ -74,7 +77,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
             guideSectionId: 'githubSync-token',
             label: 'GitHub Erişim Belirteci (Fine-Grained PAT)',
             placeholder: 'github_pat_... (en az 12 karakter, boşluksuz)',
-            formatHint: 'Boşluksuz Fine-Grained PAT; yalnızca tek depoya Contents (Read & Write) izni verilmelidir.',
+            formatHint: 'Boşluksuz Fine-Grained PAT; tek depoda Contents ve (.github/workflows/ için) Workflows Read & Write izni verilmelidir.',
             guide: {
               purpose:
                 'Editörde "Yayınla" düğmesine bastığınızda güncellenen Karapürçek Mahallesi açık kaynak proje dosyalarının, DEGISIKLIKLER.md günlüğünün ve son-hal/ çıktısının HTTPS üzerinden GitHub deposuna (' + repoUrl + ') otomatik gönderilmesini sağlar.',
@@ -83,13 +86,13 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
                 'Sol menünün en altından **Developer settings → Personal access tokens → Fine-grained tokens** yoluna girin.',
                 '**Generate new token** düğmesine basın; belirtece anlaşılır bir ad (ör. {{karapurcek-yayin}}) ve sınırlı bir geçerlilik süresi (ör. 90 gün) seçin.',
                 '**Repository access** bölümünde kesinlikle **Only select repositories** seçeneğini işaretleyip yalnızca kendi açık kaynak deponuzu ({{' + domain + '}}) seçin.',
-                '**Permissions → Repository permissions** altında yalnızca **Contents → Read and write** (ve gerekirse Metadata: Read-only) iznini verin; başka hiçbir hesap/depo yetkisi açmayın.',
+                '**Permissions → Repository permissions** altında **Contents → Read and write** (Metadata otomatik Read-only olur) ve ilk tam kapsamlı yüklemede ya da {{.github/workflows/}} dosyaları değiştiğinde GitHub’ın {{without \'workflow\' scope}} reddine takılmamak için **Workflows → Read and write** iznini verin; başka hesap/depo yetkisi açmayın.',
                 '**Generate token** düğmesine basın, ekranda tek seferlik gösterilen {{github_pat_...}} değerini kopyalayıp yukarıdaki alana yapıştırın ve **Bilgileri enjekte et** düğmesine tıklayın.'
               ],
               format:
                 'Genellikle {{github_pat_}} ile başlayan, boşluk ve satır sonu içermeyen en az 12 karakterlik tek satırlık belirteç.',
               securityNote:
-                'Klasik sınırsız (classic repo) belirteç yerine mutlaka tek depoya kısıtlı Fine-Grained PAT kullanın. Rutin **Yayınla** ve **GitHub ile Şimdi Eşitle** için yalnız *Contents: Read and write* yeterlidir (isteğe bağlı **Depo Korumasını Denetle** düğmesi rutin yayından ayrıdır ve kullanılacaksa ek *Administration* izni gerektirir). Belirteç süresi dolduğunda aynı ekrandan yenileyip tekrar enjekte edebilirsiniz; asla ekran görüntüsü veya mesajla paylaşmayın.'
+                'Klasik sınırsız (classic repo) belirteç yerine mutlaka tek depoya kısıtlı Fine-Grained PAT kullanın. İlk tam kapsamlı gönderimde depo {{.github/workflows/ci.yml}} ve {{release.yml}} içerdiği için **Contents: Read and write** ile birlikte **Workflows: Read and write** gereklidir; ilk kurulumdan sonra workflow dosyalarını değiştirmeyecekseniz en az ayrıcalık için Workflows iznini sonradan kapatabilirsiniz (isteğe bağlı **Depo Korumasını Denetle** düğmesi rutin yayından ayrıdır ve ek Administration izni ister). Belirteç süresi dolduğunda aynı ekrandan yenileyip tekrar enjekte edebilirsiniz; asla ekran görüntüsü veya mesajla paylaşmayın.'
             }
           },
           {
@@ -191,11 +194,12 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
               purpose:
                 '**Yayınla**, {{./yayinla.sh}} veya **Çıktı & Yayın → Önbelleği Şimdi Temizle** çalıştığında (ya da **Kamusal Otomasyon Ayarlarını Düzenle** üzerinden açıkça açıldıysa **Son Hal Test** sonrasında) Cloudflare API v4 üzerinden yalnızca ilgili alan adının kenar önbelleğini temizler.',
               steps: [
-                'Cloudflare panelinde sağ üstteki profil simgesinden **My Profile → API Tokens** sayfasını açın.',
-                '**Create Token** düğmesine basın, ardından sayfanın altındaki **Create Custom Token → Get started** seçeneğine tıklayın.',
-                'Token adına anlaşılır bir etiket yazın (ör. {{' + slugPrefix + '-cache-purge}}).',
-                '**Permissions** (İzinler) satırında tam olarak **Zone → Cache Purge → Purge** seçin; DNS, SSL veya hesap yönetimi izinlerini kesinlikle EKLEMEYİN.',
-                '**Zone Resources** bölümünde **Include → Specific zone → ' + domain + '** seçerek etki alanını tek siteyle sınırlandırın.',
+                'Cloudflare panelinde sağ üstteki profil simgesinden **My Profile → API Tokens** sayfasını açın ve **Create Token** düğmesine basın.',
+                'Üstteki **Token name** kutusuna anlaşılır bir ad yazın (ör. {{' + slugPrefix + '-cache-purge}}).',
+                '**Policies** listesinin en üstündeki **Start from scratch (Custom)** seçeneğine tıklayın (eski Cloudflare arayüzünde sayfa altındaki **Create Custom Token → Get started**).',
+                'Açılan üç politika türünden ortadaki **Start with a Zone policy** seçeneğini seçin (Account veya User politikası seçmeyin).',
+                'Politika izinlerinde tam olarak **Cache Purge → Purge** seçin; DNS, SSL veya hesap yönetimi izinlerini kesinlikle EKLEMEYİN.',
+                'Kaynak (Zone Resources) bölümünde **Include → Specific zone → ' + domain + '** seçerek etki alanını tek siteyle sınırlandırın; isteğe bağlı olarak **Token expiration** süresini belirleyin.',
                 '**Continue to summary → Create Token** adımıyla oluşturulan belirteci kopyalayıp yukarıdaki alana yapıştırın ve **Bilgileri enjekte et** düğmesine basın.'
               ],
               format:
@@ -211,7 +215,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
         title: '3. Canlı Sunucu Dağıtımı (SSH/rsync, Deploy Agent veya Yerel Kök)',
         badge: 'sensitive.serverDeploy',
         description:
-          'Üretilen %100 Zero-JS statik site dosyalarını (son-hal/) kendi Debian 13 (Rock Pi S D4) sunucunuza veya web kökünüze tek tıkla aktarmak içindir. Yalnızca kullandığınız tek bir yöntemin alanlarını doldurmanız yeterlidir (ör. sadece SSH/rsync kullanıyorsanız agentUrl ve localWebRoot boş kalabilir).',
+          'Üretilen %100 Zero-JS statik site dosyalarını (son-hal/) kendi Debian 13 (Rock Pi S D4) sunucunuza veya web kökünüze tek tıkla aktarmak içindir. Yalnızca kullandığınız tek bir yöntemin alanlarını doldurmanız yeterlidir (ör. sadece SSH/rsync kullanıyorsanız agentUrl ve localWebRoot boş kalabilir). Dikkat: SSH kullanıcısı (varsayılan: yayinci — ör. root kullanıyorsanız değiştirmeniz gerekir), SSH portu ve webRoot dizini gizli olmadığı için "Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle" panelinden ayarlanır.',
         fields: [
           {
             section: 'serverDeploy',
@@ -225,10 +229,12 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
             formatHint: 'Yalnızca IPv4/IPv6 adresi veya alan adı; tire (-) ile başlayamaz, boşluk içeremez.',
             guide: {
               purpose:
-                'Tek tık **Yayınla** ve {{./yayinla.sh}} komutlarının rsync/SSH üzerinden bağlanacağı canlı web sunucusunun adresini belirler (kullanıcı adı, port, dağıtım yöntemi ve web kökü gibi hassas olmayan ayarlar **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle** panelinden veya {{otomasyon-ayarlari.json}} içindeki {{public.serverDeploy}} altından okunur).',
+                'Tek tık **Yayınla** ve {{./yayinla.sh}} komutlarının rsync/SSH üzerinden bağlanacağı canlı web sunucusunun adresini belirler. SSH kullanıcı adı (varsayılan: {{yayinci}}), SSH portu (varsayılan: {{22}}) ve sunucu web kökü ({{' + webRoot + '}}) gizli olmadığı için **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle (otomasyon-ayarlari.json)** panelinden yönetilir.',
               steps: [
                 'Kendi VPS / Debian 13 sunucunuzun yönetim panelinden (veya sunucuda {{hostname -I}} / yerel ağ yönlendiricinizden) SSH erişim IP adresini ya da yalnızca SSH için tanımlı alan adını öğrenin.',
-                'Öncesinde terminalden {{ssh yayinci@<SUNUCU_ADRESI>}} ile bağlantının çalıştığını doğrulayın.',
+                'Sunucuya {{yayinci}} yerine {{root}} veya başka bir kullanıcıyla bağlanıyorsanız **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle (otomasyon-ayarlari.json)** açılır kutusunu açıp **SSH Kullanıcısı** (ve gerekirse **SSH Portu** / **Sunucu Web Kök Dizini**) alanını güncelleyerek **Kamusal Ayarları Kaydet** düğmesine basın.',
+                'İlk yayından önce sunucuda hedef web kök dizininin mevcut olduğunu doğrulayın; yoksa sunucuda {{mkdir -p ' + webRoot + ' && chmod 755 /var/www/' + domain + ' ' + webRoot + '}} komutunu çalıştırın (aksi halde {{rsync kod 11 — No such file or directory}} hatası alırsınız).',
+                'Terminalden {{ssh <SSH_KULLANICISI>@<SUNUCU_ADRESI>}} (ör. {{ssh root@<SUNUCU_ADRESI>}} veya {{ssh yayinci@<SUNUCU_ADRESI>}}) ile parolasız/anahtarlı bağlantının çalıştığını doğrulayın.',
                 'Yalnızca sunucu adresini/IP’sini (kullanıcı adı veya port olmadan) yukarıdaki alana yazıp enjekte edin.'
               ],
               format:
@@ -253,7 +259,8 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
               steps: [
                 'Yerel bilgisayarınızda yeni bir SSH anahtarı üretin: {{ssh-keygen -t ed25519 -f ~/.ssh/' + slugPrefix + '_sunucu_ed25519 -C "site-yayin"}}',
                 'İzni sıkılaştırın: {{chmod 600 ~/.ssh/' + slugPrefix + '_sunucu_ed25519}}',
-                'Açık anahtarı sunucudaki yayın kullanıcısına kopyalayın: {{ssh-copy-id -i ~/.ssh/' + slugPrefix + '_sunucu_ed25519.pub yayinci@<SUNUCU_ADRESI>}}',
+                'Açık anahtarı sunucudaki SSH kullanıcınıza kopyalayın (ör. {{yayinci}} veya {{root}}): {{ssh-copy-id -i ~/.ssh/' + slugPrefix + '_sunucu_ed25519.pub <SSH_KULLANICISI>@<SUNUCU_ADRESI>}}',
+                'Kullanıcı adınız {{yayinci}} değilse **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle** panelindeki **SSH Kullanıcısı** alanını aynı kullanıcıya eşitleyip kaydedin.',
                 'Yukarıdaki alana özel anahtarın dosya yolunu (ör. {{~/.ssh/' + slugPrefix + '_sunucu_ed25519}}) yazıp enjekte edin.'
               ],
               format:

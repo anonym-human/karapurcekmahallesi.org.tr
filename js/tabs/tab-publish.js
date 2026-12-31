@@ -111,6 +111,9 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     if (b.message && !b.ok && b.status !== 'running' && b.status !== 'pending') detailLines.push(`Derleme: ${b.message}`);
     if (s.message && s.status !== 'deployed' && s.status !== 'running' && s.status !== 'pending') detailLines.push(`Sunucu: ${s.message}`);
     if (c.message && (c.status === 'error' || c.blockedBy === 'server_not_deployed')) detailLines.push(`Cloudflare: ${c.message}`);
+    /* [TESPİT EDİLEN SÜRÜM: V9.29.0] -> [DÜZELTİLEN SÜRÜM: V9.29.1]
+     * [HATA NEDENİ] `g.commitSubject` doluyken `else if` dalı atlandığı için `git push` reddi (ör. `without 'workflow' scope`) gibi hatalarda `g.message` satırı "Çıktı & Yayın" arayüzünde gizleniyordu.
+     * [ÇÖZÜM VE ÖNLEM] `g.message` koşulu bağımsız `if` yapılarak başarısız/uyarılı GitHub adımlarında maskeli hata nedeninin arayüzde daima görünmesi sağlandı (`V9.29.1`). */
     if (g.commitSubject) {
       const pushedTags = Array.isArray(g.pushedTags) ? g.pushedTags.filter(Boolean) : [];
       const tagNote = pushedTags.length
@@ -119,7 +122,8 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
             ? ` • Etiket: ${g.tagName}`
             : '');
       detailLines.push(`GitHub Commit: ${g.commitSubject}${g.commitHash ? ' (' + g.commitHash + ')' : ''}${tagNote}`);
-    } else if (g.message && g.status !== 'synced' && g.status !== 'noop' && g.status !== 'running' && g.status !== 'pending') {
+    }
+    if (g.message && g.status !== 'synced' && g.status !== 'noop' && g.status !== 'running' && g.status !== 'pending') {
       detailLines.push(`GitHub: ${g.message}`);
     }
     if (Array.isArray(g.preservedLocalFiles) && g.preservedLocalFiles.length) {

@@ -373,3 +373,12 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Hazır dilekçelerin tamamında CİMER (>3000 krk) gizliyken ortak dilekçe özet kartı ve editör rozetlerinin CİMER'i kurum kanalı sayısından hariç tutması, en az bir dilekçede görünürse tekrarsız eklemesi ve boş/gizli listelerde tutarsız metin/NaN üretmemesi için summarizeEffectivePetitionChannels SSoT eklendi. Halka açılış öncesi denetimde saptanan Türkçe sıra sayısı noktası (397. Cadde) ve ebeveyn özet kaynaklı meta description kırılmaları, eski buluşma takvimi SEO göçü, kelime ortası kart özeti kırpması, mobil scroll-margin-top eksikliği, özel Zero-JS 404.html ve Nginx error_page 404 desteği, editör CSS seçici enjeksiyonu, kanal URL doğrulaması ve secrets-injector yer tutucu yanlış pozitifleri giderildi.
 <!-- KPM-ENTRY-END id="CHG-000041" -->
+
+<!-- KPM-ENTRY-START id="CHG-000042" seq="42" version="V9.29.1" timestamp="2026-12-31T18:26:03Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000042] V9.29.1 — 2026-12-31T18:26:03Z (HYBRID)
+- **Özet:** Canlı kurulum sürtünmelerini gideren kılavuz güncellemesi, yayın GitHub hata gösterimi ve Debian 13 Nginx 512 MB şablon düzeltmesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/guides/publish-guide-content.js`, `js/guides/secrets-guide-content.js`, `js/tabs/tab-publish.js`, `deploy/debian13/nginx-512mb.conf`, `tests/test_debian13_and_ci.py`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Canlı Debian 13 + Nginx + Cloudflared + Cloudflare + GitHub kurulumunda yaşanan 8 gerçek sürtünme giderildi: Cloudflare yeni API Token (Start from scratch -> Start with a Zone policy) ve Zero-JS uyumlu ayarlar (Security -> Settings / WAF -> Settings -> Email Address Obfuscation: OFF, Rocket Loader: OFF, Web Analytics: OFF + Purge Everything), Always Use HTTPS yolu ve yerel Nginx return 301 döngü yasağı, SSH kullanıcısı (yayinci -> root/özel kullanıcı) ayarı ile eksik web kökü rsync kod 11 çözümü, sunucuda depo klonu gerektirmeyen kendi kendine yeterli Nginx (404.html + .pdf + çakışmasız 99-rockpis-512mb.conf) ve Cloudflared (gerçek UUID okuma + --overwrite-dns code 1003 + 512mb-limit.conf) komutları, GitHub Fine-Grained PAT Workflows izni ve Linguist dil çubuğu açıklaması kılavuzlara işlendi; tab-publish.js içinde commitSubject doluyken gizlenen GitHub hata satırı görünür kılındı ve deploy/debian13/nginx-512mb.conf Debian 13 çakışmasız hale getirildi.
+<!-- KPM-ENTRY-END id="CHG-000042" -->

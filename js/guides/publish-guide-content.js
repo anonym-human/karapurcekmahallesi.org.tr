@@ -3,13 +3,16 @@
  * güvenli otomasyon yapılandırması (`otomasyon-ayarlari.json` + `otomasyon-ayarlari.yerel.json`),
  * "Hassas Bilgiler" sayfası güvenli enjeksiyonu, kalıcı kent dosyası, yerel SEO, tek tıkla tam
  * otomatik "Yayınla" (Sunucu + GitHub) ve 512 MB RAM Debian 13 (Trixie)
- * Nginx + Cloudflared + Cloudflare Edge Cache kurulum kılavuzunu üretir (`V9.14.1`).
+ * Nginx + Cloudflared + Cloudflare Edge Cache kurulum kılavuzunu üretir (`V9.29.1`).
  *
  * Bu modül yalnızca editör arayüz katmanında çalışır; üretilen ve dışa aktarılan
  * Zero-JS statik site dosyalarına kesinlikle sızmaz. Açık kaynak (GNU GPL v3.0)
  * ilkeleri gereği başka mahalle ve yurttaş topluluklarınca kendi alan adlarına
  * doğrudan uyarlanabilir.
  */
+/* [TESPİT EDİLEN SÜRÜM: V9.29.0] -> [DÜZELTİLEN SÜRÜM: V9.29.1]
+ * [HATA NEDENİ] Gerçek canlı yayına geçişte kullanıcıların karşılaştığı 8 pratik kurulum sürtünmesi kılavuz metinlerinde ya eksik ya da güncel panel/ortam davranışıyla uyumsuzdu: (1) Cloudflare API Token yeni "Start from scratch -> Start with a Zone policy" ekranı, (2) `sshUser` (`yayinci` -> `root`/özel kullanıcı) değişikliğinin "Çıktı & Yayın -> Kamusal Otomasyon Ayarlarını Düzenle" içinden yapıldığı ve hata detayının okunması, (3) eksik hedef dizinde `rsync kod 11`, (4) sunucuda depo dosyaları olmadan `cp deploy/debian13/...` hatası ile Debian 13 `nginx.conf` `"directive is duplicate"` çakışması ve eksik `404.html`/`.pdf` Nginx konumları, (5) `cloudflared` `<TUNEL_UUID>` yer tutucu tuzağı ve mevcut DNS çakışmasında `code: 1003` (`--overwrite-dns`), (6) yeni Cloudflare panelinde `Security -> Settings` / `WAF -> Settings` altındaki `Email Address Obfuscation` ayarının Zero-JS `iletisim.html` e-postasını kırması, (7) `Always Use HTTPS` yolu ile yerel Nginx'e `return 301` yazmama uyarısı, (8) GitHub PAT `without 'workflow' scope` hatası ve GitHub Linguist dil yüzdesi gecikmesi.
+ * [ÇÖZÜM VE ÖNLEM] İlgili 17 bölümün tamamı bu 8 gerçek kurulum sürtünmesini tek seferde çözecek şekilde kendi kendine yeterli komutlar, güncel panel yolları ve sorun giderme maddeleriyle güncellendi (`V9.29.1`). */
 /* [TESPİT EDİLEN SÜRÜM: V9.14.0] -> [DÜZELTİLEN SÜRÜM: V9.14.1]
  * (a) Hata ve Gerçek Hayat Etkisi: V9.9.0 döneminden kalan kılavuz metinleri; V9.12.0–V9.14.0 arasında eklenen Yayın Kipi (`release`/`content_only`), Senkronizasyon Kapsamı (`syncScope: 'all'`/`publish`), Kamusal Otomasyon Ayarları formu, yayın sonrası otomatik `kayıtlar/` yedeği, `Son Hal Test` varsayılan yan-etkisizliği (`autoPurgeOnExport: false`), güncel Nginx CSP şablonu ve Debian 13 `static-site` Tek Yazıcı Kuralı ile senkronize değildi.
  * (b) Uygulanan Çözüm: Editör Kılavuzu’nun 17 bölümü `contract.md` ve kaynak koddaki gerçek arayüz öğeleri/davranışlarıyla birebir doğrulandı ve yalın Türkçe ile güncellendi (`V9.14.1`). */
@@ -90,7 +93,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
       if (firstFile) exampleDossierFile = firstFile;
     }
 
-    const editorVersion = (KS.config && KS.config.EDITOR_VERSION) || 'V9.15.0';
+    const editorVersion = (KS.config && KS.config.EDITOR_VERSION) || 'V9.29.1';
     const repoUrl = (st.about && st.about.sourceCode && st.about.sourceCode.repoUrl)
       ? String(st.about.sourceCode.repoUrl).trim()
       : 'https://github.com/anonym-human/karapurcekmahallesi.org.tr';
@@ -177,10 +180,12 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               'kamusal-dosyalar.html         -> Filtrelenebilir kalıcı kent dosyaları arşivi',
               'yurttas-etkinlikleri.html     -> Yerel yurttaş aktiviteleri ve açık katılım ilkeleri',
               '<aktivite-slug>.html          -> Örn. otobus-saha-gozlemleri.html, ortak-dilekce-basvurusu.html',
+              'hazir-dilekce-*.html          -> Ortak dilekçeye bağlı Zero-JS hazır dilekçe alt sayfaları',
               'haberler.html                 -> Karapürçek Mahallesi haberleri (tek sütun dikey akış)',
               '<haber-slug>.html             -> Her haber için bağımsız detay ve medya sayfası',
               'hakkinda.html                 -> Hakkında, İlkeler, Sitenin Kaynak Kodu (GitHub) ve ekosistem',
               'iletisim.html                 -> Doğrudan e-posta ve isteğe bağlı telefon/mesajlaşma kanalları',
+              '404.html                      -> Özel Zero-JS Sayfa Bulunamadı sayfası (noindex, follow)',
               '<dosya-slug>.html             -> Örn. ' + exampleDossierFile + ' (kalıcı kent dosyası)',
               'assets/site.css               -> Tek açık tema (WCAG AA/AAA, Dark Reader uyumlu) CSS3',
               'assets/logo.webp & logo.png   -> Karapürçek Mahallesi şeffaf marka logosu',
@@ -203,7 +208,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: false,
             items: [
-              '**{{otomasyon-ayarlari.json}} (GitHub ile senkronize edilen ana dosya):** Alan adı, mahalle başlığı, yayın URL’si, çıktı dizini ({{son-hal}}), GitHub depo/dal/yazar bilgileri, değişiklik günlüğü rotasyon eşiği ve yayın seçenekleri gibi **hassas olmayan (`public`)** tüm ayarları taşır. Bu dosyadaki {{sensitive}} bölümü yalnızca alan şemasını gösterir ve **daima boş ({{""}})** kalır.',
+              '**{{otomasyon-ayarlari.json}} (GitHub ile senkronize edilen ana dosya):** Alan adı, mahalle başlığı, yayın URL’si, çıktı dizini ({{son-hal}}), GitHub depo/dal/yazar bilgileri, değişiklik günlüğü rotasyon eşiği ve yayın seçenekleri gibi **hassas olmayan ({{public}})** tüm ayarları taşır. Bu dosyadaki {{sensitive}} bölümü yalnızca alan şemasını gösterir ve **daima boş ({{""}})** kalır.',
               '**{{otomasyon-ayarlari.yerel.json}} (Gizli bilgilerinizi yazacağınız tek yerel dosya):** Proje kökünde yer alır; {{.gitignore}}, {{chmod 600}} dosya izni ve {{sync_security.py}} tarafından mutlak olarak korunur. **Hiçbir koşulda GitHub’a, Git geçmişine, {{son-hal/}} statik sitesine veya tarayıcı konsoluna aktarılmaz.**'
             ]
           },
@@ -229,7 +234,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             items: [
               '**Yerel dosyayı açın:** {{python3 baslat.py}} çalıştırdığınızda proje kökünde {{otomasyon-ayarlari.yerel.json}} yoksa {{0600}} izinle otomatik oluşturulur (elle oluşturmak için: {{python3 automation_config.py --init}} veya **Çıktı & Yayın → Yerel Dosyayı Oluştur**).',
               '**Hassas bilgileri güvenle enjekte edin:** Elle JSON düzenlemekle uğraşmadan sol paneldeki **Hassas Bilgiler** sekmesini açıp yalnızca kullandığınız kanalları doldurun ve **Bilgileri enjekte et** düğmesine basın (ayrıntılar Bölüm 3’te).',
-              '**Kamusal ayarları doğrudan arayüzden düzenleyin:** **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle ({{otomasyon-ayarlari.json}})** açılır kutusundan dağıtım yöntemini, SSH kullanıcısı/portunu, {{webRoot}} dizinini, istek sınırını, GitHub uzak depo URL/dalını, otomatik etiket/yama artışını ve **Son Hal Test** yan etki tercihlerini (**Kamusal Ayarları Kaydet**) güncelleyebilirsiniz. Bu form gizli alan veya LAN IP’si kabul etmez. Gerekirse **Kamusal Ayarları Eşitle** ve isteğe bağlı **Depo Korumasını Denetle** düğmelerini kullanabilirsiniz.',
+              '**Kamusal ayarları doğrudan arayüzden düzenleyin:** **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle ({{otomasyon-ayarlari.json}})** açılır kutusundan dağıtım yöntemini, **SSH Kullanıcısı**nı (varsayılan {{yayinci}} — sunucuya {{root}} veya başka kullanıcıyla bağlanıyorsanız mutlaka buradan değiştirip kaydedin), **SSH Portu**nu, {{webRoot}} dizinini, istek sınırını, GitHub uzak depo URL/dalını, otomatik etiket/yama artışını ve **Son Hal Test** yan etki tercihlerini (**Kamusal Ayarları Kaydet**) güncelleyebilirsiniz. Bu form gizli alan veya LAN IP’si kabul etmez. Gerekirse **Kamusal Ayarları Eşitle** ve isteğe bağlı **Depo Korumasını Denetle** düğmelerini kullanabilirsiniz.',
               '**Önce güvenli deneme yapın (önerilir):** Editörde **Çıktı & Yayın → Ayarları Doğrula (Deneme / Dry-Run)** düğmesine basın (veya terminalde {{python3 publish_pipeline.py --dry-run}} çalıştırın). Canlı sunucuya ve GitHub’a dokunmadan güvenlik kapısı, Zero-JS uyumu ve eksik alanlar denetlenir.',
               '**Tek tıkla yayınlayın:** Üst çubuktaki **Yayınla** düğmesine basın. Otomasyon gizli bilgileri {{otomasyon-ayarlari.yerel.json}} içinden güvenle okur, {{public}} değişikliklerinizi arındırarak {{otomasyon-ayarlari.json}} dosyasına eşitler ve tüm yayın adımlarını tamamlar.'
             ]
@@ -381,8 +386,8 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             ordered: false,
             items: [
               '**Sunucu hedefi tanımlı değil:** {{otomasyon-ayarlari.yerel.json}} içinde {{sensitive.serverDeploy.sshHost}}, {{agentUrl}} veya {{localWebRoot}} henüz girilmemiştir; yerel {{son-hal/}} derlemesi ve GitHub adımı yine güvenle çalışır.',
-              '**Durduruldu (Sunucu Hatası):** Sunucu dağıtımı başarısız olduysa canlı site ile GitHub’ın ayrışmasını önlemek için Cloudflare önbellek temizleme ve GitHub push fail-closed durdurulur.',
-              '**GitHub Yetki Gerekli (auth_required):** GitHub’a yazma izni veren {{sensitive.githubSync.token}} veya 0600 {{sshKeyPath}} eksik ya da süresi dolmuştur. Push başarısız olduğunda otomatik artırılan sürüm dosyaları ve yerel commit **temiz biçimde geri alınır**, depo kirlenmez.',
+              '**Durduruldu (Sunucu Hatası):** Sunucu dağıtımı başarısız olduysa canlı site ile GitHub’ın ayrışmasını önlemek için Cloudflare önbellek temizleme ve GitHub push fail-closed durdurulur. Hatanın kesin nedenini görmek için sol panelden **Çıktı & Yayın** sekmesini açıp aşama rozetlerinin hemen altındaki **{{Sunucu: ...}}** satırını okuyun. En sık iki neden: (1) sunucu kullanıcı adının varsayılan {{yayinci}} kalması (**Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle → SSH Kullanıcısı** alanından {{root}} veya kendi kullanıcınızı yazıp kaydedin) ve (2) sunucuda {{' + webRoot + '}} klasörünün henüz oluşturulmamış olması ({{rsync kod 11 — No such file or directory}}; sunucuda {{mkdir -p ' + webRoot + '}} çalıştırın).',
+              '**GitHub Yetki Gerekli (auth_required) veya {{without \'workflow\' scope}} reddi:** GitHub’a yazma izni veren {{sensitive.githubSync.token}} / 0600 {{sshKeyPath}} eksik, süresi dolmuş veya Fine-Grained PAT üzerinde **Workflows → Read and write** izni kapalıdır (ilk tam kapsamlı gönderimde depo {{.github/workflows/ci.yml}} ve {{release.yml}} içerdiği için GitHub yalnız *Contents* izniyle push’u reddeder). Belirteç izinlerine **Workflows → Read and write** ekleyip **Hassas Bilgiler** sayfasından yeniden enjekte edin. Push başarısız olduğunda otomatik artırılan sürüm dosyaları ve yerel commit **temiz biçimde geri alınır**, depo kirlenmez; tam hata satırı **Çıktı & Yayın** aşama detaylarında ({{GitHub: ...}}) doğrudan görünür.',
               '**Kısmi (Etiket Uyarısı / partial):** Commit GitHub’a başarıyla gönderilmiş ancak {{vX.Y.Z}} etiket push’u başarısız olmuştur; gönderilen commit geri alınmaz, yerel etiket temizlenir ve durum açıkça uyarılır.',
               '**Dal Çakışması / Uzak Depo Uyuşmazlığı / Kirli Kaynak Engeli:** {{main}} dışı dalda veya proje+static-site dal çakışmasında (**Dal Çakışması**), yerel {{origin}} ile farklı {{remoteUrl}} tanımında (**Uzak Depo Uyuşmazlığı**) ya da {{publish}} kapsamında commit edilmemiş sürüm-dışı kod değişikliğinde (**Kirli Kaynak Engeli**) işlem veri kaybını önlemek için durdurulur.',
               '**GitHub Çakışma (conflict):** Uzak GitHub deposunda yerel geçmişle ayrışan başka bir commit vardır. Veri kaybını önlemek için asla {{--force}} yapılmaz; önce uzak depo geçmişini inceleyin.',
@@ -418,7 +423,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
           {
             type: 'note',
             tone: 'warn',
-            text: '**Arşivleme, Askıya Alma ve Sıralama kuralı:** Çözüme kavuşan veya kapanan bir kent sorununu silmeyin; kamusal hafızayı ve paylaşılan URL’yi korumak için durum etiketini *Tamamlandı / Arşivlendi* ({{neutral}}) yapıp kronolojiye kapanış kaydı ekleyin. Henüz doğrulanmamış veya geçici olarak yayında olmaması gereken kayıtları ise silmeden **Askıya Al** düğmesiyle yayından gizleyebilir, dilediğinizde **Etkinleştir** ile verilerini kaybetmeden geri açabilirsiniz. Sürükle-bırak tutamacı (veya ↑ / ↓) ile yaptığınız sıralama editördeki sıra numaralarıyla birlikte statik site çıktısına (ziyaretçi yüzünde `1`, `2`… yalın doğal sayı sıra numaralarıyla; Kamusal Dosyalar sayfasında eşik aşımında otomatik çok sütunlu dikey akışla) birebir yansır; dahili arşiv kodları (`KPM-01`…) yalnızca editör katmanında korunur. Ana sayfadaki **Açık Kayıt Özeti** sayıları yalnızca aktif (askıda olmayan) **Dosyalar** ve **Etkinlikler** verilerinden otomatik hesaplanır.'
+            text: '**Arşivleme, Askıya Alma ve Sıralama kuralı:** Çözüme kavuşan veya kapanan bir kent sorununu silmeyin; kamusal hafızayı ve paylaşılan URL’yi korumak için durum etiketini *Tamamlandı / Arşivlendi* ({{neutral}}) yapıp kronolojiye kapanış kaydı ekleyin. Henüz doğrulanmamış veya geçici olarak yayında olmaması gereken kayıtları ise silmeden **Askıya Al** düğmesiyle yayından gizleyebilir, dilediğinizde **Etkinleştir** ile verilerini kaybetmeden geri açabilirsiniz. Sürükle-bırak tutamacı (veya ↑ / ↓) ile yaptığınız sıralama editördeki sıra numaralarıyla birlikte statik site çıktısına (ziyaretçi yüzünde {{1}}, {{2}}… yalın doğal sayı sıra numaralarıyla; Kamusal Dosyalar sayfasında eşik aşımında otomatik çok sütunlu dikey akışla) birebir yansır; dahili arşiv kodları ({{KPM-01}}…) yalnızca editör katmanında korunur. Ana sayfadaki **Açık Kayıt Özeti** sayıları yalnızca aktif (askıda olmayan) **Dosyalar** ve **Etkinlikler** verilerinden otomatik hesaplanır.'
           }
         ]
       },
@@ -511,7 +516,10 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               '**Site açılınca 404 veya dizin listesi görünüyor:** {{son-hal/}} içindeki dosyalar alt klasörde kalmış olabilir. {{index.html}}, {{hakkinda.html}} ve {{assets/}} doğrudan yayın kökünde bulunmalıdır.',
               '**Dosya adı büyük-küçük harf uyuşmazlığı:** Linux (Debian 13) sunucular büyük-küçük harfe duyarlıdır; tüm dosya adları küçük harfle ({{index.html}}, {{kamusal-dosyalar.html}}, {{yurttas-etkinlikleri.html}}, {{haberler.html}}, {{hakkinda.html}}, {{iletisim.html}}) kalmalıdır.',
               '**Sayfalar renksiz veya logo kırık:** {{assets/}} alt klasörü ({{site.css}}, {{logo.webp}}, {{logo.png}}, {{og-card.svg}}, {{favicon*}}) eksik yüklenmiştir.',
-              '**Güncelleme tarayıcıda görünmüyor (önbellek):** {{Ctrl+Shift+R}} (Mac\'te {{Cmd+Shift+R}}) ile zorla yenileyin; Cloudflare kullanıyorsanız **Çıktı & Yayın → Önbelleği Şimdi Temizle** düğmesini çalıştırın.'
+              '**Güncelleme tarayıcıda görünmüyor (önbellek):** {{Ctrl+Shift+R}} (Mac\'te {{Cmd+Shift+R}}) ile zorla yenileyin; Cloudflare kullanıyorsanız **Çıktı & Yayın → Önbelleği Şimdi Temizle** düğmesini çalıştırın.',
+              '**Yayınla düğmesi "Sunucu HATASI" veriyor (SSH kullanıcısı veya rsync kod 11):** **Çıktı & Yayın** sekmesindeki aşama rozetlerinin altındaki {{Sunucu: ...}} satırına bakın. Sunucuya {{yayinci}} yerine {{root}} (veya başka kullanıcı) ile bağlanıyorsanız **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle → SSH Kullanıcısı** alanını güncelleyip kaydedin. Hata {{rsync ... (kod 11): mkdir ".../html" failed: No such file or directory}} diyorsa sunucuda önce {{mkdir -p ' + webRoot + '}} çalıştırıp tekrar yayınlayın.',
+              '**Yayınla düğmesi sunucuyu güncelliyor ama GitHub "without \'workflow\' scope" ile reddediyor:** GitHub Fine-Grained PAT ayarınızda yalnızca *Contents* izni açıktır; depo {{.github/workflows/ci.yml}} içerdiğinden aynı belirtece **Workflows → Read and write** iznini de ekleyip **Hassas Bilgiler** sayfasından yeniden enjekte edin.',
+              '**Canlı sitede e-postaya tıklayınca "Email Protection / You must enable Javascript" çıkıyor:** Cloudflare varsayılan olarak **Email Address Obfuscation** açar ve Zero-JS sitemize JS enjekte etmeye çalışır. Cloudflare panelinde üst arama çubuğundan ({{Ctrl+K}}) {{Email Address Obfuscation}} aratıp (veya **Security → Settings** / **WAF → Settings**) kapatın, ardından **Önbelleği Şimdi Temizle** çalıştırın.'
             ]
           }
         ]
@@ -559,7 +567,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: false,
             items: [
-              '**Debian 13 (Trixie)** kurulu sunucu ve SSH bağlantısı (örnek komutlarda {{sudo}} yetkili {{yayinci}} kullanıcısı ve {{SUNUCU_IP}}).',
+              '**Debian 13 (Trixie)** kurulu sunucu ve SSH bağlantısı (örnek komutlarda {{yayinci}} kullanıcısı veya doğrudan {{root}} ve {{SUNUCU_IP}}; sunucuda {{root}} olarak oturum açtıysanız komutların başındaki {{sudo}} gerekmez ve editörde **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle → SSH Kullanıcısı** alanını {{root}} yapmalısınız).',
               'Cloudflare hesabında yönetilen alan adları ({{' + domain + '}} ve isteğe bağlı diğer alan adları, ör. {{diger-site.org}}).',
               'Yerel bilgisayarınızda {{rsync}} ve {{ssh}} araçları (Windows için WSL veya Git Bash).'
             ]
@@ -612,13 +620,14 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
         blocks: [
           {
             type: 'p',
-            text: 'Aynı sunucuda barındırılan diğer alan adlarının dosyalarıyla karışmaması için her alan adına ayrı ve izole bir web kökü açın:'
+            text: 'Aynı sunucuda barındırılan diğer alan adlarının dosyalarıyla karışmaması için her alan adına ayrı ve izole bir web kökü açın (**ilk "Yayınla" öncesi zorunludur**, aksi halde {{rsync kod 11 — No such file or directory}} hatası alırsınız):'
           },
           {
             type: 'code',
             label: 'İzole web kökünü oluşturma ve dosya izinleri (Sunucu)',
             lang: 'bash',
             content: [
+              '# SSH kullanıcınız root ise "yayinci" yerine "root" yazın (komutları root ile çalıştırıyorsanız sudo gerekmez):',
               'sudo mkdir -p ' + webRoot,
               'sudo chown -R yayinci:www-data /var/www/' + domain,
               'sudo find /var/www/' + domain + ' -type d -exec chmod 755 {} +',
@@ -685,25 +694,35 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
         blocks: [
           {
             type: 'p',
-            text: 'Rock Pi S D4 gibi **512 MB RAM** sunucularda Nginx bellek ayak izini küçük tutmak için depodaki {{deploy/debian13/nginx-512mb.conf}} ve {{deploy/debian13/nginx-site.conf.template}} şablonlarını kullanın:'
+            text: 'Rock Pi S D4 gibi **512 MB RAM** sunucularda Nginx bellek ayak izini küçük tutmak ve alan adınızı Zero-JS güvenlik başlıklarıyla sunmak için aşağıdaki **kendi kendine yeterli** komutları doğrudan sunucu terminalinde çalıştırın.'
+          },
+          {
+            type: 'note',
+            tone: 'warn',
+            text: '**Depo dosyası uyarısı:** {{deploy/debian13/}} klasörü yerel bilgisayarınızdaki proje deposundadır; sunucuda depo klonu yoksa {{cp deploy/debian13/...}} komutları {{No such file or directory}} hatası verir. Aşağıdaki {{tee}} blokları hiçbir şablon dosyasına ihtiyaç duymadan sunucuda doğrudan çalışır ve Debian 13’ün varsayılan {{/etc/nginx/nginx.conf}} dosyasındaki {{sendfile}}/{{tcp_nopush}}/{{gzip}}/{{server_tokens}} satırlarıyla çakışmaz.'
           },
           {
             type: 'code',
-            label: '512 MB RAM Nginx ayarını etkinleştirme ve site dosyasını oluşturma (Sunucu)',
+            label: '512 MB RAM için çakışmasız Nginx ayarı (Sunucu)',
             lang: 'bash',
             content: [
-              'sudo cp deploy/debian13/nginx-512mb.conf /etc/nginx/conf.d/99-rockpis-512mb.conf',
-              'sudo sed "s|__DOMAIN__|' + domain + '|g; s|__LOG_PREFIX__|' + logPrefix + '|g" deploy/debian13/nginx-site.conf.template | sudo tee /etc/nginx/sites-available/' + domain + ' >/dev/null',
-              'sudo ln -sf /etc/nginx/sites-available/' + domain + ' /etc/nginx/sites-enabled/',
-              'sudo nginx -t && sudo systemctl reload nginx',
-              'curl -I -H "Host: ' + domain + '" http://127.0.0.1'
+              'sudo tee /etc/nginx/conf.d/99-rockpis-512mb.conf >/dev/null <<\'EOF\'',
+              'client_max_body_size 1m;',
+              'keepalive_requests 100;',
+              '',
+              'open_file_cache max=256 inactive=60s;',
+              'open_file_cache_valid 60s;',
+              'open_file_cache_min_uses 2;',
+              'open_file_cache_errors on;',
+              'EOF'
             ].join('\n')
           },
           {
             type: 'code',
-            label: '/etc/nginx/sites-available/' + domain + ' (Referans yapılandırma)',
-            lang: 'nginx',
+            label: '/etc/nginx/sites-available/' + domain + ' oluşturma ve etkinleştirme (Sunucu)',
+            lang: 'bash',
             content: [
+              'sudo tee /etc/nginx/sites-available/' + domain + ' >/dev/null <<\'EOF\'',
               'server {',
               '    listen 127.0.0.1:80;',
               '    server_name ' + domain + ' ' + www + ';',
@@ -719,6 +738,14 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               '    add_header X-Content-Type-Options "nosniff" always;',
               '    add_header Referrer-Policy "no-referrer" always;',
               '    location ~ /\\. { deny all; }',
+              '    error_page 404 /404.html;',
+              '    location = /404.html {',
+              '        internal;',
+              '        add_header Cache-Control "no-store" always;',
+              '        add_header Content-Security-Policy "default-src \'none\'; script-src \'none\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\' data:; base-uri \'self\'; form-action \'none\'; frame-ancestors \'none\'; object-src \'none\';" always;',
+              '        add_header X-Content-Type-Options "nosniff" always;',
+              '        add_header Referrer-Policy "no-referrer" always;',
+              '    }',
               '    location / { try_files $uri $uri/ =404; }',
               '    location ~* \\.(?:html|xml|txt)$ {',
               '        try_files $uri =404;',
@@ -734,14 +761,26 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               '        add_header Content-Security-Policy "default-src \'none\'; script-src \'none\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\' data:; base-uri \'self\'; form-action \'none\'; frame-ancestors \'none\'; object-src \'none\';" always;',
               '        add_header X-Content-Type-Options "nosniff" always;',
               '        add_header Referrer-Policy "no-referrer" always;',
+              '        location ~* \\.pdf$ {',
+              '            try_files $uri =404;',
+              '            access_log off;',
+              '            add_header Cache-Control "public, max-age=86400, immutable" always;',
+              '            add_header Content-Security-Policy "default-src \'self\'; script-src \'none\'; object-src \'self\'; frame-ancestors \'none\'; base-uri \'self\'; form-action \'none\';" always;',
+              '            add_header X-Content-Type-Options "nosniff" always;',
+              '            add_header Referrer-Policy "no-referrer" always;',
+              '        }',
               '    }',
-              '}'
+              '}',
+              'EOF',
+              'sudo ln -sf /etc/nginx/sites-available/' + domain + ' /etc/nginx/sites-enabled/' + domain,
+              'sudo nginx -t && sudo systemctl reload nginx',
+              'curl -I -H "Host: ' + domain + '" http://127.0.0.1'
             ].join('\n')
           },
           {
             type: 'note',
             tone: 'warn',
-            text: '**Çoklu site listen kuralı:** Tünelle sunulan tüm Nginx site blokları **aynı** {{listen}} satırını ({{listen 127.0.0.1:80;}} veya {{listen 80;}}) paylaşmalıdır; aksi halde {{server_name}} ayrımı bozulup başka bir alan adı yanlış siteye düşebilir.'
+            text: '**Çoklu site listen ve çakışma kuralı:** (1) Tünelle sunulan tüm Nginx site blokları **aynı** {{listen}} satırını ({{listen 127.0.0.1:80;}} veya {{listen 80;}}) paylaşmalıdır; aksi halde {{server_name}} ayrımı bozulabilir. (2) {{nginx -t}} çıktısında {{"server_tokens" / "sendfile" / "gzip" directive is duplicate}} hatası görürseniz ilgili satır zaten Debian 13’ün ana {{/etc/nginx/nginx.conf}} dosyasında tanımlıdır; {{/etc/nginx/conf.d/99-rockpis-512mb.conf}} içinden o satırı kaldırıp yukarıdaki çakışmasız içeriği kullanın. (3) Nginx bloğuna kesinlikle {{return 301 https://...}} eklemeyin (HTTP → HTTPS yönlendirmesi Bölüm 14’te Cloudflare kenarında yapılır).'
           }
         ]
       },
@@ -775,67 +814,120 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
       },
       {
         id: 'tunel',
-        title: '14. Cloudflared Tüneli, Çoklu Alan Adı Ingress ve Kalıcı Servis',
+        title: '14. Cloudflared Tüneli, Çoklu Alan Adı Ingress, HTTPS ve Kalıcı Servis',
         blocks: [
           {
+            type: 'note',
+            tone: 'warn',
+            text: '**Yer tutucu uyarısı:** {{TUNEL_UUID}} değeri oluşturduğunuz tünele özel uzun kimliktir (ör. {{ebfd1a75-92ca-4535-...}}). Komutlara asla köşeli parantezle {{<TUNEL_UUID>}} yazmayın; Bash {{<}} işaretini dosya yönlendirmesi sanıp {{-bash: TUNEL_UUID: No such file or directory}} hatası verir. Aşağıdaki komutlar gerçek kimliği {{~/.cloudflared/*.json}} dosyasından güvenle okur.'
+          },
+          {
             type: 'code',
-            label: 'Oturum açma, tünel oluşturma ve kimlik kilitleme (Sunucu)',
+            label: '1) Oturum açma, tünel oluşturma ve gerçek UUID ile kimlik kilitleme (Sunucu)',
             lang: 'bash',
             content: [
               'cloudflared tunnel login',
               'cloudflared tunnel create ' + tunnelName,
+              '# Oluşan tünelin gerçek kimliğini görün ve TUNEL_UUID değişkenine alın:',
+              'cloudflared tunnel list',
+              'ls -la ~/.cloudflared/*.json',
+              'TUNEL_UUID=$(basename "$(ls -1t ~/.cloudflared/*.json | head -n1)" .json)',
+              'echo "Aktif TUNEL_UUID: $TUNEL_UUID"',
               'sudo mkdir -p /etc/cloudflared',
-              'sudo cp ~/.cloudflared/<TUNEL_UUID>.json /etc/cloudflared/',
-              'sudo chown root:root /etc/cloudflared/<TUNEL_UUID>.json',
-              'sudo chmod 600 /etc/cloudflared/<TUNEL_UUID>.json'
+              'sudo cp ~/.cloudflared/"$TUNEL_UUID".json /etc/cloudflared/',
+              'sudo chown root:root /etc/cloudflared/"$TUNEL_UUID".json',
+              'sudo chmod 600 /etc/cloudflared/"$TUNEL_UUID".json'
             ].join('\n')
           },
           {
             type: 'code',
-            label: '/etc/cloudflared/config.yml (Çoklu alan adı ingress)',
-            lang: 'yaml',
+            label: '2) /etc/cloudflared/config.yml oluşturma (Çoklu alan adı ingress — Sunucu)',
+            lang: 'bash',
             content: [
-              'tunnel: <TUNEL_UUID>',
-              'credentials-file: /etc/cloudflared/<TUNEL_UUID>.json',
+              'sudo tee /etc/cloudflared/config.yml >/dev/null <<EOF',
+              'tunnel: $TUNEL_UUID',
+              'credentials-file: /etc/cloudflared/$TUNEL_UUID.json',
               '',
               'ingress:',
               '  - hostname: ' + domain,
               '    service: http://127.0.0.1:80',
               '  - hostname: ' + www,
               '    service: http://127.0.0.1:80',
-              '  - service: http_status:404'
+              '  - service: http_status:404',
+              'EOF'
             ].join('\n')
           },
           {
             type: 'code',
-            label: 'DNS yönlendirme, 512 MB RAM drop-in ve systemd servisi (Sunucu)',
+            label: '3) DNS yönlendirme, 512 MB RAM drop-in ve systemd servisi (Sunucu)',
             lang: 'bash',
             content: [
-              'cloudflared tunnel route dns ' + tunnelName + ' ' + domain,
-              'cloudflared tunnel route dns ' + tunnelName + ' ' + www,
+              '# Alan adında önceden A/AAAA/CNAME kaydı varsa code: 1003 almamak için --overwrite-dns kullanın:',
+              'cloudflared tunnel route dns --overwrite-dns ' + tunnelName + ' ' + domain,
+              'cloudflared tunnel route dns --overwrite-dns ' + tunnelName + ' ' + www,
               'sudo cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate',
               'sudo cloudflared service install',
               'sudo mkdir -p /etc/systemd/system/cloudflared.service.d',
-              'sudo cp deploy/debian13/cloudflared-512mb.conf /etc/systemd/system/cloudflared.service.d/512mb-limit.conf',
+              'sudo tee /etc/systemd/system/cloudflared.service.d/512mb-limit.conf >/dev/null <<\'EOF\'',
+              '[Service]',
+              'Environment="GOMEMLIMIT=96MiB"',
+              'Environment="GOGC=50"',
+              'MemoryHigh=112M',
+              'MemoryMax=140M',
+              'MemorySwapMax=64M',
+              'TasksMax=64',
+              'Nice=5',
+              'EOF',
               'sudo systemctl daemon-reload',
               'sudo systemctl enable --now cloudflared',
               'sudo systemctl status cloudflared --no-pager'
             ].join('\n')
           },
           {
+            type: 'step',
+            title: 'HTTP isteklerini otomatik HTTPS’ye yönlendirme (Cloudflare kenarı)'
+          },
+          {
+            type: 'list',
+            ordered: true,
+            items: [
+              'Cloudflare panelinde **' + domain + '** alan adınızı açın ve sol menüden **SSL/TLS → Edge Certificates** sayfasına girin.',
+              '**Always Use HTTPS** anahtarını **Açık (ON)** yapın; hemen altındaki **Automatic HTTPS Rewrites** seçeneğini de **Açık (ON)** bırakabilirsiniz.',
+              'Canonical ve {{sitemap.xml}} adreslerinin tekil {{https://' + domain + '/...}} altında birleşmesi için **Rules → Redirect Rules** altından {{www.' + domain + '}} → {{https://' + domain + '}} kalıcı **301** yönlendirmesi ekleyebilirsiniz.'
+            ]
+          },
+          {
             type: 'note',
-            tone: 'info',
-            text: 'Cloudflare panelinde **Always Use HTTPS** ve **WWW → kök alan adı 301 yönlendirme** kurallarını açın; böylece tüm canonical ve {{sitemap.xml}} adresleri tekil {{https://' + domain + '/...}} altında birleşir.'
+            tone: 'warn',
+            text: '**Yönlendirme döngüsü uyarısı:** Yerel Nginx ({{127.0.0.1:80}}) yapılandırmasına **kesinlikle {{return 301 https://...}} eklemeyin!** {{cloudflared}} yerel Nginx’e HTTP üzerinden bağlandığı için Nginx’te HTTPS yönlendirmesi yapmak {{ERR_TOO_MANY_REDIRECTS}} sonsuz döngüsüne yol açar. HTTP → HTTPS yönlendirmesi yalnızca Cloudflare **SSL/TLS → Edge Certificates → Always Use HTTPS** üzerinden yapılmalıdır.'
           }
         ]
       },
       {
         id: 'edge-cache',
-        title: '15. Upload Tüketimini Sıfıra Yakın Tutma (Edge Cache & Otomatik Purge)',
+        title: '15. Edge Cache, Zero-JS Cloudflare Ayarları ve Otomatik Purge',
         blocks: [
           {
             type: 'p',
-            text: 'Cloudflare varsayılan olarak HTML sayfalarını önbelleklemez. Sitemiz saf HTML5 + CSS3 olduğundan, ev internetinden yayın yaparken upload tüketimini sıfıra yakın tutmak için **Caching → Cache Rules** altında tüm istekleri kapsayan bir önbellek kuralı ekleyin:'
+            text: 'Cloudflare varsayılan olarak HTML sayfalarını önbelleklemez ve Zero-JS sitemize harici betik enjekte eden bazı özelliklerle açık gelir. Ev internetinden yayın yaparken hem upload tüketimini sıfıra yakın tutmak hem de %100 Zero-JS bütünlüğünü korumak için şu iki adımı uygulayın:'
+          },
+          {
+            type: 'step',
+            title: '15.1. Zero-JS Uyumlu Cloudflare Ayarları (Çok Önemli — E-Posta Kırılmasını Önler)'
+          },
+          {
+            type: 'list',
+            ordered: true,
+            items: [
+              '**Email Address Obfuscation → Kapalı (OFF):** Cloudflare varsayılan olarak HTML içindeki e-posta adreslerini gizleyip tarayıcıda JavaScript ile çözmeye çalışır; Zero-JS {{script-src \'none\'}} politikamız nedeniyle {{iletisim.html}} e-posta bağlantısı *"Email Protection — You must enable Javascript"* hatasına düşer. Yeni Cloudflare panelinde eski *Scrape Shield* menüsü kaldırılmıştır: üstteki arama çubuğuna ({{Ctrl+K}} / {{⌘K}}) {{Email Address Obfuscation}} yazın veya sol menüden **Security → Settings** (bazı hesaplarda **WAF → Settings** → *Client-side abuse*) sayfasına girip **Email Address Obfuscation** anahtarını **Kapalı (OFF)** yapın.',
+              '**Rocket Loader → Kapalı (OFF):** Sol menüden **Speed → Optimization → Content Optimization** altında **Rocket Loader** kapalı olsun.',
+              '**Web Analytics / Automatic RUM → Kapalı (OFF):** Ziyaretçi tarayıcısına izleyici betik enjekte edilmemesi için kapalı tutun.',
+              '**Değişiklik sonrası önbelleği temizleyin:** Bu ayarları kapattıktan hemen sonra editörden **Çıktı & Yayın → Önbelleği Şimdi Temizle** (veya Cloudflare panelinden **Caching → Configuration → Purge Everything**) çalıştırın; aksi halde önbellekteki eski HTML’de {{/cdn-cgi/l/email-protection}} kalıntısı görünmeye devam eder.'
+            ]
+          },
+          {
+            type: 'step',
+            title: '15.2. Upload Tüketimini Sıfıra Yakın Tutma (Cache Rules & API Token)'
           },
           {
             type: 'list',
@@ -843,7 +935,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             items: [
               '**Cache Rules → Create rule:** {{All incoming requests}} için **Cache eligibility: Eligible for cache** seçin.',
               '**Edge TTL:** {{Ignore cache-control header and use this TTL}} seçeneğini **1 day** veya **1 week** yapın; **Browser TTL** ayarını {{Respect origin TTL}} bırakıp **Deploy** deyin.',
-              '**En az ayrıcalıklı API Token:** Cloudflare profilinizde yalnızca **Zone → Cache Purge → Purge** izni taşıyan ve sadece {{' + domain + '}} bölgesine sınırlı bir API Token oluşturup editörün **Hassas Bilgiler** sayfasından {{otomasyon-ayarlari.yerel.json}} dosyanıza enjekte edin ({{sensitive.cloudflare.zoneId}} + {{sensitive.cloudflare.apiToken}}).',
+              '**En az ayrıcalıklı API Token:** Cloudflare **My Profile → API Tokens → Create Token** ekranında **Policies → Start from scratch (Custom) → Start with a Zone policy** yolundan yalnızca **Cache Purge → Purge** izni taşıyan ve sadece {{' + domain + '}} bölgesine sınırlı token oluşturup editörün **Hassas Bilgiler** sayfasından {{otomasyon-ayarlari.yerel.json}} dosyanıza enjekte edin ({{sensitive.cloudflare.zoneId}} + {{sensitive.cloudflare.apiToken}}).',
               '**Otomatik temizleme:** Artık editörde **Yayınla** veya {{./yayinla.sh}} çalıştırdığınızda (ya da **Çıktı & Yayın → Önbelleği Şimdi Temizle** düğmesine bastığınızda) **Purge Everything** otomatik çalışır. **Son Hal Test** ise varsayılan olarak ({{autoPurgeOnExport: false}}) yalnızca yerel test üretir; canlı Cloudflare önbelleğine dokunmaz.'
             ]
           },
@@ -864,10 +956,11 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
         blocks: [
           {
             type: 'code',
-            label: 'Yerel Nginx, canlı HTTPS ve servis günlüğü doğrulaması',
+            label: 'Yerel Nginx, HTTP->HTTPS yönlendirme, canlı HTTPS ve servis günlüğü doğrulaması',
             lang: 'bash',
             content: [
               'curl -I -H "Host: ' + domain + '" http://127.0.0.1',
+              'curl -I http://' + domain,
               'curl -I https://' + domain,
               'curl -I https://' + www,
               'curl -s https://' + domain + '/robots.txt',
@@ -882,7 +975,11 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               '**502 Bad Gateway / Error 1033:** Tünel veya Nginx durmuştur; {{sudo systemctl status cloudflared nginx}} çıktılarını inceleyin.',
               '**Cloudflare 404 yanıtı:** Alan adı {{/etc/cloudflared/config.yml}} içindeki {{ingress}} listesinde tanımlı değildir.',
               '**403 Forbidden:** Web kökü izinleri eksiktir; {{namei -l ' + webRoot + '/index.html}} ile yol izinlerini kontrol edin.',
-              '**cf-cache-status: DYNAMIC:** Bölüm 15’teki Cache Rule kuralında **Eligible for cache** ve **Ignore cache-control header** seçeneklerinin etkinleştirildiğini doğrulayın.'
+              '**{{nginx -t}} → {{"server_tokens" / "sendfile" / "gzip" directive is duplicate}}:** Debian 13’ün ana {{/etc/nginx/nginx.conf}} dosyasındaki direktif {{/etc/nginx/conf.d/99-rockpis-512mb.conf}} içinde tekrarlanmıştır; Bölüm 12’deki çakışmasız içeriği yazıp tekrar test edin.',
+              '**{{cloudflared tunnel route dns}} → {{code: 1003}} (record already exists):** Alan adında eski A/AAAA/CNAME kaydı vardır; komuta {{--overwrite-dns}} ekleyin veya Cloudflare **DNS → Records** ekranından eski kaydı silip yeniden çalıştırın.',
+              '**{{iletisim.html}} e-posta bağlantısı "Email Protection / You must enable Javascript" açıyor:** Bölüm 15.1 uyarınca Cloudflare’de **Security → Settings** (veya {{Ctrl+K}} → {{Email Address Obfuscation}}) üzerinden **Email Address Obfuscation: OFF** yapın ve **Purge Everything** çalıştırın.',
+              '**ERR_TOO_MANY_REDIRECTS (Sonsuz yönlendirme):** Yerel Nginx bloğuna {{return 301 https://...}} eklenmiş olabilir; Nginx’ten kaldırıp yalnızca Cloudflare **SSL/TLS → Edge Certificates → Always Use HTTPS** kullanın.',
+              '**cf-cache-status: DYNAMIC:** Bölüm 15.2’deki Cache Rule kuralında **Eligible for cache** ve **Ignore cache-control header** seçeneklerinin etkinleştirildiğini doğrulayın.'
             ]
           }
         ]
@@ -902,7 +999,23 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
           },
           {
             type: 'step',
+            title: 'İlk push notları: PAT Workflow izni ve GitHub Dil Yüzdelik Çubuğu'
+          },
+          {
+            type: 'list',
+            ordered: false,
+            items: [
+              '**Fine-Grained PAT {{without \'workflow\' scope}} hatası:** Depo {{.github/workflows/ci.yml}} ve {{release.yml}} dosyalarını içerdiğinden ilk tam kapsamlı gönderimde (ve iş akışı dosyaları değiştiğinde) GitHub PAT üzerinde **Contents → Read and write** yanında **Workflows → Read and write** izni de açık olmalıdır.',
+              '**GitHub "Languages" (yazılım dilleri) yüzdelik çubuğu hemen görünmüyorsa:** İlk yükleme sonrası GitHub’ın **Linguist** dil analizi arka planda asenkron çalışır ve yüzdelik çubuk genellikle **1–5 dakika** içinde sayfayı yenilediğinizde görünür. Ayrıca {{.gitattributes}} içindeki {{son-hal/** linguist-generated=true}} kuralı, derlenen statik çıktıların depo dil oranını yapay olarak şişirmemesi için bilinçli olarak tanımlıdır.'
+            ]
+          },
+          {
+            type: 'step',
             title: 'Debian 13 sunucuda (isteğe bağlı) systemd otomatik izleyici kurulumu'
+          },
+          {
+            type: 'p',
+            text: 'Yerel bilgisayarınızdaki editörden **Yayınla** kullanıyorsanız bu adım zorunlu değildir; kurmak isterseniz {{deploy/debian13/kurulum-github-sync.sh}} betiği yerel depodadır (sunucuya {{scp}} ile kopyalayıp veya depoyu klonlayıp çalıştırın):'
           },
           {
             type: 'code',
@@ -919,7 +1032,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             items: [
               'GitHub deponuzda **Settings → Deploy keys → Add deploy key** yolunu açın, {{github_deploy_ed25519.pub}} açık anahtarını yapıştırıp **Allow write access** kutucuğunu işaretleyin ({{kurulum-github-sync.sh}} resmi GitHub SHA256 parmak izlerini fail-closed doğrular ve alan adına özel {{override.conf}} drop-in oluşturur).',
               'Sunucuda {{/etc/static-sites/' + domain + '/github-sync.env}} dosyasında {{GITHUB_SYNC_ENABLED=true}}, {{GITHUB_SYNC_BRANCH=static-site}} (yerel editörün {{main}} dalıyla çakışmayı önlemek için ayrı dal), {{GITHUB_SYNC_REMOTE_URL=git@github.com:anonym-human/' + domain + '.git}} ve {{GITHUB_PUBLIC_REPO_URL=' + repoUrl + '}} değerlerini kaydedin.',
-              'Aşağıdaki komutlarla güvenlik denetimini ve senkron durumunu doğrulayın:'
+              'Aşağıdaki komutlarla güvenlik denetimini, yerel API durumunu ve senkron ayrıntısını doğrulayın:'
             ]
           },
           {
@@ -929,7 +1042,8 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             content: [
               'python3 github_sync.py --audit-security',
               'python3 changelog_manager.py verify',
-              'python3 publish_pipeline.py --status'
+              'python3 publish_pipeline.py --status',
+              'curl -s http://127.0.0.1:8766/api/github-sync/status | python3 -m json.tool'
             ].join('\n')
           }
         ]

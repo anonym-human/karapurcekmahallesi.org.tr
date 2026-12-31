@@ -73,6 +73,18 @@ class TestDebian13TemplatesAndCi(unittest.TestCase):
         self.assertIn('location = /404.html {', txt)
         self.assertIn('internal;', txt)
 
+    def test_nginx_512mb_conf_avoids_debian13_duplicate_http_directives(self):
+        txt = self._read('deploy', 'debian13', 'nginx-512mb.conf')
+        active_lines = [
+            ln.strip() for ln in txt.splitlines()
+            if ln.strip() and not ln.lstrip().startswith('#')
+        ]
+        active_blob = '\n'.join(active_lines)
+        for duplicate_prone in ('server_tokens', 'sendfile', 'tcp_nopush', 'gzip on;'):
+            self.assertNotIn(duplicate_prone, active_blob)
+        self.assertIn('client_max_body_size 1m;', active_blob)
+        self.assertIn('open_file_cache max=256 inactive=60s;', active_blob)
+
 
 if __name__ == '__main__':
     unittest.main()
