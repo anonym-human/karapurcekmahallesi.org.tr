@@ -1,6 +1,6 @@
 /**
  * @fileoverview Hazır dilekçe alt sayfaları (`hazir-dilekce-*.html`) için:
- * 1) Seçim kipi açıklamasının hemen altında yer alan kalıcı, yüksek kontrastlı
+ * 1) Açıklama satırının (`.petition-copy-guide`) hemen altında yer alan kalıcı, yüksek kontrastlı
  *    "OPSİYONEL KİŞİSEL DENEYİM" uyarı kutusunu (`.petition-personal-warning`),
  * 2) Üretilen statik sitede %100 Zero-JS kuralını koruyarak kullanıcının dilekçeyi
  *    kopyalamak üzere odaklandığı/tıkladığı/seçim kipiyle etkileşime geçtiği anda
@@ -24,8 +24,11 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
    * kutucuk metni `user-select: text` ve `cursor: text` ile serbest seçime açıldı, `.petition-copy-reminder`
    * görünürken `pointer-events: auto` + `tabindex="-1"` (`:focus`/`:focus-within`) ile seçim sırasında
    * kapanmadan kopyalanabilir hâle getirildi (`Kapat ×` düğmesi ve dekoratif ikon `user-select: none` korundu). */
+  /* [V9.31.4 -> V9.32.0] Seçim kipi kaldırıldığı için hatırlatma kutucuğu artık yalnızca
+   * dilekçe kutusu (`<pre class="petition-draft-box">`) etkileşimiyle açılır; uyarı metinleri
+   * normalde seçilebilir kalıp dilekçe aktifken `live-site-shell.js` `:has()` kuralıyla izole edilir. */
   const PETITION_PERSONAL_EXP_LABEL = 'OPSİYONEL KİŞİSEL DENEYİM';
-  const PETITION_PERSONAL_EXP_SUFFIX = ' kısmını düzenlemeyi unutmayın! Eğer bu kısmı doldurmayı tercih etmiyorsanız dilekçenizi gönderirken dilekçeden bu kısmı silmeniz önerilir.';
+  const PETITION_PERSONAL_EXP_SUFFIX = ' kısmını düzenlemeyi unutmayın! Eğer bu kısmı doldurmayı tercih etmiyorsanız dilekçenizi gönderirken bu kısmı silmeniz önerilir.';
   const PETITION_PERSONAL_WARNING_TEXT = PETITION_PERSONAL_EXP_LABEL + PETITION_PERSONAL_EXP_SUFFIX;
 
   /**
@@ -49,7 +52,7 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
   }
 
   /**
-   * Hazır dilekçe sayfalarında seçim kipi açıklamasının (`.petition-copy-guides`)
+   * Hazır dilekçe sayfalarında açıklama satırının (`.petition-copy-guide`)
    * hemen altına ve `<pre class="petition-draft-box">` dışına konumlanan kalıcı,
    * yüksek kontrastlı ve metni serbestçe seçilebilen (`user-select: text`) uyarı kutusunu üretir.
    * Başlık hiyerarşisini (`h1`–`h6`) bozmamak için başlık etiketi yerine `<span>` kullanır.
@@ -268,8 +271,6 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
 .petition-draft-box:focus ~ .petition-reminder-dismiss,
 .petition-draft-box:focus-within ~ .petition-reminder-dismiss,
 .petition-draft-box:active ~ .petition-reminder-dismiss,
-.petition-mode-radio--section:checked ~ .petition-reminder-dismiss,
-.petition-mode-radio:focus ~ .petition-reminder-dismiss,
 .petition-reminder-dismiss:focus {
   visibility: visible;
   transition: visibility 0s linear 0s;
@@ -277,8 +278,6 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
 .petition-draft-box:focus ~ .petition-copy-reminder,
 .petition-draft-box:focus-within ~ .petition-copy-reminder,
 .petition-draft-box:active ~ .petition-copy-reminder,
-.petition-mode-radio--section:checked ~ .petition-copy-reminder,
-.petition-mode-radio:focus ~ .petition-copy-reminder,
 .petition-reminder-dismiss:focus ~ .petition-copy-reminder,
 .petition-copy-reminder:focus,
 .petition-copy-reminder:focus-within,
@@ -291,8 +290,6 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
 .petition-draft-box:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-draft-box:focus-within ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-draft-box:active ~ .petition-copy-reminder .petition-copy-reminder-close,
-.petition-mode-radio--section:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
-.petition-mode-radio:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-reminder-dismiss:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-copy-reminder:focus .petition-copy-reminder-close,
 .petition-copy-reminder:focus-within .petition-copy-reminder-close,

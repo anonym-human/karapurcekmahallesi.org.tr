@@ -445,3 +445,57 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) eski otomatik Tamamını Seç (sol tıkta user-select: all ve kırmızı kaplama) ile ayrı Serbest Kısmi Seçim seçeneği ve ölü CSS/HTML kuralları tamamen temizlendi. Varsayılan seçim kipi Serbest Seçim olarak yeniden tasarlandı; buildPetitionFreeSelectGuideHtml() ile Zero-JS saf HTML5+CSS3 ortamında kullanıcının kendi işletim sistemi ve tarayıcısındaki yerel Tümünü Seç / Hepsini Seç özelliğini (masaüstü sağ tık, Ctrl+A / Cmd+A ve mobil uzun basma Tümünü seç) teşvik eden, sol tıkta otomatik seçim yapmayan ve metin üzerinde boyama üretmeyen yapı eklendi. Bölüm / Paragraf Seç kipi, OPSİYONEL KİŞİSEL DENEYİM uyarıları, Zero-JS, yerel SEO/Microdata ve 4 SSoT sürüm çapası ile contract.md V9.31.0 sürümüyle eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000049" -->
+
+<!-- KPM-ENTRY-START id="CHG-000050" seq="50" version="V9.31.1" timestamp="2026-12-31T20:06:36Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000050] V9.31.1 — 2026-12-31T20:06:36Z (HYBRID)
+- **Özet:** Serbest Seçim kipinde saf CSS3 :has() ada izolasyonu eklendi ve kişisel deneyim uyarı metni sadeleştirildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `js/generator/live-site-pages.js`, `js/generator/petition-warning.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarında (hazir-dilekce-*.html) Serbest Seçim kipi aktifken @media screen altında saf CSS3 body:has(.petition-mode-radio--free-select:checked) kuralı ile dilekçe kutusu (<pre class=petition-draft-box>) dışındaki tüm sayfa öğelerine (ipuçları ve uyarı kutuları dâhil) user-select: none uygulanarak OS/tarayıcı Ctrl+A, Cmd+A, sağ tık ve mobil Tümünü Seç eylemlerinin yalnızca dilekçe metnini seçmesi sağlandı; Bölüm / Paragraf Seç kipinde uyarı ve ipucu metinleri seçilebilir kalır. OPSİYONEL KİŞİSEL DENEYİM uyarı metnindeki tekrarlı dilekçeden sözcüğü kaldırıldı; 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.31.1 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000050" -->
+
+<!-- KPM-ENTRY-START id="CHG-000051" seq="51" version="V9.31.2" timestamp="2026-12-31T20:12:53Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000051] V9.31.2 — 2026-12-31T20:12:53Z (HYBRID)
+- **Özet:** Serbest Seçim Masaüstü/Mobil açıklamaları kaldırıldı; açıklama ve dikkat uyarısı her iki kipte seçilebilir yapıldı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarında (hazir-dilekce-*.html) Serbest Seçim altındaki Masaüstü ve Mobil / Dokunmatik ipucu listesi ile ölü .petition-os-select-tips CSS kuralları tamamen temizlendi; yönlendirme metni tek yalın cümle olarak bırakıldı. @media screen body:has(...) kuralı hem Serbest Seçim hem Bölüm / Paragraf Seç kiplerine uygulanarak sayfa çerçevesi ve yüzen hatırlatma kutucuğu user-select: none, açıklama metni (.petition-copy-guides / .petition-copy-hint) ve Göndermeden Önce Dikkat uyarı kutusu (.petition-personal-warning) ise normal user-select: text olarak seçilebilir kılındı. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.31.2 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000051" -->
+
+<!-- KPM-ENTRY-START id="CHG-000052" seq="52" version="V9.31.3" timestamp="2026-12-31T20:17:21Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000052] V9.31.3 — 2026-12-31T20:17:21Z (HYBRID)
+- **Özet:** Dilekçede Ctrl+A / Tümünü Seç anında açıklama ve dikkat uyarısı seçim dışı bırakıldı; normalde seçilebilir korundu
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarında (hazir-dilekce-*.html) açıklama metni (.petition-copy-guides / .petition-copy-hint) ve Göndermeden Önce Dikkat uyarısı (.petition-personal-warning) normalde ve fare üzerine geldiğinde user-select: text olarak seçilebilir bırakıldı; dilekçe kutusuna odaklanıldığında, tıklandığında veya fare üzerindeyken (body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover)) bu iki kutu :not(:hover) koşuluyla geçici olarak user-select: none yapılarak Ctrl+A / Cmd+A / sağ tık Tümünü Seç / mobil uzun basmanın yalnız dilekçe metnini seçmesi sağlandı. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.31.3 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000052" -->
+
+<!-- KPM-ENTRY-START id="CHG-000053" seq="53" version="V9.31.4" timestamp="2026-12-31T20:21:44Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000053] V9.31.4 — 2026-12-31T20:21:44Z (HYBRID)
+- **Özet:** Sürekli body seçim engeli kaldırıldı; tüm sayfa seçilebilir ve dilekçede Tümünü Seç yalnız dilekçeye izole
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) sürekli body user-select: none kuralı kaldırılarak sayfanın tamamı (üst menü, kenar çubuğu, başlık, açıklama, uyarılar, kurum kartları ve alt bilgi) normalde serbestçe seçilebilir kılındı. Yalnızca dilekçe kutusu aktifken (body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover)) kutu dışındaki alanlar :not(:hover) koşuluyla geçici olarak user-select: none olur; böylece dilekçede Ctrl+A / Cmd+A / sağ tık Tümünü Seç / mobil uzun basma yalnız dilekçe metnini seçer, fare başka bir metin öğesine geçtiğinde o öğe anında seçilebilir olur. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.31.4 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000053" -->
+
+<!-- KPM-ENTRY-START id="CHG-000054" seq="54" version="V9.32.0" timestamp="2026-12-31T20:25:14Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000054] V9.32.0 — 2026-12-31T20:25:14Z (HYBRID)
+- **Özet:** Hazır dilekçe seçim kipi ve tüm seçenekleri kaldırıldı; serbest + odak-izole davranış varsayılan yapıldı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/generator/petition-warning.js`, `js/tabs/tab-activities.js`, `js/guides/publish-guide-content.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) Seçim kipi araç çubuğu (.petition-copy-toolbar), radyo girdileri (.petition-mode-radio*), kip düğmeleri (.petition-mode-pill*) ve kipe bağlı tüm CSS kuralları ile buildPetitionFreeSelectGuideHtml() yardımcısı tamamen temizlendi. Serbest seçim, boyamasız görünüm ve odak-duyarlı Zero-JS CSS3 body:has(...) ada izolasyonu (normalde tüm sayfa seçilebilir; dilekçe kutusu aktifken yalnızca dilekçe metni Ctrl+A / Cmd+A / sağ tık Tümünü Seç / mobil uzun basmaya dahil edilir) varsayılan kural yapıldı. Editör bilgi metni, kılavuz, 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.32.0 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000054" -->
+
+<!-- KPM-ENTRY-START id="CHG-000055" seq="55" version="V9.32.1" timestamp="2026-12-31T20:29:36Z" kind="CONTENT" author="Yapay Zeka Ajanı" -->
+## [CHG-000055] V9.32.1 — 2026-12-31T20:29:36Z (CONTENT)
+- **Özet:** Hazır dilekçe yönlendirme metni sadeleştirildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) .petition-copy-guide yönlendirme metni 'Bu kutudaki dilekçe metninin tamamını hızlıca almak için tarayıcınızın yerel Tümünü Seç özelliğini kullanın.' olarak güncellendi. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.32.1 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000055" -->

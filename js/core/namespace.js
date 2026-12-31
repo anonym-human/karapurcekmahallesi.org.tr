@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.31.0)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.32.1)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.5 | Aktif Sürüm: V9.31.0
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.32.0 | Aktif Sürüm: V9.32.1
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -342,9 +342,39 @@
    * kullanıcının kendi işletim sistemi/tarayıcısındaki yerel "Tümünü Seç / Hepsini Seç" özelliğini
    * teşvik eden, sol tıkta otomatik seçim yapmayan ve metin üzerinde boyama üretmeyen yapı eklendi
    * ("Bölüm / Paragraf Seç" korundu, `V9.31.0`). */
+  /* [V9.31.0 -> V9.31.1] Hazır dilekçe alt sayfalarında "Serbest Seçim" kipi aktifken `@media screen`
+   * altında saf CSS3 `body:has(.petition-mode-radio--free-select:checked)` ile dilekçe kutusu
+   * (`<pre class="petition-draft-box">`) dışındaki tüm sayfa öğelerine (ipuçları ve uyarı kutuları dâhil)
+   * `user-select: none` uygulanarak OS/tarayıcı `Ctrl+A` / `⌘+A` / mobil "Tümünü seç" eyleminin yalnızca
+   * dilekçe metnini seçmesi sağlandı; ayrıca `petition-warning.js` metnindeki tekrarlı "dilekçeden"
+   * sözcüğü kaldırıldı (`V9.31.1`). */
+  /* [V9.31.1 -> V9.31.2] "Serbest Seçim" altındaki Masaüstü ve Mobil / Dokunmatik ipucu listesi ile
+   * ölü `.petition-os-select-tips` CSS kuralları temizlendi. `@media screen` `body:has(...)` seçicisi
+   * hem **Serbest Seçim** hem **Bölüm / Paragraf Seç** kiplerine genişletilerek sayfa çerçevesi ve yüzen
+   * hatırlatma kutucuğu `user-select: none`, açıklama metni (`.petition-copy-guides`/`.petition-copy-hint`)
+   * ve "Göndermeden Önce Dikkat" uyarısı (`.petition-personal-warning`) ise normal `user-select: text`
+   * olarak bırakıldı (`V9.31.2`). */
+  /* [V9.31.2 -> V9.31.3] Dilekçe kutusu (`<pre class="petition-draft-box">`) odaklandığında,
+   * tıklandığında veya fare üzerindeyken (`:focus`, `:focus-within`, `:active`, `:hover`) açıklama
+   * metni (`.petition-copy-guides`) ve "Göndermeden Önce Dikkat" kutusu (`.petition-personal-warning`)
+   * `:not(:hover)` koşuluyla geçici olarak `user-select: none` yapılır; böylece dilekçede `Ctrl+A` /
+   * `⌘+A` / sağ tık "Tümünü Seç" / mobil uzun basma yalnız dilekçe metnini alırken, bu iki kutu
+   * normalde ve fare üzerine geldiğinde serbestçe seçilebilir kalır (`V9.31.3`). */
+  /* [V9.31.3 -> V9.31.4] Sürekli `body` `user-select: none` kuralı kaldırılarak sayfanın tamamı
+   * (üst menü, kenar çubuğu, başlık, açıklama, uyarılar, kurum kartları ve alt bilgi) normalde
+   * serbestçe seçilebilir yapıldı. Yalnızca dilekçe kutusu (`<pre class="petition-draft-box">`)
+   * aktifken (`:focus`, `:focus-within`, `:active`, `:hover`) kutu dışındaki alanlar `:not(:hover)`
+   * güvencesiyle geçici olarak `user-select: none` olur; böylece dilekçede `Ctrl+A` / `⌘+A` / sağ tık
+   * "Tümünü Seç" yalnızca dilekçe metnini seçerken fare başka bir öğeye geçtiğinde seçim anında açılır (`V9.31.4`). */
+  /* [V9.31.4 -> V9.32.0] Hazır dilekçe alt sayfalarındaki "Seçim kipi" araç çubuğu, radyo girdileri
+   * ve tüm kip seçenekleri (`Serbest Seçim`, `Bölüm / Paragraf Seç`) tamamen kaldırıldı. Serbest
+   * seçim, boyamasız görünüm ve odak-duyarlı ada izolasyonu varsayılan hazır dilekçe kuralı yapıldı (`V9.32.0`). */
+  /* [V9.32.0 -> V9.32.1] Hazır dilekçe alt sayfalarındaki `.petition-copy-guide` metni
+   * "Bu kutudaki dilekçe metninin tamamını hızlıca almak için tarayıcınızın yerel Tümünü Seç özelliğini kullanın."
+   * olarak sadeleştirildi (`V9.32.1`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.31.0',
+    EDITOR_VERSION: 'V9.32.1',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',

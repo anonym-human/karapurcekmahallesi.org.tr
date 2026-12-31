@@ -3181,78 +3181,14 @@ main { flex: 1; }
 .petition-copy-workspace {
   position: relative;
 }
-.petition-copy-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  -webkit-user-select: none;
-  user-select: none;
-}
-.petition-copy-toolbar-label {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-.petition-copy-mode-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 auto;
-}
-.petition-mode-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-page);
-  color: var(--text-secondary);
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1.25;
-  cursor: pointer;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.petition-mode-pill:hover {
-  border-color: var(--accent-primary-border);
-  background: var(--accent-primary-soft);
-  color: var(--accent-primary-ink);
-}
-.petition-mode-radio--free-select:checked ~ .petition-copy-toolbar .petition-mode-pill--free-select,
-.petition-mode-radio--section:checked ~ .petition-copy-toolbar .petition-mode-pill--section {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--btn-primary-text);
-  font-weight: 700;
-}
-.petition-mode-radio--free-select:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--free-select,
-.petition-mode-radio--section:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--section {
-  outline: 3px solid var(--accent-primary-ink);
-  outline-offset: 2px;
-}
-/* [TESPİT EDİLEN SÜRÜM: V9.27.0] -> [DÜZELTİLEN SÜRÜM: V9.27.1]
- * [HATA NEDENİ] .petition-copy-guides ve .petition-copy-hint üzerindeki user-select: none kuralı, hazır dilekçe sayfalarında Seçim kipi altındaki Tamamını Seç / Bölüm-Paragraf Seç / Serbest Kısmi Seçim açıklamalarının ziyaretçiler tarafından fare veya dokunuşla serbestçe seçilmesini engelliyordu.
- * [ÇÖZÜM VE ÖNLEM] Açıklama bloğu ve ipucu paragrafları user-select: text ve cursor: text ile serbest metin seçimine açıldı; kip düğmeleri (.petition-mode-pill) ve dilekçe kutusu seçim kipleri (.petition-draft-box) korundu. */
-.petition-copy-guides {
+/* [V9.31.4 -> V9.32.0] "Seçim kipi" araç çubuğu, radyo girdileri ve tüm kip seçenekleri tamamen
+ * kaldırıldı. Aşağıdaki kurallar varsayılan hazır dilekçe davranışıdır: sol tık otomatik seçim
+ * yapmaz ve metin üzerinde boyama üretmez; sayfanın tamamı normalde serbestçe seçilebilir, ancak
+ * dilekçe kutusu (<pre class="petition-draft-box">) aktifken kutu dışındaki alanlar :not(:hover)
+ * güvencesiyle geçici olarak user-select: none olur (Ctrl+A / Cmd+A / sağ tık "Tümünü Seç" yalnız
+ * dilekçe metnini seçer). */
+.petition-copy-guide {
   margin: 0 0 12px;
-  -webkit-user-select: text;
-  user-select: text;
-}
-.petition-copy-hint {
-  display: none;
-  margin: 0;
   font-size: 0.9rem;
   line-height: 1.58;
   color: var(--text-secondary);
@@ -3260,46 +3196,8 @@ main { flex: 1; }
   user-select: text;
   cursor: text;
 }
-.petition-copy-hint strong {
+.petition-copy-guide strong {
   color: var(--text-primary);
-}
-.petition-free-select-lead {
-  margin: 0 0 8px;
-}
-.petition-os-select-tips {
-  list-style: none;
-  margin: 0;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-surface);
-  font-size: 0.86rem;
-  line-height: 1.52;
-  color: var(--text-secondary);
-}
-.petition-os-select-tips li {
-  margin: 0;
-}
-.petition-os-select-tips kbd {
-  display: inline-block;
-  padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--border-subtle);
-  border-bottom-width: 2px;
-  background: var(--bg-page);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 0.8em;
-  font-weight: 700;
-  line-height: 1.3;
-  vertical-align: baseline;
-}
-.petition-mode-radio--free-select:checked ~ .petition-copy-guides .petition-copy-hint--free-select,
-.petition-mode-radio--section:checked ~ .petition-copy-guides .petition-copy-hint--section {
-  display: block;
 }
 .petition-draft-box {
   margin: 0;
@@ -3318,60 +3216,57 @@ main { flex: 1; }
   -webkit-user-select: text;
   user-select: text;
   cursor: text;
+  pointer-events: auto;
 }
 .petition-draft-block {
   border-radius: 2px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  transition: background-color 0.14s ease, box-shadow 0.14s ease;
-}
-/* [TESPİT EDİLEN SÜRÜM: V9.30.4] -> [DÜZELTİLEN SÜRÜM: V9.30.5]
- * [HATA NEDENİ] Tamamını Seç kipindeki user-select: all, pointer-events: none ve :hover açık kırmızı
- * kaplama kuralları cihaz yeteneği ayrımı olmadan tüm ortamlara uygulandığından, Android/mobil
- * dokunmatik cihazlarda kullanıcı dilekçeyi kaydırırken veya kazara dokunduğunda metnin tamamı
- * istenmeden seçilip renkleniyordu.
- * [ÇÖZÜM VE ÖNLEM] Tamamını Seç otomatik tam seçim ve kutu vurgusu yalnızca @media (hover: hover)
- * and (pointer: fine) masaüstü/fare ortamlarına sınırlandı; @media (hover: none), (pointer: coarse)
- * dokunmatik/mobil ortamlarda doğal user-select: text, pointer-events: auto, şeffaf tap-highlight ve
- * renksiz arka plan korunarak kesintisiz kaydırma ve standart metin seçme özgürlüğü sağlandı. */
-/* [V9.30.5 -> V9.31.0] Eski otomatik Tamamını Seç (user-select: all + kırmızı kaplama) ile ayrı
- * Serbest Kısmi Seçim kipi tamamen kaldırıldı. Yeni varsayılan Serbest Seçim kipinde sol tık
- * otomatik tam seçim yapmaz ve normal/hover/active/focus durumlarında metin boyanmaz; kullanıcı
- * kendi işletim sistemi/tarayıcısının yerel "Tümünü Seç / Hepsini Seç" veya serbest seçim araçlarını kullanır. */
-.petition-mode-radio--free-select:checked ~ .petition-draft-box,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block {
   -webkit-user-select: text;
   user-select: text;
   cursor: text;
   pointer-events: auto;
-}
-.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box:hover .petition-draft-block,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box:active .petition-draft-block,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box:focus .petition-draft-block,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box:focus-within .petition-draft-block,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box:focus-visible .petition-draft-block,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block:hover,
-.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block:active {
   background: transparent;
   box-shadow: none;
 }
-.petition-mode-radio--section:checked ~ .petition-draft-box {
-  -webkit-user-select: text;
-  user-select: text;
-  cursor: default;
+.petition-draft-box:hover .petition-draft-block,
+.petition-draft-box:active .petition-draft-block,
+.petition-draft-box:focus .petition-draft-block,
+.petition-draft-box:focus-within .petition-draft-block,
+.petition-draft-box:focus-visible .petition-draft-block,
+.petition-draft-box .petition-draft-block:hover,
+.petition-draft-box .petition-draft-block:active {
+  background: transparent;
+  box-shadow: none;
 }
-.petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block {
-  -webkit-user-select: all;
-  user-select: all;
-  cursor: pointer;
-}
-.petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block strong {
-  pointer-events: none;
-}
-.petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block:hover {
-  background: var(--accent-primary-soft);
-  box-shadow: 0 0 0 2px var(--accent-primary-soft);
+@media screen {
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-copy-guide:not(:hover),
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-personal-warning:not(:hover),
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-personal-warning:not(:hover) .petition-personal-warning-badge,
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-personal-warning:not(:hover) .petition-personal-warning-text,
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-copy-reminder:not(:hover),
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-copy-reminder:not(:hover) .petition-copy-reminder-label,
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-copy-reminder:not(:hover) .petition-copy-reminder-text {
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active) :is(h1, h2, h3, p:not(.petition-char-meta), li, time, .toc-text, .dossier-summary, .dossier-cat-label, .dossier-dates, .dossier-record-code, .petition-channel-name, .petition-channel-note, .petition-subpage-inst-pill, .petition-subpage-dossier-link, .brand-name, .brand-tagline, .nav-link, .footer-brand, .footer-meta-row span):hover {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-draft-box,
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-draft-box .petition-draft-block,
+  body:has(.petition-draft-box:focus, .petition-draft-box:focus-within, .petition-draft-box:active, .petition-draft-box:hover) .petition-draft-box * {
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+    pointer-events: auto;
+  }
 }
 .petition-draft-box strong {
   font-weight: 700;
@@ -4648,19 +4543,6 @@ main { flex: 1; }
     width: 100%;
     justify-content: center;
   }
-  .petition-copy-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px;
-  }
-  .petition-copy-mode-list {
-    width: 100%;
-  }
-  .petition-mode-pill {
-    flex: 1 1 auto;
-    min-height: 40px;
-    text-align: center;
-  }
   .petition-draft-box {
     padding: 16px 15px;
     font-size: 0.92rem;
@@ -4731,8 +4613,7 @@ main { flex: 1; }
   .toc-rail,
   .dossier-pager,
   .permalink-anchor,
-  .petition-copy-toolbar,
-  .petition-copy-guides {
+  .petition-copy-guide {
     display: none !important;
   }
   .reading-room-layout {
@@ -4934,8 +4815,6 @@ main { flex: 1; }
 .petition-draft-box:focus ~ .petition-reminder-dismiss,
 .petition-draft-box:focus-within ~ .petition-reminder-dismiss,
 .petition-draft-box:active ~ .petition-reminder-dismiss,
-.petition-mode-radio--section:checked ~ .petition-reminder-dismiss,
-.petition-mode-radio:focus ~ .petition-reminder-dismiss,
 .petition-reminder-dismiss:focus {
   visibility: visible;
   transition: visibility 0s linear 0s;
@@ -4943,8 +4822,6 @@ main { flex: 1; }
 .petition-draft-box:focus ~ .petition-copy-reminder,
 .petition-draft-box:focus-within ~ .petition-copy-reminder,
 .petition-draft-box:active ~ .petition-copy-reminder,
-.petition-mode-radio--section:checked ~ .petition-copy-reminder,
-.petition-mode-radio:focus ~ .petition-copy-reminder,
 .petition-reminder-dismiss:focus ~ .petition-copy-reminder,
 .petition-copy-reminder:focus,
 .petition-copy-reminder:focus-within,
@@ -4957,8 +4834,6 @@ main { flex: 1; }
 .petition-draft-box:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-draft-box:focus-within ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-draft-box:active ~ .petition-copy-reminder .petition-copy-reminder-close,
-.petition-mode-radio--section:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
-.petition-mode-radio:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-reminder-dismiss:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-copy-reminder:focus .petition-copy-reminder-close,
 .petition-copy-reminder:focus-within .petition-copy-reminder-close,

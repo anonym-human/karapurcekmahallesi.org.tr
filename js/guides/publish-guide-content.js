@@ -444,7 +444,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             ordered: false,
             items: [
               '**Otobüs Saha Gözlemleri ({{otobus-saha-gozlemleri.html}}):** Kapalı üçüncü taraf form/bulut gözetimi olmadan tamamen **çevrimdışı, açık kaynak CSV / TSV dosya yükleme (en fazla 5 MB) veya metin yapıştırma** ile çalışır. İçe aktarma sırasında e-posta, telefon, 11 haneli T.C. kimlik numarası ve adres sütunları/metinleri **otomatik olarak filtrelenir ve maskelenir**; yalnızca anonimleştirilmiş hat/durak/saat/gözlem kayıtları statik HTML’ye gömülür (gerekirse tekil gözlem veya tüm liste silinebilir).',
-              '**Ortak Dilekçe Başvurusu ({{ortak-dilekce-basvurusu.html}}):** Yurttaşların kendi cihazının yerel Tümünü Seç/serbest seçim araçlarıyla veya paragraf bazlı seçip kopyalayabileceği Zero-JS taslak dilekçe metnini, resmî kurum başvuru kanallarını (CİMER, Başkent 153 / Mavi Masa, EGO, Altındağ Belediyesi) ve çoklu bireysel başvurunun idari etkisini düzenleyebilirsiniz.',
+              '**Ortak Dilekçe Başvurusu ({{ortak-dilekce-basvurusu.html}}):** Yurttaşların kendi cihazının yerel Tümünü Seç veya serbest seçim araçlarıyla (dilekçe kutusunda yalnızca dilekçe metnini seçerek) kopyalayabileceği Zero-JS taslak dilekçe metnini, resmî kurum başvuru kanallarını (CİMER, Başkent 153 / Mavi Masa, EGO, Altındağ Belediyesi) ve çoklu bireysel başvurunun idari etkisini düzenleyebilirsiniz.',
               '**Standart Yurttaş Aktiviteleri:** Mahalle ölçeğinde yeni açık katılım çağrıları oluşturup ilgili kalıcı kent dosyasına ({{KPM-01}}…{{KPM-04}}) bağlayabilirsiniz.'
             ]
           },
