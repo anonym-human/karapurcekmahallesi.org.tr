@@ -1727,6 +1727,24 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
   }
 
   /**
+   * Hazır dilekçe alt sayfalarındaki varsayılan "Serbest Seçim" kipi için
+   * %100 Zero-JS (saf HTML5 + CSS3) işletim sistemi/tarayıcı "Tümünü Seç / Hepsini Seç"
+   * teşvik yönlendirmesini üretir. Sol tıkta otomatik seçim yapmaz ve dilekçe metni
+   * üzerinde boyama/vurgulama üretmez; her yaş ve cihaz grubundaki yurttaşı kendi
+   * cihazının yerel seçim ve kopyalama araçlarını kullanmaya teşvik eder.
+   * @returns {string} Saf HTML5 "Serbest Seçim" yönlendirme bloğu
+   */
+  function buildPetitionFreeSelectGuideHtml() {
+    return `<div class="petition-copy-hint petition-copy-hint--free-select">
+                  <p class="petition-free-select-lead">Dilekçe metninde istediğiniz bölümü serbestçe seçebilirsiniz; metnin tamamını hızlıca almak için cihazınızın veya tarayıcınızın yerel <strong>Tümünü Seç / Hepsini Seç</strong> özelliğini kullanın:</p>
+                  <ul class="petition-os-select-tips">
+                    <li><strong>Masaüstü:</strong> Fareyle sürükleyerek seçin ya da sağ tık menüsü / <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>⌘</kbd>+<kbd>A</kbd>) ile <strong>Tümünü Seç</strong>, ardından <kbd>Ctrl</kbd>+<kbd>C</kbd> (<kbd>⌘</kbd>+<kbd>C</kbd>) ile kopyalayın.</li>
+                    <li><strong>Mobil / Dokunmatik:</strong> Metinde bir kelimeye uzun basıp açılan menüden <strong>Tümünü seç</strong> (veya tutamaçları sürükleyerek) <strong>Kopyala</strong> seçeneğine dokunun.</li>
+                  </ul>
+                </div>`;
+  }
+
+  /**
    * Ortak dilekçe başvurularına bağlı bağımsız hazır dilekçe alt sayfasını
    * (`hazir-dilekce-*.html`) Zero-JS HTML5+CSS3, BreadcrumbList + Article Microdata,
    * kopyalanabilir taslak dilekçe kutusu, ana ortak dilekçe / bağlı kalıcı kent dosyası
@@ -1739,6 +1757,11 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
    * nedeniyle ziyaretçiler tarafından serbestçe metin olarak seçilemiyordu.
    * [ÇÖZÜM VE ÖNLEM] Açıklama metinleri yalın yurttaş diline birebir sadeleştirildi ve stil
    * katmanında `user-select: text` ile serbest metin seçimine açıldı.
+   *
+   * [V9.30.5 -> V9.31.0] Eski otomatik "Tamamını Seç" (sol tıkta zorunlu tam seçim ve boyama)
+   * ile ayrı "Serbest Kısmi Seçim" seçeneği kaldırıldı; varsayılan kip "Serbest Seçim" olarak
+   * güncellenerek `buildPetitionFreeSelectGuideHtml()` üzerinden Zero-JS OS/tarayıcı
+   * "Tümünü Seç / Hepsini Seç" teşvik yönlendirmesi eklendi ("Bölüm / Paragraf Seç" korundu).
    * @param {Object} st - Güncel editör durum nesnesi
    * @param {Object} pageEntry - `buildSiteRouteTable` hazır dilekçe alt sayfa kaydı
    * @param {Object} routeTable - Tam site rota tablosu
@@ -1773,9 +1796,8 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
       .replace(/^-+|-+$/g, '') || `dilekce-${draftIndex + 1}`;
     const modeRadioName = `petition-copy-mode-${copyControlKey}`;
     const modeLegendId = `petition-mode-legend-${copyControlKey}`;
-    const modeAllId = `petition-mode-all-${copyControlKey}`;
+    const modeFreeSelectId = `petition-mode-free-select-${copyControlKey}`;
     const modeSectionId = `petition-mode-section-${copyControlKey}`;
-    const modeFreeId = `petition-mode-free-${copyControlKey}`;
     const draftCharCount = countPetitionDraftCharsSafe(draftBody);
     const targetInst = String(draft.targetInstitution || '').trim();
     const dateIso = parseTurkishDateToIso(a.date);
@@ -1887,23 +1909,20 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
               <a class="permalink-anchor" href="#hazir-dilekce-metni" aria-label="Hazır dilekçe metni kalıcı bağlantısı">#</a>
             </div>
             <div class="petition-copy-workspace" data-petition-block-count="${draftBlockCount}">
-              <input type="radio" class="sr-only petition-mode-radio petition-mode-radio--all" name="${escapeHtml(modeRadioName)}" id="${escapeHtml(modeAllId)}" aria-describedby="${escapeHtml(modeLegendId)}" checked>
+              <input type="radio" class="sr-only petition-mode-radio petition-mode-radio--free-select" name="${escapeHtml(modeRadioName)}" id="${escapeHtml(modeFreeSelectId)}" aria-describedby="${escapeHtml(modeLegendId)}" checked>
               ${hasMultipleBlocks ? `<input type="radio" class="sr-only petition-mode-radio petition-mode-radio--section" name="${escapeHtml(modeRadioName)}" id="${escapeHtml(modeSectionId)}" aria-describedby="${escapeHtml(modeLegendId)}">` : ''}
-              <input type="radio" class="sr-only petition-mode-radio petition-mode-radio--free" name="${escapeHtml(modeRadioName)}" id="${escapeHtml(modeFreeId)}" aria-describedby="${escapeHtml(modeLegendId)}">
 
               <div class="petition-copy-toolbar" role="group" aria-labelledby="${escapeHtml(modeLegendId)}">
                 <span id="${escapeHtml(modeLegendId)}" class="petition-copy-toolbar-label">Seçim kipi:</span>
                 <div class="petition-copy-mode-list">
-                  <label class="petition-mode-pill petition-mode-pill--all" for="${escapeHtml(modeAllId)}">Tamamını Seç</label>
+                  <label class="petition-mode-pill petition-mode-pill--free-select" for="${escapeHtml(modeFreeSelectId)}">Serbest Seçim</label>
                   ${hasMultipleBlocks ? `<label class="petition-mode-pill petition-mode-pill--section" for="${escapeHtml(modeSectionId)}">Bölüm / Paragraf Seç</label>` : ''}
-                  <label class="petition-mode-pill petition-mode-pill--free" for="${escapeHtml(modeFreeId)}">Serbest Kısmi Seçim</label>
                 </div>
               </div>
 
               <div class="petition-copy-guides">
-                <p class="petition-copy-hint petition-copy-hint--all">Dilekçe kutusuna tek tık veya dokunuşla metnin tamamını seçin</p>
+                ${buildPetitionFreeSelectGuideHtml()}
                 ${hasMultipleBlocks ? `<p class="petition-copy-hint petition-copy-hint--section">Almak istediğiniz paragrafa tek tıkla dokunup metni seçin.</p>` : ''}
-                <p class="petition-copy-hint petition-copy-hint--free">Dilekçe metni içinde istediğiniz bölgeyi serbestçe seçip kopyalayın.</p>
               </div>
 
               ${personalWarningHtml}

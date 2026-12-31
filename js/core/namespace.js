@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.5)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.31.0)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.4 | Aktif Sürüm: V9.30.5
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.5 | Aktif Sürüm: V9.31.0
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -335,9 +335,16 @@
    * saf CSS3 `@media (hover: hover) and (pointer: fine)` kapsamına alındı; `@media (hover: none),
    * (pointer: coarse)` dokunmatik ortamlarda `user-select: text`, `pointer-events: auto`, şeffaf
    * tap-highlight ve renksiz arka planla tamamen devre dışı bırakıldı (`V9.30.5`). */
+  /* [V9.30.5 -> V9.31.0] Hazır dilekçe alt sayfalarındaki (`hazir-dilekce-*.html`) eski otomatik
+   * "Tamamını Seç" (sol tıkta `user-select: all` + kırmızı kaplama) ile ayrı "Serbest Kısmi Seçim"
+   * seçeneği ve ölü CSS/HTML kuralları tamamen temizlendi. Varsayılan kip **"Serbest Seçim"** olarak
+   * yeniden tasarlandı; `buildPetitionFreeSelectGuideHtml()` ile Zero-JS saf HTML5+CSS3 ortamında
+   * kullanıcının kendi işletim sistemi/tarayıcısındaki yerel "Tümünü Seç / Hepsini Seç" özelliğini
+   * teşvik eden, sol tıkta otomatik seçim yapmayan ve metin üzerinde boyama üretmeyen yapı eklendi
+   * ("Bölüm / Paragraf Seç" korundu, `V9.31.0`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.30.5',
+    EDITOR_VERSION: 'V9.31.0',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',

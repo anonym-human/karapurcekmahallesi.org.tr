@@ -3426,17 +3426,15 @@ ${filterCss}
   background: var(--accent-primary-soft);
   color: var(--accent-primary-ink);
 }
-.petition-mode-radio--all:checked ~ .petition-copy-toolbar .petition-mode-pill--all,
-.petition-mode-radio--section:checked ~ .petition-copy-toolbar .petition-mode-pill--section,
-.petition-mode-radio--free:checked ~ .petition-copy-toolbar .petition-mode-pill--free {
+.petition-mode-radio--free-select:checked ~ .petition-copy-toolbar .petition-mode-pill--free-select,
+.petition-mode-radio--section:checked ~ .petition-copy-toolbar .petition-mode-pill--section {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
   color: var(--btn-primary-text);
   font-weight: 700;
 }
-.petition-mode-radio--all:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--all,
-.petition-mode-radio--section:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--section,
-.petition-mode-radio--free:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--free {
+.petition-mode-radio--free-select:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--free-select,
+.petition-mode-radio--section:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--section {
   outline: 3px solid var(--accent-primary-ink);
   outline-offset: 2px;
 }
@@ -3461,9 +3459,42 @@ ${filterCss}
 .petition-copy-hint strong {
   color: var(--text-primary);
 }
-.petition-mode-radio--all:checked ~ .petition-copy-guides .petition-copy-hint--all,
-.petition-mode-radio--section:checked ~ .petition-copy-guides .petition-copy-hint--section,
-.petition-mode-radio--free:checked ~ .petition-copy-guides .petition-copy-hint--free {
+.petition-free-select-lead {
+  margin: 0 0 8px;
+}
+.petition-os-select-tips {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  font-size: 0.86rem;
+  line-height: 1.52;
+  color: var(--text-secondary);
+}
+.petition-os-select-tips li {
+  margin: 0;
+}
+.petition-os-select-tips kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  border-bottom-width: 2px;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: baseline;
+}
+.petition-mode-radio--free-select:checked ~ .petition-copy-guides .petition-copy-hint--free-select,
+.petition-mode-radio--section:checked ~ .petition-copy-guides .petition-copy-hint--section {
   display: block;
 }
 .petition-draft-box {
@@ -3499,40 +3530,27 @@ ${filterCss}
  * and (pointer: fine) masaüstü/fare ortamlarına sınırlandı; @media (hover: none), (pointer: coarse)
  * dokunmatik/mobil ortamlarda doğal user-select: text, pointer-events: auto, şeffaf tap-highlight ve
  * renksiz arka plan korunarak kesintisiz kaydırma ve standart metin seçme özgürlüğü sağlandı. */
-@media (hover: hover) and (pointer: fine) {
-  .petition-mode-radio--all:checked ~ .petition-draft-box {
-    -webkit-user-select: all;
-    user-select: all;
-    cursor: pointer;
-  }
-  .petition-mode-radio--all:checked ~ .petition-draft-box .petition-draft-block {
-    pointer-events: none;
-  }
-  /* [V9.28.0] Tamamını Seç kipinde kutu üzerine gelindiğinde (:hover) veya klavye ile odaklanıldığında (:focus-visible)
-   * Bölüm / Paragraf Seç kipindekiyle birebir aynı açık kırmızı kaplama (--accent-primary-soft) tüm dilekçe metni
-   * bloklarına uygulanır; kaplama yalnız .petition-draft-block üzerinde çalıştığı için çift katmanlı opaklık oluşmaz. */
-  .petition-mode-radio--all:checked ~ .petition-draft-box:hover .petition-draft-block,
-  .petition-mode-radio--all:checked ~ .petition-draft-box:focus-visible .petition-draft-block {
-    background: var(--accent-primary-soft);
-    box-shadow: 0 0 0 2px var(--accent-primary-soft);
-  }
+/* [V9.30.5 -> V9.31.0] Eski otomatik Tamamını Seç (user-select: all + kırmızı kaplama) ile ayrı
+ * Serbest Kısmi Seçim kipi tamamen kaldırıldı. Yeni varsayılan Serbest Seçim kipinde sol tık
+ * otomatik tam seçim yapmaz ve normal/hover/active/focus durumlarında metin boyanmaz; kullanıcı
+ * kendi işletim sistemi/tarayıcısının yerel "Tümünü Seç / Hepsini Seç" veya serbest seçim araçlarını kullanır. */
+.petition-mode-radio--free-select:checked ~ .petition-draft-box,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  pointer-events: auto;
 }
-@media (hover: none), (pointer: coarse) {
-  .petition-mode-radio--all:checked ~ .petition-draft-box,
-  .petition-mode-radio--all:checked ~ .petition-draft-box .petition-draft-block {
-    -webkit-user-select: text;
-    user-select: text;
-    cursor: text;
-    pointer-events: auto;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .petition-mode-radio--all:checked ~ .petition-draft-box:hover .petition-draft-block,
-  .petition-mode-radio--all:checked ~ .petition-draft-box:active .petition-draft-block,
-  .petition-mode-radio--all:checked ~ .petition-draft-box:focus .petition-draft-block,
-  .petition-mode-radio--all:checked ~ .petition-draft-box:focus-visible .petition-draft-block {
-    background: transparent;
-    box-shadow: none;
-  }
+.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box:hover .petition-draft-block,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box:active .petition-draft-block,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box:focus .petition-draft-block,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box:focus-within .petition-draft-block,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box:focus-visible .petition-draft-block,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block:hover,
+.petition-mode-radio--free-select:checked ~ .petition-draft-box .petition-draft-block:active {
+  background: transparent;
+  box-shadow: none;
 }
 .petition-mode-radio--section:checked ~ .petition-draft-box {
   -webkit-user-select: text;
@@ -3550,12 +3568,6 @@ ${filterCss}
 .petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block:hover {
   background: var(--accent-primary-soft);
   box-shadow: 0 0 0 2px var(--accent-primary-soft);
-}
-.petition-mode-radio--free:checked ~ .petition-draft-box,
-.petition-mode-radio--free:checked ~ .petition-draft-box .petition-draft-block {
-  -webkit-user-select: text;
-  user-select: text;
-  cursor: text;
 }
 .petition-draft-box strong {
   font-weight: 700;

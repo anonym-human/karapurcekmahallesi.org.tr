@@ -269,7 +269,6 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
 .petition-draft-box:focus-within ~ .petition-reminder-dismiss,
 .petition-draft-box:active ~ .petition-reminder-dismiss,
 .petition-mode-radio--section:checked ~ .petition-reminder-dismiss,
-.petition-mode-radio--free:checked ~ .petition-reminder-dismiss,
 .petition-mode-radio:focus ~ .petition-reminder-dismiss,
 .petition-reminder-dismiss:focus {
   visibility: visible;
@@ -279,7 +278,6 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
 .petition-draft-box:focus-within ~ .petition-copy-reminder,
 .petition-draft-box:active ~ .petition-copy-reminder,
 .petition-mode-radio--section:checked ~ .petition-copy-reminder,
-.petition-mode-radio--free:checked ~ .petition-copy-reminder,
 .petition-mode-radio:focus ~ .petition-copy-reminder,
 .petition-reminder-dismiss:focus ~ .petition-copy-reminder,
 .petition-copy-reminder:focus,
@@ -294,7 +292,6 @@ window.KarapurcekStudio.registerModule('generator/petition-warning', function (K
 .petition-draft-box:focus-within ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-draft-box:active ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-mode-radio--section:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
-.petition-mode-radio--free:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-mode-radio:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-reminder-dismiss:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
 .petition-copy-reminder:focus .petition-copy-reminder-close,

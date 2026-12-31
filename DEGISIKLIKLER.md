@@ -436,3 +436,12 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Hazır dilekçe alt sayfalarındaki Tamamını Seç kipinde user-select: all, pointer-events: none ve :hover/:focus-visible açık kırmızı kaplama kuralları saf CSS3 @media (hover: hover) and (pointer: fine) kapsamına alınarak masaüstü/fare deneyimi korundu; @media (hover: none), (pointer: coarse) Android/mobil dokunmatik ortamlarda user-select: text, pointer-events: auto, -webkit-tap-highlight-color: transparent ve renksiz arka plan kurallarıyla kaydırma sırasındaki istenmeyen tam seçim ve renklenme tamamen devre dışı bırakıldı. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.30.5 ile eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000048" -->
+
+<!-- KPM-ENTRY-START id="CHG-000049" seq="49" version="V9.31.0" timestamp="2026-12-31T19:57:04Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000049] V9.31.0 — 2026-12-31T19:57:04Z (HYBRID)
+- **Özet:** Hazır dilekçelerde eski Tamamını Seç ve Serbest Kısmi Seçim kaldırıldı, OS Tümünü Seç teşvikli Serbest Seçim eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/generator/petition-warning.js`, `js/tabs/tab-activities.js`, `js/guides/publish-guide-content.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) eski otomatik Tamamını Seç (sol tıkta user-select: all ve kırmızı kaplama) ile ayrı Serbest Kısmi Seçim seçeneği ve ölü CSS/HTML kuralları tamamen temizlendi. Varsayılan seçim kipi Serbest Seçim olarak yeniden tasarlandı; buildPetitionFreeSelectGuideHtml() ile Zero-JS saf HTML5+CSS3 ortamında kullanıcının kendi işletim sistemi ve tarayıcısındaki yerel Tümünü Seç / Hepsini Seç özelliğini (masaüstü sağ tık, Ctrl+A / Cmd+A ve mobil uzun basma Tümünü seç) teşvik eden, sol tıkta otomatik seçim yapmayan ve metin üzerinde boyama üretmeyen yapı eklendi. Bölüm / Paragraf Seç kipi, OPSİYONEL KİŞİSEL DENEYİM uyarıları, Zero-JS, yerel SEO/Microdata ve 4 SSoT sürüm çapası ile contract.md V9.31.0 sürümüyle eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000049" -->
