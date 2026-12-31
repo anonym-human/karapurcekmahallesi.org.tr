@@ -199,7 +199,8 @@ window.KarapurcekStudio.registerModule('generator/compiler', function (KS) {
     const headHtml = gen.buildLiveSiteHead(st, seoMeta, headMarkup, {
       isPreview,
       inlineAssets,
-      previewCssUrl: isPreview ? (opts.previewCssUrl || '') : ''
+      previewCssUrl: isPreview ? (opts.previewCssUrl || '') : '',
+      siteCssVersion: (!isPreview && !inlineAssets) ? (opts.siteCssVersion || '') : ''
     });
     const pageSchemaType = gen.getPageSchemaType(entry);
     const microdataBlock = gen.buildPageMicrodataBlock(st, entry, seoMeta, table);
@@ -301,6 +302,10 @@ ${footerHtml}
       ? gen.collectDossierScopeMediaAssets(st, routeTable, pdfPlan.usedAssetPaths || mediaPlan.usedAssetPaths)
       : { files: [] };
 
+    const siteCssText = gen.buildSiteCss(st);
+    const siteCssVersion = (typeof gen.computeStaticAssetHash8 === 'function')
+      ? gen.computeStaticAssetHash8(siteCssText)
+      : '';
     const manifest = [];
     const pages = {};
     const files = [];
@@ -310,6 +315,7 @@ ${footerHtml}
       const html = generatePageHtml(entry, st, routeTable, {
         isPreview: false,
         inlineAssets: false,
+        siteCssVersion,
         mediaPlan,
         pdfPlan,
         scopeMediaPlan
@@ -343,6 +349,7 @@ ${footerHtml}
     const notFoundHtml = generatePageHtml(notFoundEntry, st, routeTable, {
       isPreview: false,
       inlineAssets: false,
+      siteCssVersion,
       mediaPlan,
       pdfPlan,
       scopeMediaPlan
@@ -355,7 +362,7 @@ ${footerHtml}
 
     files.push({
       path: 'assets/site.css',
-      content: gen.buildSiteCss(st)
+      content: siteCssText
     });
     const media = KS.assets && KS.assets.BRAND_MEDIA;
     if (media && typeof media === 'object') {

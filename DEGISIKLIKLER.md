@@ -409,3 +409,21 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Hazır dilekçe sayfalarındaki .petition-reminder-dismiss gizli onay kutusu .sr-only üzerinden position: absolute alarak uzun dilekçe kutusunun en altında konumlandığından Kapat × tıklandığında tarayıcı odaklanan onay kutusunu görünür alana kaydırarak sayfayı en aşağıya atıyordu. .petition-reminder-dismiss kuralına position: fixed; right: 24px; bottom: 24px; eklenerek tüm kaydırma konumlarında 0 px kaydırma sıçraması sağlandı; son-hal/assets/site.css, 4 SSoT sürüm çapası ve contract.md V9.30.2 ile eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000045" -->
+
+<!-- KPM-ENTRY-START id="CHG-000046" seq="46" version="V9.30.3" timestamp="2026-12-31T19:09:53Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000046] V9.30.3 — 2026-12-31T19:09:53Z (BUGFIX)
+- **Özet:** Canlı sitede immutable CSS önbelleğinin eski stilleri tutmasını önlemek için assets/site.css?v=<hash8> sürümlemesi eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `js/generator/compiler.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Canlı Nginx /assets/ konumunun Cache-Control: public, max-age=86400, immutable döndürmesi nedeniyle sürümsüz assets/site.css bağlantısı tarayıcı disk önbelleğinde 24 saat eski stili tutuyordu. live-site-shell.js (computeStaticAssetHash8) ve compiler.js içine deterministik 8 haneli içerik-hash sürümlemesi (assets/site.css?v=<hash8>) eklendi; disk üzerindeki assets/site.css dosya adı ve 29 dosyalık paket yapısı korundu, 4 SSoT sürüm çapası ve contract.md V9.30.3 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000046" -->
+
+<!-- KPM-ENTRY-START id="CHG-000047" seq="47" version="V9.30.4" timestamp="2026-12-31T19:13:16Z" kind="CONTENT" author="Yapay Zeka Ajanı" -->
+## [CHG-000047] V9.30.4 — 2026-12-31T19:13:16Z (CONTENT)
+- **Özet:** Hazır dilekçe sayfalarında Serbest Kısmi Seçim açıklaması sadeleştirildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) Serbest Kısmi Seçim yönlendirme açıklaması 'Dilekçe metni içinde istediğiniz bölgeyi serbestçe seçip kopyalayın.' olarak sadeleştirildi; 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.30.4 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000047" -->

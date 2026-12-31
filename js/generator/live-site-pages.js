@@ -1903,7 +1903,7 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
               <div class="petition-copy-guides">
                 <p class="petition-copy-hint petition-copy-hint--all">Dilekçe kutusuna tek tık veya dokunuşla metnin tamamını seçin</p>
                 ${hasMultipleBlocks ? `<p class="petition-copy-hint petition-copy-hint--section">Almak istediğiniz paragrafa tek tıkla dokunup metni seçin.</p>` : ''}
-                <p class="petition-copy-hint petition-copy-hint--free">Dilekçe metni içinde istediğiniz bölgeyi fareyle sürükleyerek ya da mobilde basılı tutup kaydırarak serbestçe seçip kopyalayın.</p>
+                <p class="petition-copy-hint petition-copy-hint--free">Dilekçe metni içinde istediğiniz bölgeyi serbestçe seçip kopyalayın.</p>
               </div>
 
               ${personalWarningHtml}

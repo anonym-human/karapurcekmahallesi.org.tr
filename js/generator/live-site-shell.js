@@ -5114,6 +5114,32 @@ ${filterCss}
     };
   }
 
+  /**
+   * Dışa aktarılan statik `assets/site.css` için 8 haneli deterministik onaltılık
+   * içerik özeti üretir; Nginx/Cloudflare `Cache-Control: immutable` altında
+   * CSS güncellemelerinde tarayıcıların eski stil dosyasını tutmasını önler.
+   *
+   * [TESPİT EDİLEN SÜRÜM: V9.30.2] -> [DÜZELTİLEN SÜRÜM: V9.30.3]
+   * [HATA NEDENİ] Üretilen statik HTML sayfaları `<link rel="stylesheet" href="assets/site.css">`
+   * şeklinde sürümsüz yol kullanırken Nginx `/assets/` konumunda `Cache-Control: public, max-age=86400, immutable`
+   * döndürdüğünden, siteyi son 24 saatte ziyaret etmiş kullanıcıların tarayıcıları Cloudflare önbelleği
+   * temizlense bile eski `assets/site.css` dosyasını yerel önbellekten yüklemeye devam ediyordu.
+   * [ÇÖZÜM VE ÖNLEM] Tüm dışa aktarılan statik HTML sayfalarında `assets/site.css?v=<hash8>` içerik-hash'li
+   * sorgu sürümü üretildi; dosya adı diskte `assets/site.css` olarak korunup `file://`, `baslat.py`,
+   * Nginx `try_files $uri =404` ve `immutable` önbellekleme ile tam uyum sağlandı.
+   * @param {string} text - Derlenen statik CSS metni
+   * @returns {string} 8 karakterli küçük harf onaltılık özet
+   */
+  function computeStaticAssetHash8(text) {
+    const str = String(text || '');
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i += 1) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+
   function buildLiveSiteHead(st, seoMeta, seoHeadHtml, options) {
     const opts = (options && typeof options === 'object') ? options : {};
     const isPreview = Boolean(opts.isPreview);
@@ -5133,11 +5159,20 @@ ${filterCss}
   <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">`;
 
+    let staticCssHref = 'assets/site.css';
+    if (!previewCss && !inlineAssets) {
+      const rawCssVer = typeof opts.siteCssVersion === 'string' ? opts.siteCssVersion.trim() : '';
+      const safeCssVer = /^[a-f0-9]{8,16}$/i.test(rawCssVer)
+        ? rawCssVer.toLowerCase()
+        : computeStaticAssetHash8(buildSiteCss(st));
+      staticCssHref = `assets/site.css?v=${safeCssVer}`;
+    }
+
     const styleSection = previewCss
       ? `  <link rel="stylesheet" href="${escapeHtml(previewCss.url)}">`
       : (inlineAssets
         ? `  <style>\n${buildSiteCss(st)}\n  </style>`
-        : `  <link rel="stylesheet" href="assets/site.css">`);
+        : `  <link rel="stylesheet" href="${escapeHtml(staticCssHref)}">`);
 
     return `<head>
   <meta charset="UTF-8">
@@ -5245,6 +5280,7 @@ ${faviconSection ? faviconSection + '\n' : ''}${styleSection}
   }
 
   KS.generator.buildSiteCss = buildSiteCss;
+  KS.generator.computeStaticAssetHash8 = computeStaticAssetHash8;
   KS.generator.buildInlineSvgDataUri = buildInlineSvgDataUri;
   KS.generator.buildBrandLogoHtml = buildBrandLogoHtml;
   KS.generator.buildSiteOgCardSvg = buildSiteOgCardSvg;

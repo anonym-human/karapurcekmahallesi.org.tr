@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.2)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.4)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.1 | Aktif Sürüm: V9.30.2
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.3 | Aktif Sürüm: V9.30.4
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -316,9 +316,19 @@
    * [ÇÖZÜM VE ÖNLEM] `.petition-reminder-dismiss` öğesine `position: fixed; right: 24px; bottom: 24px;`
    * uygulanarak her kaydırma konumunda mevcut görünür pencere içinde kalması ve kutucuk kapatıldığında
    * sayfa kaydırma konumunun 0 px değişmesi sağlandı (`V9.30.2`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.30.2] -> [DÜZELTİLEN SÜRÜM: V9.30.3]
+   * [HATA NEDENİ] Dışa aktarılan statik HTML sayfaları `<link rel="stylesheet" href="assets/site.css">`
+   * şeklinde sürümsüz yol kullanırken canlı Nginx `/assets/` konumunda `Cache-Control: public, max-age=86400, immutable`
+   * döndürdüğünden, siteyi son 24 saatte ziyaret etmiş kullanıcıların tarayıcı disk önbelleği Cloudflare
+   * temizlense bile eski CSS dosyasını kullanmaya devam ediyordu (yalnız gizli sekmede güncel CSS geliyordu).
+   * [ÇÖZÜM VE ÖNLEM] `live-site-shell.js` (`computeStaticAssetHash8`) ve `compiler.js` üzerinden tüm dışa
+   * aktarılan HTML sayfalarına içerik-hash'li `assets/site.css?v=<hash8>` bağlantısı eklendi (`V9.30.3`). */
+  /* [V9.30.3 -> V9.30.4] Hazır dilekçe alt sayfalarında "Serbest Kısmi Seçim" yönlendirme
+   * açıklaması "Dilekçe metni içinde istediğiniz bölgeyi serbestçe seçip kopyalayın." olarak
+   * sadeleştirildi (`V9.30.4`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.30.2',
+    EDITOR_VERSION: 'V9.30.4',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',
