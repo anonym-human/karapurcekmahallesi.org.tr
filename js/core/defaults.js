@@ -34,6 +34,127 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
     { value: 'Ertelendi', label: 'Ertelendi' }
   ];
 
+  const ACTIVITY_TYPE_OPTIONS = [
+    { value: 'petition', label: 'Ortak Dilekçe Başvurusu (4 Hazır Dilekçe Alt Sayfalı)' },
+    { value: 'bus-observations', label: 'Otobüs Saha Gözlemleri (CSV/TSV Arşivli)' },
+    { value: 'standard', label: 'Standart Yerel Yurttaş Aktivitesi' }
+  ];
+
+  function createDefaultReadyPetitions() {
+    return [
+      {
+        id: 'dilekce-1',
+        slug: 'hazir-dilekce-1',
+        badge: 'Dilekçe 1 · Acil Tarife',
+        title: 'Sefer Sıklığı ve Ara Saat Düzenlemesi Talebi',
+        summary: 'Yoğunluk yaşanan saat aralıkları ve hafta sonları için düzenli, öngörülebilir toplu taşıma sefer takvimi talep eden hazır dilekçe.',
+        targetInstitution: 'EGO Genel Müdürlüğü / Başkent 153',
+        draftTitle: 'Hazır Dilekçe 1 — Sefer Sıklığı ve Düzenli Takvim Talebi',
+        draftBody: [
+          'EGO GENEL MÜDÜRLÜĞÜNE / ANKARA BÜYÜKŞEHİR BELEDİYESİNE',
+          '',
+          'Tarih: [GG.AA.YYYY]',
+          'Konu: Ankara İli, Altındağ İlçesi, Karapürçek Mahallesi Toplu Taşıma Sefer Sıklığının Artırılması ve Düzenli Takvim Talebi',
+          '',
+          'TÜİK 2025 verilerine göre 85.305 kişilik nüfusuyla Ankara’nın en kalabalık mahallesi konumundaki Altındağ ilçesi Karapürçek Mahallesi sakinlerinden biriyim.',
+          '',
+          'Mahallemizden raylı sistem istasyonlarına ve kent merkezine erişimde özellikle ara saatlerde ve hafta sonlarında yaşanan sefer boşlukları, günlük iş, okul ve sağlık yolculuklarını zorlaştırmaktadır.',
+          '',
+          '[OPSİYONEL KİŞİSEL DENEYİM: Bindiğiniz durak, saat aralığı ve yaşadığınız bekleme/doluluk deneyimini 1–2 cümleyle ekleyin.]',
+          '',
+          'Anayasa’nın 74. maddesi, 3071 sayılı Dilekçe Hakkının Kullanılmasına Dair Kanun ve 4982 sayılı Bilgi Edinme Hakkı Kanunu çerçevesinde; sefer aralıklarının mahalle nüfusuna uygun biçimde sıklaştırılmasını ve uygulama takviminin tarafıma yazılı veya elektronik ortamda bildirilmesini arz ve talep ederim.',
+          '',
+          'Ad Soyad: [Adınız Soyadınız]',
+          'Adres: Karapürçek Mahallesi, [Sokak / Cadde / Kapı No], Altındağ / Ankara',
+          'İletişim (Telefon / E-posta): [İletişim Bilginiz]'
+        ].join('\n'),
+        seoTitle: '',
+        seoDescription: ''
+      },
+      {
+        id: 'dilekce-2',
+        slug: 'hazir-dilekce-2',
+        badge: 'Dilekçe 2 · Kapsayıcı Güzergâh',
+        title: 'Başlangıç Durağı ve Mahalle İçi Kapsama Düzenlemesi Talebi',
+        summary: 'Hattın mahallenin tamamını kapsayacak hareket noktasından kalkması ve duraklarda koltuk erişiminin iyileştirilmesi için hazır dilekçe.',
+        targetInstitution: 'EGO Genel Müdürlüğü / Başkent 153',
+        draftTitle: 'Hazır Dilekçe 2 — Başlangıç Durağı ve Kapsayıcılık Talebi',
+        draftBody: [
+          'EGO GENEL MÜDÜRLÜĞÜNE / ANKARA BÜYÜKŞEHİR BELEDİYESİNE',
+          '',
+          'Tarih: [GG.AA.YYYY]',
+          'Konu: Ankara İli, Altındağ İlçesi, Karapürçek Mahallesi Otobüs Hattı Başlangıç Durağı ve Mahalle İçi Kapsama Düzenlemesi Talebi',
+          '',
+          'Ankara Altındağ Karapürçek Mahallesi sakinlerinden biriyim. Mevcut kalkış noktasının mahallenin yalnızca sınırlı bir bölümünü kapsaması nedeniyle çok sayıda mahalle sakini en verimli ulaşım hattına erişmekte güçlük çekmektedir.',
+          '',
+          '[OPSİYONEL KİŞİSEL DENEYİM: Mahalle içindeki durağınızı ve mevcut kalkış noktası nedeniyle yaşadığınız erişim zorluğunu 1–2 cümleyle yazın.]',
+          '',
+          'Anayasa’nın 74. maddesi ve 3071 sayılı Kanun çerçevesinde; hattın mahalle genelini kapsayan ana hareket noktasından kalkış yapmasının değerlendirilmesini, araç kapasitesinin bu kapsama göre planlanmasını ve çalışma sonucunun tarafıma bildirilmesini arz ve talep ederim.',
+          '',
+          'Ad Soyad: [Adınız Soyadınız]',
+          'Adres: Karapürçek Mahallesi, [Sokak / Cadde / Kapı No], Altındağ / Ankara',
+          'İletişim (Telefon / E-posta): [İletişim Bilginiz]'
+        ].join('\n'),
+        seoTitle: '',
+        seoDescription: ''
+      },
+      {
+        id: 'dilekce-3',
+        slug: 'hazir-dilekce-3',
+        badge: 'Dilekçe 3 · Paralel Ring Hatları',
+        title: 'Ana Caddelerden Raylı Sistemlere Yeni Besleyici Hat Talebi',
+        summary: 'Mahallenin farklı akslarından raylı sistem istasyonlarına hızlı ve konforlu erişim sağlayacak paralel besleyici ring hatları için hazır dilekçe.',
+        targetInstitution: 'EGO Genel Müdürlüğü / CİMER / Başkent 153',
+        draftTitle: 'Hazır Dilekçe 3 — Paralel Besleyici Ring Hatları İhdası Talebi',
+        draftBody: [
+          'EGO GENEL MÜDÜRLÜĞÜNE / ANKARA BÜYÜKŞEHİR BELEDİYESİNE',
+          '',
+          'Tarih: [GG.AA.YYYY]',
+          'Konu: Karapürçek Mahallesi Ana Caddelerinden Raylı Sistem İstasyonlarına Yeni Besleyici Ring Hatları Açılması Talebi',
+          '',
+          '85.305 nüfuslu Karapürçek Mahallesi’nin ulaşım yükünün yalnızca uzun ve dolambaçlı karayolu hatlarıyla taşınması ciddi zaman kaybına ve aşırı doluluğa yol açmaktadır. Mahallenin ana akslarından mevcut raylı ulaşım istasyonlarına doğrudan bağlanan paralel ring hatlarına ihtiyaç bulunmaktadır.',
+          '',
+          '[OPSİYONEL KİŞİSEL DENEYİM: Yaşadığınız cadde/sokak ile raylı sisteme ulaşmak için harcadığınız günlük süreyi kısaca ekleyin.]',
+          '',
+          '3071 sayılı Dilekçe Hakkının Kullanılmasına Dair Kanun ve 4982 sayılı Bilgi Edinme Hakkı Kanunu kapsamında; mahallenin ana caddelerini kapsayan yeni besleyici ring hatlarının planlanmasını ve teknik değerlendirme sonucunun tarafıma iletilmesini arz ve talep ederim.',
+          '',
+          'Ad Soyad: [Adınız Soyadınız]',
+          'Adres: Karapürçek Mahallesi, [Sokak / Cadde / Kapı No], Altındağ / Ankara',
+          'İletişim (Telefon / E-posta): [İletişim Bilginiz]'
+        ].join('\n'),
+        seoTitle: '',
+        seoDescription: ''
+      },
+      {
+        id: 'dilekce-4',
+        slug: 'hazir-dilekce-4',
+        badge: 'Dilekçe 4 · En Yakın Raylı Erişim',
+        title: 'En Yakın Raylı Sistem İstasyonuna Doğrudan Ring Hattı Talebi',
+        summary: 'Kent merkezinin trafik yüküne girmeden en yakın tren istasyonuna ve kamu hizmet noktalarına doğrudan erişim sağlayacak ring hattı için hazır dilekçe.',
+        targetInstitution: 'EGO Genel Müdürlüğü / CİMER / Başkent 153',
+        draftTitle: 'Hazır Dilekçe 4 — En Yakın Raylı Sisteme Doğrudan Ring Hattı Talebi',
+        draftBody: [
+          'EGO GENEL MÜDÜRLÜĞÜNE / ANKARA BÜYÜKŞEHİR BELEDİYESİNE',
+          '',
+          'Tarih: [GG.AA.YYYY]',
+          'Konu: Karapürçek Mahallesi’nden En Yakın Raylı Ulaşım İstasyonuna Doğrudan Ring Otobüs Hattı Açılması Talebi',
+          '',
+          'Ankara Altındağ Karapürçek Mahallesi’nden kent içi raylı ulaşım ağına en kısa mesafeden ve şehir merkezi trafiğine girmeden erişim sağlanması, 85.305 mahalle sakininin günlük ulaşım refahını doğrudan yükseltecektir.',
+          '',
+          '[OPSİYONEL KİŞİSEL DENEYİM: Günlük yolculuk güzergâhınızı ve en yakın raylı istasyona doğrudan erişimin size sağlayacağı kolaylığı 1–2 cümleyle ekleyin.]',
+          '',
+          'Anayasa’nın 74. maddesi ve 3071 sayılı Kanun çerçevesinde; Karapürçek Mahallesi’nden en yakın raylı sistem istasyonuna düzenli seferli yeni bir ring hattının ihdas edilmesini ve planlama takviminin tarafıma bildirilmesini arz ve talep ederim.',
+          '',
+          'Ad Soyad: [Adınız Soyadınız]',
+          'Adres: Karapürçek Mahallesi, [Sokak / Cadde / Kapı No], Altındağ / Ankara',
+          'İletişim (Telefon / E-posta): [İletişim Bilginiz]'
+        ].join('\n'),
+        seoTitle: '',
+        seoDescription: ''
+      }
+    ];
+  }
+
   const DOSSIER_CATEGORY_OPTIONS = [
     'Ulaşım',
     'Demografi',
@@ -45,6 +166,14 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
     'Güvenlik',
     'Sosyal',
     'Genel'
+  ];
+
+  const PDF_DOC_TYPE_OPTIONS = [
+    { value: 'dilekce', label: 'Verilen Dilekçe' },
+    { value: 'cevap', label: 'Resmî Kurum Cevabı' },
+    { value: 'tutanak', label: 'Tutanak / Başvuru Kaydı' },
+    { value: 'rapor', label: 'Teknik Rapor / Resmî Belge' },
+    { value: 'ek', label: 'Ek Kaynakça Belgesi' }
   ];
 
   /* [TESPİT EDİLEN SÜRÜM: V1.0.2] -> [DÜZELTİLEN SÜRÜM: V1.0.3]
@@ -67,7 +196,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
    * (b) Uygulanan Çözüm: `site.title` kesin olarak `Karapürçek Mahallesi` yapıldı, Ankara/Altındağ/Karapürçek misyonu ve 6 değer çerçevesi metinlere işlendi, dosyalara kalıcı takip alanları eklendi ve `activities[]` şeması kuruldu (`V6.0.0`). */
   const DEFAULT_STATE = {
     __editorMeta: {
-      version: 'V9.10.0',
+      version: 'V9.29.0',
       savedAt: 0,
       revision: 0,
       activeTab: 'tab-dossiers',
@@ -110,6 +239,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         id: 'dosya-metro',
         recordCode: 'KPM-01',
         slug: 'karapurcek-metro-projesi',
+        suspended: false,
         title: 'Karapürçek Metro Projesi Dosyası',
         seoTitle: '',
         seoDescription: 'Ankara Altındağ Karapürçek Mahallesi metro planlamasının iptal sürecini, gerekçe beklentisini ve 85.305 kişinin raylı sistem talebini izleyen kalıcı dosya.',
@@ -119,6 +249,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         responsibleInstitution: 'Ulaştırma ve Altyapı Bakanlığı / Ankara Büyükşehir Belediyesi',
         evidenceLabel: 'Ulaştırma ve Altyapı Bakanlığı Resmî Portalı',
         evidenceUrl: 'https://www.uab.gov.tr',
+        solutionSectionEnabled: true,
         progressStatus: 'İptal kararının gerekçelerinin açıklanması ve hattın yeni yatırım programına alınması bekleniyor.',
         solutionProposal: [
           '- İptal kararına dayanak oluşturan teknik ve mali etüt raporlarının kamuoyuyla paylaşılması.',
@@ -166,6 +297,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
           '- Karapürçek aksının yeniden yüksek kapasiteli raylı sistem yatırım planlamasına dahil edilmesi.',
           '- Proje sürecine ilişkin yeni açıklama veya resmî adım atıldığında bu dosya altında tarihli olarak kayıt altına alınması.'
         ].join('\n'),
+        scopeImages: [],
         timeline: [
           {
             id: 'tl-metro-3',
@@ -197,6 +329,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         id: 'dosya-demografi',
         recordCode: 'KPM-02',
         slug: 'demografi-ve-temsil-gercegi-tuik-2025',
+        suspended: false,
         title: 'Demografi ve Temsil Gerçeği (TÜİK 2025)',
         seoTitle: '',
         seoDescription: 'Altındağ Karapürçek Mahallesi’nin TÜİK 2025 verisine göre 85.305 nüfusla Ankara’nın en kalabalık mahallesi olduğunu ve yatırım açığını belgeleyen dosya.',
@@ -206,6 +339,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         responsibleInstitution: 'Altındağ Belediyesi / Ankara Büyükşehir Belediyesi / Merkezi İdare',
         evidenceLabel: 'TÜİK Veri Portalı (ADNKS 2025)',
         evidenceUrl: 'https://data.tuik.gov.tr',
+        solutionSectionEnabled: true,
         progressStatus: '2025 nüfus verisi sabit referans olarak doğrulandı; yatırım ve bütçe açığı takibi sürüyor.',
         solutionProposal: [
           '- Altındağ ve Ankara ölçeğindeki belediye ile bakanlık bütçelerinde nüfus oranlı kamu yatırımı ölçütünün uygulanması.',
@@ -253,6 +387,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
           '- Yerel yönetim ve merkezi idare bütçe tahsislerinde şeffaf performans ve donatı ölçütlerinin yayımlanması.',
           '- Karapürçek sakinlerinin eşit kent hakkı talebinin polemikten uzak, ölçülebilir verilerle savunulması.'
         ].join('\n'),
+        scopeImages: [],
         timeline: [
           {
             id: 'tl-dem-2',
@@ -276,6 +411,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         id: 'dosya-hastane',
         recordCode: 'KPM-03',
         slug: 'karapurcek-devlet-hastanesi-takip-dosyasi',
+        suspended: false,
         title: 'Karapürçek Devlet Hastanesi Takip Dosyası',
         seoTitle: '',
         seoDescription: 'Ankara Altındağ Karapürçek Devlet Hastanesi için verilen açılış sözünün aşılmasını, gecikme nedenlerini ve net açılış takvimi talebini izleyen dosya.',
@@ -285,6 +421,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         responsibleInstitution: 'T.C. Sağlık Bakanlığı / Ankara İl Sağlık Müdürlüğü',
         evidenceLabel: 'T.C. Sağlık Bakanlığı Resmî Portalı',
         evidenceUrl: 'https://www.saglik.gov.tr',
+        solutionSectionEnabled: true,
         progressStatus: 'Tesis hâlen hasta kabulüne başlamadı; bağlayıcı açılış takvimi ve gecikme gerekçesi bekleniyor.',
         solutionProposal: [
           '- Tesisin hizmete açılmasını geciktiren fiziki donanım, teknik kabul veya personel eksikliklerinin kalem kalem açıklanması.',
@@ -332,6 +469,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
           '- Sağlık Bakanlığı tarafından bağlayıcı ve denetlenebilir yeni bir hizmete alma takviminin paylaşılması.',
           '- Poliklinik, acil servis ve yataklı servislerin fiilen açıldığı güne kadar bu dosyanın düzenli güncellenmesi.'
         ].join('\n'),
+        scopeImages: [],
         timeline: [
           {
             id: 'tl-has-2',
@@ -355,6 +493,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         id: 'dosya-otobus',
         recordCode: 'KPM-04',
         slug: 'rayli-sistemlere-otobus-erisimi-ve-eylem-cagrisi',
+        suspended: false,
         title: 'Raylı Sistemlere Otobüs Erişimi ve Eylem Çağrısı',
         seoTitle: '',
         seoDescription: 'Altındağ Karapürçek Mahallesi’nden raylı sistem istasyonlarına otobüs erişim sorunlarını ve besleyici hat entegrasyonu çağrısını izleyen kalıcı dosya.',
@@ -364,6 +503,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         responsibleInstitution: 'EGO Genel Müdürlüğü (Ankara Büyükşehir Belediyesi)',
         evidenceLabel: 'EGO Genel Müdürlüğü Hat ve Sefer Bilgileri',
         evidenceUrl: 'https://www.ego.gov.tr',
+        solutionSectionEnabled: true,
         progressStatus: 'Sabah-akşam pik saat saha gözlemleri ve raylı istasyon bağlantı başvuruları sürdürülüyor.',
         solutionProposal: [
           '- Sabah 06:30–09:00 ve akşam 17:00–20:00 saatlerinde en yakın metro istasyonlarına yüksek frekanslı ring/besleyici otobüs hatlarının düzenlenmesi.',
@@ -409,8 +549,24 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
           '## Kalıcı Kamusal Eylem Çağrısı',
           '- Pik saatlerde raylı sistem istasyonlarına kesintisiz ve sık aralıklarla işleyen besleyici otobüs seferlerinin planlanması.',
           '- Hat doluluk verilerinin ve sefer gerçekleşme oranlarının şeffaf biçimde yayımlanması.',
-          '- Mahalle sakinlerinin resmi başvuru ve ulaşım koordinasyon taleplerini ortak bir veri zeminiyle sürdürmesi.'
+          '- Mahalle sakinlerinin resmî başvuru ve ulaşım koordinasyon taleplerini [Ortak Dilekçe Başvurusu](ortak-dilekce-basvurusu.html) ve [Otobüs Saha Gözlemleri](otobus-saha-gozlemleri.html) üzerinden ortak bir veri zeminiyle sürdürmesi.'
         ].join('\n'),
+        relatedLinks: [
+          {
+            id: 'ref-oto-dilekce',
+            label: 'Ortak Dilekçe Başvurusu — Hazır Taslak ve Kurum Kanalları',
+            target: 'ortak-dilekce-basvurusu.html',
+            note: 'EGO ve Ankara Büyükşehir Belediyesi’ne bireysel dilekçe göndermek için hazır taslak ve başvuru kanalları.'
+          },
+          {
+            id: 'ref-oto-gozlem',
+            label: 'Otobüs Saha Gözlemleri Arşivi',
+            target: 'otobus-saha-gozlemleri.html',
+            note: 'Durak bekleme süreleri ve hat yoğunluğuna ilişkin yurttaş gözlemleri.'
+          }
+        ],
+        scopeImages: [],
+        pdfDocuments: [],
         timeline: [
           {
             id: 'tl-oto-2',
@@ -435,6 +591,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
       {
         id: 'etkinlik-ulasim-gozlem',
         slug: 'otobus-saha-gozlemleri',
+        suspended: false,
         title: 'Otobüs Saha Gözlemleri',
         activityType: 'bus-observations',
         category: 'Ulaşım',
@@ -448,7 +605,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         actionSteps: [
           '- Günlük yolculuğunuz sırasında bindiğiniz veya beklediğiniz otobüs hattını, durak adını, saat aralığını ve bekleme süresini kısa not olarak kaydedin.',
           '- Hat, durak, saat aralığı ve gözlem bilgisini kişisel iletişim verisi (telefon, e-posta, kimlik) eklemeden yerel gözlem arşivine iletin.',
-          '- Editör tarafından kişisel verilerden arındırılıp doğrulanan saha gözlemleri bu sayfada kalıcı statik arşiv olarak yayımlanır ve KPM-04 ulaşım dosyasını besler.'
+          '- Editör tarafından kişisel verilerden arındırılıp doğrulanan saha gözlemleri bu sayfada kalıcı statik arşiv olarak yayımlanır ve ilgili ulaşım dosyasını besler.'
         ].join('\n'),
         participationInfo: 'Tüm Karapürçek Mahallesi sakinlerinin ücretsiz, kayıt zorunluluğu olmadan ve anonim rumuzla katılabileceği açık saha gözlemi çalışmasıdır.',
         relatedDossierSlug: 'rayli-sistemlere-otobus-erisimi-ve-eylem-cagrisi',
@@ -460,6 +617,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
       {
         id: 'etkinlik-ortak-dilekce',
         slug: 'ortak-dilekce-basvurusu',
+        suspended: false,
         title: 'Ortak Dilekçe Başvurusu',
         activityType: 'petition',
         category: 'Başvuru',
@@ -502,6 +660,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
             'Adres: Karapürçek Mahallesi, [Sokak / Cadde / Kapı No], Altındağ / Ankara',
             'İletişim (Telefon / E-posta): [İletişim Bilginiz]'
           ].join('\n'),
+          readyPetitions: createDefaultReadyPetitions(),
           targetInstitutionsIntro: 'Hazırladığınız dilekçeyi tek bir merkezi kurumla sınırlı kalmadan, talebinizin konusuna göre aşağıdaki resmi başvuru kanallarından bireysel olarak iletebilirsiniz:',
           channels: [
             {
@@ -534,6 +693,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
       {
         id: 'haber-muhtar-ego-dilekce',
         slug: 'karapurcek-muhtarligi-ego-otobus-dilekcesi',
+        suspended: false,
         title: 'Karapürçek Mahalle Muhtarlığı’ndan Otobüs Hatları İçin EGO Genel Müdürlüğü’ne Dilekçe',
         summary: 'Karapürçek Mahalle Muhtarı, sabah ve akşam pik saatlerdeki durak yoğunluğunu azaltmak, mevcut otobüs hatlarının sefer sıklığını artırmak ve raylı sistem istasyonlarına aktarma erişimini güçlendirmek amacıyla EGO Genel Müdürlüğü’ne resmî dilekçe sundu.',
         body: [
@@ -560,6 +720,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
       {
         id: 'haber-tbmm-metro-soru-onergesi',
         slug: 'iptal-edilen-metro-hatti-tbmm-soru-onergesi',
+        suspended: false,
         title: 'İptal Edilen Karapürçek Metro Hattı İçin TBMM’de Yazılı Soru Önergesi Görüşmesi',
         summary: '85.305 nüfuslu Karapürçek Mahallesi’ne yapılması planlanıp iptal edilen metro hattının gerekçeleri, teknik etüt belgeleri ve yeni yatırım takvimi hakkında TBMM’de yazılı soru önergesi verilmesi için Ankara milletvekili ile görüşme gerçekleştirildi ve mahalle takip verileri paylaşıldı.',
         body: [
@@ -594,7 +755,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         buttonLabel: 'GitHub Deposunu İncele',
         repoUrl: 'https://github.com/anonym-human/karapurcekmahallesi.org.tr'
       },
-      ecosystemEnabled: true,
+      ecosystemEnabled: false,
       relatedSites: {
         blockTitle: 'İlişkili Diğer Siteler',
         label: 'sosyalliberal.org.tr',
@@ -611,9 +772,10 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
     contact: {
       sectionTitle: 'İletişim',
       seoTitle: '',
-      seoDescription: 'Ankara Altındağ Karapürçek Mahallesi için fikir, gözlem ve katkılarını paylaş; WhatsApp, Telegram, Signal veya e-posta üzerinden hemen bize ulaş.',
+      seoDescription: 'Ankara Altındağ Karapürçek Mahallesi için fikir, gözlem ve katkılarını paylaş; e-posta üzerinden doğrudan bize ulaş.',
       lead: 'Karapürçek Mahallesi’ni bekleyerek değil, birlikte konuşarak ve harekete geçerek güzelleştirebiliriz! Ankara Altındağ’ın en büyük mahallesinde gördüğün bir aksaklığı, aklındaki bir çözüm fikrini, elindeki bir gözlemi ya da “ben de katkı sunmak istiyorum” diyen sesini paylaşmak için hemen yaz — hangi kanal sana daha rahat geliyorsa doğrudan ulaş, mahalleyi birlikte daha iyiye taşıyalım.',
-      phoneDisplay: '+90 551 491 27 45',
+      phoneEnabled: false,
+      phoneDisplay: '+90 500 000 00 00',
       email: 'iletisim@karapurcekmahallesi.org.tr',
       scopeNote: 'Bu sayfada hiçbir izleyici (tracker), üçüncü taraf form betiği veya kayıt zorunluluğu bulunmaz. Tüm iletişim kanalları JavaScript gerektirmeden çalışan standart bağlantılar ve doğrudan kopyalanabilir düz metin olarak sunulur.',
       purposeItems: [
@@ -640,6 +802,9 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
   KS.assets.STATUS_TONE_OPTIONS = STATUS_TONE_OPTIONS;
   KS.assets.ACCENT_TONE_OPTIONS = ACCENT_TONE_OPTIONS;
   KS.assets.ACTIVITY_STATUS_OPTIONS = ACTIVITY_STATUS_OPTIONS;
+  KS.assets.ACTIVITY_TYPE_OPTIONS = ACTIVITY_TYPE_OPTIONS;
   KS.assets.DOSSIER_CATEGORY_OPTIONS = DOSSIER_CATEGORY_OPTIONS;
+  KS.assets.PDF_DOC_TYPE_OPTIONS = PDF_DOC_TYPE_OPTIONS;
+  KS.assets.createDefaultReadyPetitions = createDefaultReadyPetitions;
   KS.assets.DEFAULT_STATE = DEFAULT_STATE;
 });

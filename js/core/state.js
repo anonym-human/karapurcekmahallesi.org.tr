@@ -13,17 +13,20 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     sanitizeStatusTone,
     sanitizeStaticMediaSrc,
     sanitizeExternalUrl,
+    normalizeInternalOrExternalUrl,
     sanitizePublicRepoUrl,
     sanitizeEmailAddress,
     normalizeContactPhone,
     isDossierPreviewPage,
     isActivityPreviewPage,
+    isPetitionPreviewPage,
     isNewsPreviewPage,
     isValidPreviewPage,
     resolveRouteTokenToPreviewTarget,
     toTrLower,
     getIsoDateString,
     parseTurkishDateToIso,
+    isValidTimelineEntry,
     sortTimelineEntriesDesc,
     computeOpenRecordSummary
   } = KS.utils;
@@ -56,6 +59,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
   const LEGACY_LICENSE_NOTE = 'Açık kaynaklı, izleyicisiz (tracker-free) ve JavaScript’siz statik web standardıyla üretilir; herkesçe özgürce okunabilir, kopyalanabilir ve başka mahallelerce uyarlanabilir.';
   const LEGACY_SOURCE_CODE_DESC = 'Bu sitenin perde arkası yok; tek bir satır gizli kod, izleyici ya da kapalı kutu barındırmaz! Debian 13 sunucumuzda site her güncellendiğinde herkese açık GitHub deposu da otomatik olarak tazelenir. İstersen satır satır incele, istersen geliştirme öner, istersen alıp kendi mahallen için yepyeni bir yurttaş arşivi kur!';
   const LEGACY_NEWS_SEO_DESCRIPTION = 'Ankara Altındağ Karapürçek Mahallesi haberleri: muhtarlık başvuruları, EGO otobüs hatları girişimleri ve TBMM metro soru önergesi gelişmeleri.';
+  const LEGACY_ACTIVITIES_SEO_DESCRIPTION = 'Ankara Altındağ Karapürçek Mahallesi açık katılımlı yerel yurttaş etkinlikleri, saha gözlemleri, bilgi edinme çalışmaları ve mahalle buluşma takvimi.';
   const VALID_VIEWPORTS = new Set(['desktop', 'tablet', 'mobile']);
   const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   const MAX_JSON_DEPTH = 32;
@@ -217,7 +221,147 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
   /* [TESPİT EDİLEN SÜRÜM: V1.0.2] -> [DÜZELTİLEN SÜRÜM: V1.0.3]
    * (a) Hata ve Gerçek Hayat Etkisi: Yüklenen JSON dosyalarında yinelenen `id` değerleri varsa dosya/metrik/günlük düzenleme ve silme işlemleri daima ilk kaydı vuruyor; `about.relatedSites` veya `about.personalBio` `null` geldiğinde `TypeError` editörü çökertiyor; `__editorMeta` geçersiz sekme veya görünüm modu içerdiğinde arayüz bozuluyordu.
    * (b) Uygulanan Çözüm: Dosya, metrik ve günlük `id` değerleri yükleme sırasında tekilleştirildi; tüm alt nesneler `isPlainObject` ile güvenceye alındı ve `__editorMeta` alanları beyaz listeyle normalleştirildi. */
-  function normalizeSingleDossier(rawDossier, idx, normalizedSoFar) {
+  const VALID_PDF_DOC_TYPES = new Set(['dilekce', 'cevap', 'tutanak', 'rapor', 'ek']);
+  const VALID_PDF_SOURCE_KINDS = new Set(['local', 'url']);
+
+  function normalizeDossierRelatedLinks(rawLinks, seedLinks, siteDomain) {
+    const srcList = Array.isArray(rawLinks)
+      ? rawLinks
+      : (Array.isArray(seedLinks) ? seedLinks : []);
+    const out = [];
+    const usedIds = new Set();
+    srcList
+      .filter(item => isPlainObject(item))
+      .forEach((item, idx) => {
+        let refId = sanitizeRecordId(item.id) || `ref-${idx + 1}`;
+        if (usedIds.has(refId)) {
+          refId = createUniqueId('ref-', out);
+        }
+        usedIds.add(refId);
+        const target = normalizeInternalOrExternalUrl(coerceSafeString(item.target, ''), siteDomain);
+        const label = coerceSafeString(item.label, '').trim();
+        const note = coerceSafeString(item.note, '').trim();
+        if (!target && !label) return;
+        out.push({
+          id: refId,
+          label: label || target,
+          target,
+          note
+        });
+      });
+    return out;
+  }
+
+  function normalizeDossierPdfDocuments(rawDocs, seedDocs) {
+    const srcList = Array.isArray(rawDocs)
+      ? rawDocs
+      : (Array.isArray(seedDocs) ? seedDocs : []);
+    const out = [];
+    const usedIds = new Set();
+    srcList
+      .filter(item => isPlainObject(item))
+      .forEach((item, idx) => {
+        let docId = sanitizeRecordId(item.id) || `belge-${idx + 1}`;
+        if (usedIds.has(docId)) {
+          docId = createUniqueId('belge-', out);
+        }
+        usedIds.add(docId);
+        const rawType = coerceSafeString(item.docType, 'dilekce').trim().toLowerCase();
+        const docType = VALID_PDF_DOC_TYPES.has(rawType) ? rawType : 'dilekce';
+        const pdfSrc = sanitizeStaticMediaSrc(coerceSafeString(item.pdfSrc, ''), 'pdf');
+        const externalUrl = sanitizeExternalUrl(coerceSafeString(item.externalUrl, ''), '');
+        const rawSourceKind = coerceSafeString(item.sourceKind, '').trim().toLowerCase();
+        const sourceKind = VALID_PDF_SOURCE_KINDS.has(rawSourceKind)
+          ? rawSourceKind
+          : (pdfSrc ? 'local' : (externalUrl ? 'url' : 'local'));
+        const rawSize = Number(item.fileSizeBytes);
+        const fileSizeBytes = (Number.isFinite(rawSize) && rawSize > 0) ? Math.round(rawSize) : 0;
+        const rawDate = coerceSafeString(item.docDate, '').trim();
+        const docDate = rawDate ? (parseTurkishDateToIso(rawDate) || '') : '';
+
+        out.push({
+          id: docId,
+          docType,
+          title: coerceSafeString(item.title, '').trim(),
+          institution: coerceSafeString(item.institution, '').trim(),
+          docDate,
+          docNumber: coerceSafeString(item.docNumber, '').trim(),
+          summary: coerceSafeString(item.summary, '').trim(),
+          sourceKind,
+          pdfSrc,
+          externalUrl,
+          fileName: coerceSafeString(item.fileName, '').trim().slice(0, 140),
+          fileSizeBytes
+        });
+      });
+    return out;
+  }
+
+  function sanitizeScopeImageDimension(rawDim) {
+    const num = Number(rawDim);
+    return (Number.isFinite(num) && num > 0 && num <= 10000) ? Math.round(num) : 0;
+  }
+
+  function normalizeDossierScopeImages(rawImages, seedImages) {
+    const srcList = Array.isArray(rawImages)
+      ? rawImages
+      : (Array.isArray(seedImages) ? seedImages : []);
+    const out = [];
+    const usedIds = new Set();
+    const imgResolver = (KS.generator && KS.generator.inlineImage) || null;
+    srcList
+      .filter(item => isPlainObject(item))
+      .forEach((item, idx) => {
+        const src = sanitizeStaticMediaSrc(coerceSafeString(item.src, ''), 'image');
+        if (!src) return;
+        let imgId = sanitizeRecordId(item.id) || `kapsam-gorsel-${idx + 1}`;
+        if (usedIds.has(imgId)) {
+          imgId = createUniqueId('kapsam-gorsel-', out);
+        }
+        usedIds.add(imgId);
+        const rawDate = coerceSafeString(item.takenAt, '').trim();
+        const takenAt = rawDate ? (parseTurkishDateToIso(rawDate) || '') : '';
+        const alt = coerceSafeString(item.alt, '').trim();
+        const caption = coerceSafeString(item.caption, '').trim();
+        const rawName = coerceSafeString(item.name, '').trim();
+        const nameSeed = rawName ||
+          alt.split(/\s+/).slice(0, 4).join(' ') ||
+          caption.split(/\s+/).slice(0, 4).join(' ') ||
+          `gorsel-${idx + 1}`;
+        let name = '';
+        if (imgResolver && typeof imgResolver.ensureUniqueImageKey === 'function') {
+          name = imgResolver.ensureUniqueImageKey(nameSeed, out, null, `gorsel-${idx + 1}`);
+        } else {
+          const baseName = (KS.utils && typeof KS.utils.slugifyTurkish === 'function')
+            ? KS.utils.slugifyTurkish(nameSeed)
+            : `gorsel-${idx + 1}`;
+          const usedNames = new Set(out.map(item => item && item.name).filter(Boolean));
+          name = baseName || `gorsel-${idx + 1}`;
+          let sfx = 2;
+          while (usedNames.has(name)) {
+            name = `${baseName || 'gorsel'}-${sfx}`;
+            sfx += 1;
+          }
+        }
+        out.push({
+          id: imgId,
+          name,
+          src,
+          alt,
+          caption,
+          takenAt,
+          source: coerceSafeString(item.source, '').trim(),
+          width: sanitizeScopeImageDimension(item.width),
+          height: sanitizeScopeImageDimension(item.height)
+        });
+      });
+    if (imgResolver && typeof imgResolver.ensureAllScopeImageKeys === 'function') {
+      imgResolver.ensureAllScopeImageKeys(out);
+    }
+    return out;
+  }
+
+  function normalizeSingleDossier(rawDossier, idx, normalizedSoFar, siteDomain) {
     const todayIso = getIsoDateString(new Date());
     const d = isPlainObject(rawDossier) ? rawDossier : {};
     const defDossiers = (KS.assets.DEFAULT_STATE && Array.isArray(KS.assets.DEFAULT_STATE.dossiers))
@@ -250,13 +394,15 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     const rawEvidenceUrl = d.evidenceUrl !== undefined
       ? coerceSafeString(d.evidenceUrl, '').trim()
       : coerceSafeString(seedMatch && seedMatch.evidenceUrl, '').trim();
-    const evidenceUrl = sanitizeExternalUrl(rawEvidenceUrl, '');
+    const evidenceUrl = normalizeInternalOrExternalUrl(rawEvidenceUrl, siteDomain);
     const progressStatus = d.progressStatus !== undefined
       ? coerceSafeString(d.progressStatus, '').trim()
       : coerceSafeString(seedMatch && seedMatch.progressStatus, '').trim();
     const solutionProposal = d.solutionProposal !== undefined
       ? coerceSafeString(d.solutionProposal, '')
       : coerceSafeString(seedMatch && seedMatch.solutionProposal, '');
+    // Geriye dönük uyumluluk: eski kayıtlarda alan yoksa (undefined) bölüm varsayılan olarak etkindir.
+    const solutionSectionEnabled = d.solutionSectionEnabled !== false;
     const publishedAt = parseTurkishDateToIso(coerceSafeString(d.publishedAt, '')) || todayIso;
 
     const rawMetrics = Array.isArray(d.keyMetrics) ? d.keyMetrics : [];
@@ -294,24 +440,41 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
         const rawSourceUrl = t.sourceUrl !== undefined
           ? coerceSafeString(t.sourceUrl, '').trim()
           : coerceSafeString(seedTlMatch && seedTlMatch.sourceUrl, '').trim();
-        dedupedTimeline.push({
+        const normalizedEntry = {
           id: entryId,
           date: parseTurkishDateToIso(coerceSafeString(t.date, '')) || publishedAt,
-          heading: coerceSafeString(t.heading, '').trim() || 'Gelişme Kaydı',
+          heading: coerceSafeString(t.heading, '').trim(),
           detail: coerceSafeString(t.detail, '').trim(),
           source: coerceSafeString(t.source, '').trim(),
-          sourceUrl: sanitizeExternalUrl(rawSourceUrl, '')
-        });
+          sourceUrl: normalizeInternalOrExternalUrl(rawSourceUrl, siteDomain)
+        };
+        if (isValidTimelineEntry(normalizedEntry)) {
+          dedupedTimeline.push(normalizedEntry);
+        }
       });
     const timeline = sortTimelineEntriesDesc(dedupedTimeline);
 
     const parsedUpdated = parseTurkishDateToIso(coerceSafeString(d.updatedAt, ''));
     const updatedAt = parsedUpdated || (timeline[0] && timeline[0].date) || publishedAt;
+    const relatedLinks = normalizeDossierRelatedLinks(
+      d.relatedLinks,
+      seedMatch && seedMatch.relatedLinks,
+      siteDomain
+    );
+    const pdfDocuments = normalizeDossierPdfDocuments(
+      d.pdfDocuments,
+      seedMatch && seedMatch.pdfDocuments
+    );
+    const scopeImages = normalizeDossierScopeImages(
+      d.scopeImages,
+      seedMatch && seedMatch.scopeImages
+    );
 
     return {
       id,
       recordCode,
       slug,
+      suspended: d.suspended === true,
       title,
       seoTitle: coerceSafeString(d.seoTitle, '').trim(),
       seoDescription: coerceSafeString(d.seoDescription, '').trim(),
@@ -321,6 +484,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       responsibleInstitution,
       evidenceLabel,
       evidenceUrl,
+      solutionSectionEnabled,
       progressStatus,
       solutionProposal,
       publishedAt,
@@ -328,6 +492,9 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       summary: coerceSafeString(d.summary, ''),
       keyMetrics,
       body: coerceSafeString(d.body, ''),
+      scopeImages,
+      relatedLinks,
+      pdfDocuments,
       timeline
     };
   }
@@ -362,6 +529,44 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     };
   }
 
+  function normalizeReadyPetitionItem(rawItem, idx, normalizedSoFar, fallbackSeed) {
+    const item = isPlainObject(rawItem) ? rawItem : {};
+    const seed = isPlainObject(fallbackSeed) ? fallbackSeed : {};
+    const existingIds = new Set(
+      (Array.isArray(normalizedSoFar) ? normalizedSoFar : [])
+        .map(entry => entry && entry.id)
+        .filter(Boolean)
+    );
+    const rawId = sanitizeRecordId(item.id);
+    const id = (rawId && !existingIds.has(rawId))
+      ? rawId
+      : (seed.id && !existingIds.has(seed.id) ? seed.id : createUniqueId('dilekce-', normalizedSoFar));
+    const title = coerceSafeString(item.title, '').trim() ||
+      coerceSafeString(seed.title, '').trim() ||
+      `Hazır Dilekçe ${idx + 1}`;
+    const rawSlug = coerceSafeString(item.slug, '').trim() ||
+      coerceSafeString(seed.slug, '').trim() ||
+      `hazir-dilekce-${idx + 1}`;
+    const slug = ensureUniqueSlug(rawSlug, `hazir-dilekce-${idx + 1}`, normalizedSoFar, id);
+    const badge = coerceSafeString(item.badge, coerceSafeString(seed.badge, `Dilekçe ${idx + 1}`)).trim();
+    const summary = coerceSafeString(item.summary, coerceSafeString(seed.summary, '')).trim();
+    const targetInstitution = coerceSafeString(item.targetInstitution, coerceSafeString(seed.targetInstitution, '')).trim();
+    const draftTitle = coerceSafeString(item.draftTitle, coerceSafeString(seed.draftTitle, title)).trim();
+    const draftBody = coerceSafeString(item.draftBody, coerceSafeString(seed.draftBody, ''));
+    return {
+      id,
+      slug,
+      badge,
+      title,
+      summary,
+      targetInstitution,
+      draftTitle,
+      draftBody,
+      seoTitle: coerceSafeString(item.seoTitle, '').trim(),
+      seoDescription: coerceSafeString(item.seoDescription, '').trim()
+    };
+  }
+
   function normalizePetitionBlock(rawPetition, seedPetition) {
     const p = isPlainObject(rawPetition) ? rawPetition : {};
     const seed = isPlainObject(seedPetition) ? seedPetition : {};
@@ -377,9 +582,23 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       }))
       .filter(ch => ch.name);
 
+    const seedReadyList = Array.isArray(seed.readyPetitions)
+      ? seed.readyPetitions
+      : (typeof KS.assets.createDefaultReadyPetitions === 'function' ? KS.assets.createDefaultReadyPetitions() : []);
+    const sourceReadyList = Array.isArray(p.readyPetitions)
+      ? p.readyPetitions
+      : seedReadyList;
+    const readyPetitions = [];
+    sourceReadyList
+      .filter(item => isPlainObject(item))
+      .forEach((item, rIdx) => {
+        readyPetitions.push(normalizeReadyPetitionItem(item, rIdx, readyPetitions, seedReadyList[rIdx]));
+      });
+
     return {
       draftTitle: coerceSafeString(p.draftTitle, coerceSafeString(seed.draftTitle, 'Ortak Dilekçe Taslağı')).trim(),
       draftBody: coerceSafeString(p.draftBody, coerceSafeString(seed.draftBody, '')),
+      readyPetitions,
       targetInstitutionsIntro: coerceSafeString(
         p.targetInstitutionsIntro,
         coerceSafeString(seed.targetInstitutionsIntro, '')
@@ -404,7 +623,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
    * @param {string} [geoFallback] - Varsayılan konum kapsamı
    * @returns {Object} Normalleştirilmiş etkinlik kaydı
    */
-  function normalizeSingleActivity(rawAct, idx, normalizedSoFar, geoFallback) {
+  function normalizeSingleActivity(rawAct, idx, normalizedSoFar, geoFallback, siteDomain) {
     const todayIso = getIsoDateString(new Date());
     const a = isPlainObject(rawAct) ? rawAct : {};
     const defActivities = (KS.assets.DEFAULT_STATE && Array.isArray(KS.assets.DEFAULT_STATE.activities))
@@ -437,19 +656,25 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     const time = /^([01]\d|2[0-3]):([0-5]\d)$/.test(rawTime) ? rawTime : '';
     const rawRelated = coerceSafeString(a.relatedDossierSlug, '').trim().toLowerCase();
     const relatedDossierSlug = /^[a-z0-9-]+$/.test(rawRelated) ? rawRelated : '';
+    const relatedPageRef = normalizeInternalOrExternalUrl(coerceSafeString(a.relatedPageRef, ''), siteDomain);
     const defaultLoc = geoFallback || 'Karapürçek Mahallesi, Altındağ / Ankara';
     const purpose = coerceSafeString(a.purpose, (seedMatch && seedMatch.purpose) || '').trim();
     const summary = coerceSafeString(a.summary, '').trim() ||
       (seedMatch && seedMatch.summary) ||
       purpose;
-    const actionSteps = coerceSafeString(
+    const rawActionSteps = coerceSafeString(
       a.actionSteps,
       (seedMatch && seedMatch.actionSteps) || ''
+    );
+    const actionSteps = rawActionSteps.replace(
+      've KPM-04 ulaşım dosyasını besler.',
+      've ilgili ulaşım dosyasını besler.'
     );
 
     const out = {
       id,
       slug,
+      suspended: a.suspended === true,
       title,
       activityType,
       category,
@@ -463,7 +688,8 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       actionSteps,
       participationInfo: coerceSafeString(a.participationInfo, '').trim() || 'Tüm Karapürçek Mahallesi sakinlerinin ücretsiz ve açık katılımına uygundur.',
       relatedDossierSlug,
-      sourceUrl: sanitizeExternalUrl(coerceSafeString(a.sourceUrl, ''), ''),
+      relatedPageRef,
+      sourceUrl: normalizeInternalOrExternalUrl(coerceSafeString(a.sourceUrl, ''), siteDomain),
       seoTitle: coerceSafeString(a.seoTitle, '').trim(),
       seoDescription: coerceSafeString(a.seoDescription, '').trim()
     };
@@ -538,7 +764,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
    * @param {Array<Object>} normalizedSoFar - Kimlik ve slug tekilleştirme dizisi
    * @returns {Object} Normalleştirilmiş haber kaydı
    */
-  function normalizeSingleNewsItem(rawItem, idx, normalizedSoFar) {
+  function normalizeSingleNewsItem(rawItem, idx, normalizedSoFar, siteDomain) {
     const todayIso = getIsoDateString(new Date());
     const n = isPlainObject(rawItem) ? rawItem : {};
     const defNews = (KS.assets.DEFAULT_STATE && Array.isArray(KS.assets.DEFAULT_STATE.news))
@@ -577,9 +803,10 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     const rawSourceUrl = n.sourceUrl !== undefined
       ? coerceSafeString(n.sourceUrl, '').trim()
       : coerceSafeString(seedMatch && seedMatch.sourceUrl, '').trim();
-    const sourceUrl = sanitizeExternalUrl(rawSourceUrl, '');
+    const sourceUrl = normalizeInternalOrExternalUrl(rawSourceUrl, siteDomain);
     const rawRelated = coerceSafeString(n.relatedDossierSlug, '').trim().toLowerCase();
     const relatedDossierSlug = /^[a-z0-9-]+$/.test(rawRelated) ? rawRelated : '';
+    const relatedPageRef = normalizeInternalOrExternalUrl(coerceSafeString(n.relatedPageRef, ''), siteDomain);
     const updatedAt = parseTurkishDateToIso(coerceSafeString(n.updatedAt, '')) || date;
 
     const previewImgNorm = normalizeNewsMediaImage(n.previewImage, 0, null);
@@ -613,6 +840,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     return {
       id,
       slug,
+      suspended: n.suspended === true,
       title,
       summary,
       body,
@@ -621,6 +849,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       sourceLabel,
       sourceUrl,
       relatedDossierSlug,
+      relatedPageRef,
       previewImage,
       images,
       videos,
@@ -655,6 +884,13 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     if (typeof site.newsSeoDescription === 'string' && site.newsSeoDescription.trim() === LEGACY_NEWS_SEO_DESCRIPTION) {
       site.newsSeoDescription = def.site.newsSeoDescription;
     }
+    /* [TESPİT EDİLEN SÜRÜM: V9.28.2] -> [DÜZELTİLEN SÜRÜM: V9.29.0]
+     * [HATA NEDENİ] Eski kayıtlardan taşınan `site.activitiesSeoDescription` alanı kaldırılmış
+     * "mahalle buluşma takvimi" ifadesini üreterek `contract.md` yüz yüze buluşma yasağıyla çelişiyordu.
+     * [ÇÖZÜM VE ÖNLEM] Eski varsayılan değer yükleme sırasında güncel varsayılan açıklamaya göç ettirildi. */
+    if (typeof site.activitiesSeoDescription === 'string' && site.activitiesSeoDescription.trim() === LEGACY_ACTIVITIES_SEO_DESCRIPTION) {
+      site.activitiesSeoDescription = def.site.activitiesSeoDescription;
+    }
     if (typeof site.licenseNote === 'string' && site.licenseNote.trim() === LEGACY_LICENSE_NOTE) {
       site.licenseNote = def.site.licenseNote;
     }
@@ -666,7 +902,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     const dossiers = [];
     rawDossiers.forEach((rawDossier, idx) => {
       if (!isPlainObject(rawDossier)) return;
-      dossiers.push(normalizeSingleDossier(rawDossier, idx, dossiers));
+      dossiers.push(normalizeSingleDossier(rawDossier, idx, dossiers, site.domain));
     });
 
     const defaultLocFallback = `${site.geoPlaceName}, ${site.geoDistrict} / ${site.geoCity}`;
@@ -679,18 +915,18 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       if (actId === 'etkinlik-hastane-bilgi-edinme' && coerceSafeString(rawAct.title, '').trim() === LEGACY_HOSPITAL_PETITION_TITLE) {
         const seedPetitionAct = (def.activities || []).find(item => item && item.id === 'etkinlik-ortak-dilekce');
         if (seedPetitionAct) {
-          activities.push(normalizeSingleActivity(seedPetitionAct, idx, activities, defaultLocFallback));
+          activities.push(normalizeSingleActivity(seedPetitionAct, idx, activities, defaultLocFallback, site.domain));
           return;
         }
       }
-      activities.push(normalizeSingleActivity(rawAct, idx, activities, defaultLocFallback));
+      activities.push(normalizeSingleActivity(rawAct, idx, activities, defaultLocFallback, site.domain));
     });
 
     const rawNews = Array.isArray(src.news) ? src.news : (Array.isArray(def.news) ? def.news : []);
     const news = [];
     rawNews.forEach((rawItem, idx) => {
       if (!isPlainObject(rawItem)) return;
-      news.push(normalizeSingleNewsItem(rawItem, idx, news));
+      news.push(normalizeSingleNewsItem(rawItem, idx, news, site.domain));
     });
 
     const rawAbout = isPlainObject(src.about) ? src.about : {};
@@ -723,7 +959,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       },
       ecosystemEnabled: (typeof rawAbout.ecosystemEnabled === 'boolean')
         ? rawAbout.ecosystemEnabled
-        : true,
+        : false,
       relatedSites: {
         blockTitle: coerceSafeString(rawRel.blockTitle, def.about.relatedSites.blockTitle),
         label: coerceSafeString(rawRel.label, def.about.relatedSites.label),
@@ -749,9 +985,12 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
 
     const defContact = isPlainObject(def.contact) ? def.contact : {};
     const rawContact = isPlainObject(src.contact) ? src.contact : {};
+    const phoneEnabled = (typeof rawContact.phoneEnabled === 'boolean')
+      ? rawContact.phoneEnabled
+      : false;
     const phoneInfo = normalizeContactPhone(
-      coerceSafeString(rawContact.phoneDisplay, defContact.phoneDisplay || '+90 551 491 27 45'),
-      defContact.phoneDisplay || '+90 551 491 27 45'
+      coerceSafeString(rawContact.phoneDisplay, defContact.phoneDisplay || '+90 500 000 00 00'),
+      defContact.phoneDisplay || '+90 500 000 00 00'
     );
     const emailClean = sanitizeEmailAddress(
       coerceSafeString(rawContact.email, defContact.email || 'iletisim@karapurcekmahallesi.org.tr'),
@@ -767,13 +1006,17 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     };
     const LEGACY_CONTACT_LEAD = 'Karapürçek Mahallesi kent sorunlarına ilişkin belge ve kanıt iletmek, yayımlanan dosyalardaki verileri doğrulamak veya düzeltme bildirmek, çözüm önerisi paylaşmak ve yerel yurttaş aktivitelerine katılmak için aşağıdaki açık kanallardan doğrudan ulaşabilirsiniz.';
     const LEGACY_CONTACT_SEO_DESC = 'Ankara Altındağ Karapürçek Mahallesi kent sorunları için belge iletimi, veri doğrulama, çözüm önerisi ve yurttaş katılımı iletişim kanalları.';
+    const LEGACY_CONTACT_SEO_DESC_WITH_PHONE = 'Ankara Altındağ Karapürçek Mahallesi için fikir, gözlem ve katkılarını paylaş; WhatsApp, Telegram, Signal veya e-posta üzerinden hemen bize ulaş.';
     const REMOVED_CONTACT_PRIVACY_ITEM = 'mahalle gözlemleri ve kamusal belge katkıları kişisel verilerden arındırılarak tarih ve kaynak notuyla ilgili kalıcı dosyaya işlenir.';
     const rawContactLead = coerceSafeString(rawContact.lead, defContact.lead || '').trim();
     const migratedContactLead = (rawContactLead === LEGACY_CONTACT_LEAD)
       ? (defContact.lead || '')
       : rawContactLead;
     const rawContactSeoDesc = coerceSafeString(rawContact.seoDescription, defContact.seoDescription || '').trim();
-    const migratedContactSeoDesc = (rawContactSeoDesc === LEGACY_CONTACT_SEO_DESC)
+    const migratedContactSeoDesc = (
+      rawContactSeoDesc === LEGACY_CONTACT_SEO_DESC ||
+      (!phoneEnabled && rawContactSeoDesc === LEGACY_CONTACT_SEO_DESC_WITH_PHONE)
+    )
       ? (defContact.seoDescription || '')
       : rawContactSeoDesc;
     const normalizedPrivacyPrinciples = normalizeContactStringList(rawContact.privacyPrinciples, defContact.privacyPrinciples)
@@ -783,6 +1026,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       seoTitle: coerceSafeString(rawContact.seoTitle, defContact.seoTitle || '').trim(),
       seoDescription: migratedContactSeoDesc,
       lead: migratedContactLead,
+      phoneEnabled,
       phoneDisplay: phoneInfo.display,
       email: emailClean,
       scopeNote: coerceSafeString(rawContact.scopeNote, defContact.scopeNote || '').trim(),
@@ -820,9 +1064,17 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     const rawAnchor = typeof rawMeta.currentPreviewAnchor === 'string' ? rawMeta.currentPreviewAnchor.trim() : '';
     const migratedFromAnchor = resolveRouteTokenToPreviewTarget(rawAnchor);
     const migratedFromPage = resolveRouteTokenToPreviewTarget(rawPage);
-    const validDossierPages = new Set(dossiers.map(item => 'dossier:' + item.slug));
-    const validActivityPages = new Set(activities.map(item => 'activity:' + item.slug));
-    const validNewsPages = new Set(news.map(item => 'news:' + item.slug));
+    const validDossierPages = new Set(dossiers.filter(item => item && item.suspended !== true).map(item => 'dossier:' + item.slug));
+    const validActivityPages = new Set(activities.filter(item => item && item.suspended !== true).map(item => 'activity:' + item.slug));
+    const validPetitionPages = new Set();
+    activities
+      .filter(item => item && item.suspended !== true && item.activityType === 'petition' && item.petition && Array.isArray(item.petition.readyPetitions))
+      .forEach(item => {
+        item.petition.readyPetitions.forEach(rp => {
+          if (rp && rp.slug) validPetitionPages.add('petition:' + rp.slug);
+        });
+      });
+    const validNewsPages = new Set(news.filter(item => item && item.suspended !== true).map(item => 'news:' + item.slug));
     let resolvedPage = 'dosya-masasi';
     if (rawPage === 'kamusal-dosyalar' && migratedFromAnchor && isDossierPreviewPage(migratedFromAnchor.page) && validDossierPages.has(migratedFromAnchor.page)) {
       resolvedPage = migratedFromAnchor.page;
@@ -831,6 +1083,8 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
         resolvedPage = validDossierPages.has(rawPage) ? rawPage : 'kamusal-dosyalar';
       } else if (isActivityPreviewPage(rawPage)) {
         resolvedPage = validActivityPages.has(rawPage) ? rawPage : 'yurttas-etkinlikleri';
+      } else if (isPetitionPreviewPage(rawPage)) {
+        resolvedPage = validPetitionPages.has(rawPage) ? rawPage : 'yurttas-etkinlikleri';
       } else if (isNewsPreviewPage(rawPage)) {
         resolvedPage = validNewsPages.has(rawPage) ? rawPage : 'haberler';
       } else {
@@ -841,6 +1095,8 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
         resolvedPage = validDossierPages.has(migratedFromPage.page) ? migratedFromPage.page : 'kamusal-dosyalar';
       } else if (isActivityPreviewPage(migratedFromPage.page)) {
         resolvedPage = validActivityPages.has(migratedFromPage.page) ? migratedFromPage.page : 'yurttas-etkinlikleri';
+      } else if (isPetitionPreviewPage(migratedFromPage.page)) {
+        resolvedPage = validPetitionPages.has(migratedFromPage.page) ? migratedFromPage.page : 'yurttas-etkinlikleri';
       } else if (isNewsPreviewPage(migratedFromPage.page)) {
         resolvedPage = validNewsPages.has(migratedFromPage.page) ? migratedFromPage.page : 'haberler';
       } else {

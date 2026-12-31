@@ -13,6 +13,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
   const {
     escapeHtml,
     sanitizeExternalUrl,
+    normalizeInternalOrExternalUrl,
     sanitizeStaticMediaSrc,
     isValidPreviewPage,
     createUniqueId,
@@ -72,7 +73,8 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
    * @returns {boolean} Tüm özetler geçerliyse true
    */
   function ensureValidNewsSummariesForOutput() {
-    const result = validateNewsSummaries(KS.state.news);
+    const activeNews = (Array.isArray(KS.state.news) ? KS.state.news : []).filter(n => n && n.suspended !== true);
+    const result = validateNewsSummaries(activeNews);
     if (result.valid) return true;
     const first = result.violations[0];
     if (first && first.id) {
@@ -131,6 +133,32 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     return null;
   }
 
+  function buildNewsSummaryMetaHtml(item, idx, stats) {
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    const resolvedStats = stats || (cc ? cc.getCollectionStats(KS.state.news) : null);
+    const resolvedIdx = Number.isInteger(idx)
+      ? idx
+      : (Array.isArray(KS.state.news) ? Math.max(0, KS.state.news.indexOf(item)) : 0);
+    const orderBadgeHtml = cc
+      ? cc.buildRowOrderStatusBadgesHtml(resolvedStats, item, resolvedIdx)
+      : '';
+    const slugFile = (item.slug || 'mahalle-haberi') + '.html';
+    const dateTr = formatTurkishDate(parseTurkishDateToIso(item.date)) || '-';
+    const hasPreview = Boolean(item.previewImage && item.previewImage.src);
+    const imgCount = Array.isArray(item.images) ? item.images.length : 0;
+    const vidCount = Array.isArray(item.videos) ? item.videos.length : 0;
+    const summaryMeta = getSummaryCounterMeta(item.summary);
+    return `
+      ${orderBadgeHtml}
+      <span class="dossier-row-badge tone-official">${escapeHtml(dateTr)}</span>
+      <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
+      ${summaryMeta.isOver ? `<span class="dossier-row-badge tone-alert">Özet Sınırı Aşıldı (${summaryMeta.len}/${summaryMeta.limit})</span>` : ''}
+      ${hasPreview ? '<span class="dossier-row-badge tone-active">Önizleme Görseli</span>' : ''}
+      ${imgCount > 0 ? `<span class="dossier-row-badge">${imgCount} Görsel</span>` : ''}
+      ${vidCount > 0 ? `<span class="dossier-row-badge">${vidCount} Video</span>` : ''}
+    `;
+  }
+
   /**
    * Haber kartı özet satırını formu yeniden çizmeden günceller (odağı korur).
    * @param {Object} item - Güncel haber nesnesi
@@ -139,6 +167,9 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     if (!item) return;
     const cardEl = findNewsCardEl(item.id);
     if (!cardEl) return;
+    const idx = Array.isArray(KS.state.news) ? Math.max(0, KS.state.news.indexOf(item)) : 0;
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    const stats = cc ? cc.getCollectionStats(KS.state.news) : null;
     const titleEl = cardEl.querySelector('.news-summary-title-text');
     if (titleEl) {
       titleEl.textContent = item.title || 'İsimsiz Haber Kaydı';
@@ -146,19 +177,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     const slugFile = (item.slug || 'mahalle-haberi') + '.html';
     const metaEl = cardEl.querySelector('.dossier-row-meta');
     if (metaEl) {
-      const dateTr = formatTurkishDate(parseTurkishDateToIso(item.date)) || '-';
-      const hasPreview = Boolean(item.previewImage && item.previewImage.src);
-      const imgCount = Array.isArray(item.images) ? item.images.length : 0;
-      const vidCount = Array.isArray(item.videos) ? item.videos.length : 0;
-      const summaryMeta = getSummaryCounterMeta(item.summary);
-      metaEl.innerHTML = `
-        <span class="dossier-row-badge tone-official">${escapeHtml(dateTr)}</span>
-        <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
-        ${summaryMeta.isOver ? `<span class="dossier-row-badge tone-alert">Özet Sınırı Aşıldı (${summaryMeta.len}/${summaryMeta.limit})</span>` : ''}
-        ${hasPreview ? '<span class="dossier-row-badge tone-active">Önizleme Görseli</span>' : ''}
-        ${imgCount > 0 ? `<span class="dossier-row-badge">${imgCount} Görsel</span>` : ''}
-        ${vidCount > 0 ? `<span class="dossier-row-badge">${vidCount} Video</span>` : ''}
-      `;
+      metaEl.innerHTML = buildNewsSummaryMetaHtml(item, idx, stats);
     }
     const filenameReadout = cardEl.querySelector('.news-filename-readout');
     if (filenameReadout) {
@@ -193,6 +212,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
   function focusPreviewNewsById(newsId) {
     const item = findNewsById(newsId);
     if (!item) return;
+    if (item.suspended === true) {
+      showToast('Bu haber şu anda askıda; önizlemede görmek için önce etkinleştirin.');
+      return;
+    }
     const clean = ensureUniqueSlug(item.slug, item.title, KS.state.news, item.id);
     if (clean !== item.slug) {
       item.slug = clean;
@@ -223,6 +246,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     const created = {
       id: newId,
       slug,
+      suspended: false,
       title,
       summary: 'Karapürçek Mahallesi sakinlerini ilgilendiren güncel gelişme, duyuru, saha gözlemi veya iyileştirme haberi.',
       body: [
@@ -234,6 +258,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
       sourceLabel: 'Doğrulama / Saha Kaydı',
       sourceUrl: '',
       relatedDossierSlug: '',
+      relatedPageRef: '',
       previewImage: null,
       images: [],
       videos: [],
@@ -286,6 +311,11 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
    * @param {number} delta - Hareket yönü (`-1` veya `1`)
    */
   function moveNewsItem(newsId, delta) {
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    if (cc && typeof cc.moveCollectionItem === 'function') {
+      cc.moveCollectionItem('news', newsId, delta);
+      return;
+    }
     if (!Array.isArray(KS.state.news) || KS.state.news.length < 2) return;
     const idx = KS.state.news.findIndex(n => n && n.id === newsId);
     if (idx === -1) return;
@@ -340,14 +370,17 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     }
     if (key === 'date') {
       item.date = parseTurkishDateToIso(val) || item.date || getIsoDateString(new Date());
-    } else if (key === 'sourceUrl') {
+    } else if (key === 'sourceUrl' || key === 'relatedPageRef') {
       const trimmed = String(val || '').trim();
-      item.sourceUrl = trimmed;
-      const errEl = document.getElementById('newsUrlErr_' + newsId);
+      const siteDomain = (KS.state && KS.state.site && KS.state.site.domain) || 'karapurcekmahallesi.org.tr';
+      const normalized = normalizeInternalOrExternalUrl(trimmed, siteDomain);
+      item[key] = normalized || trimmed;
+      const errElId = key === 'sourceUrl' ? ('newsUrlErr_' + newsId) : ('newsPageRefErr_' + newsId);
+      const errEl = document.getElementById(errElId);
       if (errEl) {
-        errEl.textContent = (!trimmed || sanitizeExternalUrl(trimmed, ''))
+        errEl.textContent = (!trimmed || Boolean(normalized))
           ? ''
-          : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.';
+          : 'Geçerli bir http(s):// bağlantısı veya site içi sayfa referansı (ör. ortak-dilekce-basvurusu.html) girin.';
       }
     } else if (key === 'summary') {
       const limit = getNewsSummaryMaxLength();
@@ -683,66 +716,77 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
    */
   function renderNewsTab() {
     const newsList = Array.isArray(KS.state.news) ? KS.state.news : [];
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    const stats = cc ? cc.getCollectionStats(newsList) : { total: newsList.length, activeCount: newsList.length, suspendedCount: 0 };
+    const countLabel = cc ? cc.buildCollectionCountSummaryText(stats) : String(newsList.length);
     const dossiers = Array.isArray(KS.state.dossiers) ? KS.state.dossiers : [];
     const site = KS.state.site || {};
+    const siteDomain = site.domain || 'karapurcekmahallesi.org.tr';
+    const refPicker = KS.tabs && KS.tabs.pageRefPicker;
 
     return `
       <div class="section-title">
-        <span>Karapürçek Haberler (${newsList.length})</span>
+        <span>Karapürçek Haberler (${escapeHtml(countLabel)})</span>
         <div style="display:flex; gap:6px; align-items:center;">
           ${newsList.length > 1 ? `<button type="button" class="btn-sm btn-secondary" onclick="sortNewsByDateDesc()" title="Haberleri tarihe göre en yeniden en eskiye sıralar">Tarihe Göre Sırala</button>` : ''}
           <button type="button" class="btn-sm action-btn primary" id="addNewsItemBtn" onclick="addNewsItem()">+ Yeni Haber Ekle</button>
         </div>
       </div>
       <div class="hint-box">
-        Karapürçek Mahallesi’ne dair her türlü güncel gelişmeyi, duyuruyu, yurttaş etkinliğini, saha gözlemini, iyileştirme önerisini ve doğrulanabilir mahalle haberini burada yönetebilirsiniz. Her kayıt <code>haberler.html</code> akışında listelenir ve kendi Zero-JS detay sayfası (<code>&lt;slug&gt;.html</code>) olarak dışa aktarılır.
+        Karapürçek Mahallesi’ne dair güncel gelişmeleri, duyuruları ve doğrulanabilir mahalle haberlerini burada yönetebilir, sürükle-bırak tutamacı (veya ↑ / ↓) ile sıralayabilir ve <strong>Askıya Al</strong> ile silmeden yayından gizleyebilirsiniz.
       </div>
 
       ${newsList.length === 0 ? `
         <div class="hint-box warn" style="text-align:center;">
           Henüz mahalle haberi kaydı bulunmuyor. Başlamak için <strong>+ Yeni Haber Ekle</strong> düğmesini kullanın.
         </div>
-      ` : newsList.map((item, idx) => {
+      ` : `<div class="dossier-reorder-list" data-reorder-collection="news">${newsList.map((item, idx) => {
         const isExpanded = KS.ui.expandedNewsId === item.id;
-        const dateTr = formatTurkishDate(parseTurkishDateToIso(item.date)) || '-';
+        const isSuspended = item.suspended === true;
         const slugFile = (item.slug || 'mahalle-haberi') + '.html';
-        const hasPreview = Boolean(item.previewImage && item.previewImage.src);
         const images = Array.isArray(item.images) ? item.images : [];
         const videos = Array.isArray(item.videos) ? item.videos : [];
-        const srcValid = !String(item.sourceUrl || '').trim() || Boolean(sanitizeExternalUrl(item.sourceUrl, ''));
+        const srcValid = !String(item.sourceUrl || '').trim() || Boolean(normalizeInternalOrExternalUrl(item.sourceUrl, siteDomain));
+        const pageRefValid = !String(item.relatedPageRef || '').trim() || Boolean(normalizeInternalOrExternalUrl(item.relatedPageRef, siteDomain));
         const summaryMeta = getSummaryCounterMeta(item.summary);
-        const rowNum = String(idx + 1).padStart(2, '0');
+        const hasPreview = Boolean(item.previewImage && item.previewImage.src);
 
         return `
-        <div class="dossier-row-card ${isExpanded ? 'is-expanded' : ''}" data-news-id="${escapeHtml(item.id)}">
+        <div class="dossier-row-card ${isExpanded ? 'is-expanded' : ''} ${isSuspended ? 'is-suspended' : ''}" data-news-id="${escapeHtml(item.id)}" data-reorder-id="${escapeHtml(item.id)}" data-reorder-index="${idx}">
           <div class="dossier-row-summary">
-            <div class="dossier-row-info" onclick="toggleNewsEdit(this.closest('[data-news-id]').getAttribute('data-news-id'))" title="Haberi düzenlemek için tıklayın">
+            ${cc ? cc.renderDragHandleHtml(item, 'Haber') : ''}
+            <div class="dossier-row-info" draggable="true" onclick="toggleNewsEdit(this.closest('[data-news-id]').getAttribute('data-news-id'))" title="Haberi düzenlemek için tıklayın veya sürükleyerek sıralayın">
               <div class="dossier-row-title">
-                <span class="dossier-row-index">${escapeHtml(rowNum)}</span>
+                <span class="dossier-row-index">#${idx + 1}</span>
                 <span class="news-summary-title-text">${escapeHtml(item.title || 'İsimsiz Haber Kaydı')}</span>
               </div>
               <div class="dossier-row-meta">
-                <span class="dossier-row-badge tone-official">${escapeHtml(dateTr)}</span>
-                <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
-                ${summaryMeta.isOver ? `<span class="dossier-row-badge tone-alert">Özet Sınırı Aşıldı (${summaryMeta.len}/${summaryMeta.limit})</span>` : ''}
-                ${hasPreview ? '<span class="dossier-row-badge tone-active">Önizleme Görseli</span>' : ''}
-                ${images.length > 0 ? `<span class="dossier-row-badge">${images.length} Görsel</span>` : ''}
-                ${videos.length > 0 ? `<span class="dossier-row-badge">${videos.length} Video</span>` : ''}
+                ${buildNewsSummaryMetaHtml(item, idx, stats)}
               </div>
             </div>
             <div class="dossier-row-actions">
+              ${cc ? cc.renderRowActionButtonsHtml({
+                idx,
+                total: newsList.length,
+                isExpanded,
+                item,
+                editFn: 'toggleNewsEdit',
+                deleteFn: 'deleteNewsItemById'
+              }) : `
               <button type="button" class="btn-sm btn-secondary" ${idx === 0 ? 'disabled' : ''} onclick="moveNewsItem(this.closest('[data-news-id]').getAttribute('data-news-id'), -1)" title="Yukarı taşı" aria-label="Haberi yukarı taşı">↑</button>
               <button type="button" class="btn-sm btn-secondary" ${idx === newsList.length - 1 ? 'disabled' : ''} onclick="moveNewsItem(this.closest('[data-news-id]').getAttribute('data-news-id'), 1)" title="Aşağı taşı" aria-label="Haberi aşağı taşı">↓</button>
               <button type="button" class="btn-sm btn-edit ${isExpanded ? 'active' : ''}" onclick="toggleNewsEdit(this.closest('[data-news-id]').getAttribute('data-news-id'))">${isExpanded ? 'Kapat' : 'Düzenle'}</button>
               <button type="button" class="btn-sm btn-danger" onclick="deleteNewsItemById(this.closest('[data-news-id]').getAttribute('data-news-id'))">Sil</button>
+              `}
             </div>
           </div>
 
           ${isExpanded ? `
           <div class="dossier-edit-panel">
+            ${cc ? cc.renderSuspendedEditBannerHtml(item) : ''}
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
               <span class="studio-mono" style="font-size:11px; color:var(--studio-muted);">Detay Sayfası: <span class="news-filename-readout">${escapeHtml(slugFile)}</span></span>
-              <button type="button" class="btn-sm btn-secondary" onclick="focusPreviewNewsById(this.closest('[data-news-id]').getAttribute('data-news-id'))">Detay Sayfasını Önizle</button>
+              <button type="button" class="btn-sm btn-secondary" ${isSuspended ? 'disabled title="Askıdaki kayıt önizlemede gizlidir"' : ''} onclick="focusPreviewNewsById(this.closest('[data-news-id]').getAttribute('data-news-id'))">Detay Sayfasını Önizle</button>
             </div>
 
             <div class="form-group">
@@ -772,8 +816,15 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="news-body-${escapeHtml(item.id)}">Tam Haber Metni (Alt başlık için "## Başlık", madde için "- Madde")</label>
+              <label class="form-label" for="news-body-${escapeHtml(item.id)}">Tam Haber Metni (Alt başlık "## ...", madde "- ...", bağlantı "[Etiket](sayfa.html)")</label>
               <textarea id="news-body-${escapeHtml(item.id)}" class="form-textarea" style="min-height:130px;" oninput="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'body', this.value)">${escapeHtml(item.body || '')}</textarea>
+              ${refPicker ? refPicker.renderInlineRefToolbarHtml({
+                textareaId: 'news-body-' + item.id,
+                pickerPrefix: 'news-body-ref-' + item.id,
+                collection: 'news',
+                itemId: item.id,
+                fieldKey: 'body'
+              }) : ''}
             </div>
 
             <div class="form-row">
@@ -785,9 +836,20 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
                 <label class="form-label" for="news-dossier-${escapeHtml(item.id)}">İlgili Kalıcı Kent Dosyası (Opsiyonel)</label>
                 <select id="news-dossier-${escapeHtml(item.id)}" class="form-select" onchange="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'relatedDossierSlug', this.value)">
                   <option value="">Bağlı dosya seçilmedi</option>
-                  ${dossiers.map(d => `<option value="${escapeHtml(d.slug)}" ${item.relatedDossierSlug === d.slug ? 'selected' : ''}>${escapeHtml((d.recordCode ? d.recordCode + ' — ' : '') + d.title)}</option>`).join('')}
+                  ${dossiers.map(d => `<option value="${escapeHtml(d.slug)}" ${item.relatedDossierSlug === d.slug ? 'selected' : ''}>${escapeHtml((d.recordCode ? d.recordCode + ' — ' : '') + d.title + (d.suspended ? ' (Askıda)' : ''))}</option>`).join('')}
                 </select>
               </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="news-pageref-pick-${escapeHtml(item.id)}">Genel İlgili Sayfa Referansı (İsteğe Bağlı — Ortam-Bağımsız)</label>
+              <div class="form-row">
+                <select id="news-pageref-pick-${escapeHtml(item.id)}" class="form-select" onchange="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'relatedPageRef', this.value)">
+                  ${refPicker ? refPicker.buildPageRefSelectOptionsHtml(item.relatedPageRef || '', 'İsteğe bağlı iç sayfa seçin...') : '<option value="">Sayfa seçici yok</option>'}
+                </select>
+                <input type="text" id="news-pageref-input-${escapeHtml(item.id)}" class="form-input studio-mono" placeholder="sayfa.html#capa veya URL" value="${escapeHtml(item.relatedPageRef || '')}" oninput="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'relatedPageRef', this.value)">
+              </div>
+              <div id="newsPageRefErr_${escapeHtml(item.id)}" class="studio-field-error">${pageRefValid ? '' : 'Geçerli bir iç sayfa (sayfa.html#capa) veya http(s):// adresi girin.'}</div>
             </div>
 
             <div class="form-group">
@@ -801,11 +863,11 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
                 <input type="text" id="news-source-label-${escapeHtml(item.id)}" class="form-input" placeholder="Örn: Saha Gözlemi / Resmî Duyuru" value="${escapeHtml(item.sourceLabel || '')}" oninput="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'sourceLabel', this.value)">
               </div>
               <div class="form-group">
-                <label class="form-label" for="news-source-url-${escapeHtml(item.id)}">Kaynak / Kanıt URL (İsteğe Bağlı)</label>
-                <input type="url" id="news-source-url-${escapeHtml(item.id)}" class="form-input studio-mono" placeholder="https://..." value="${escapeHtml(item.sourceUrl || '')}" oninput="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'sourceUrl', this.value)">
+                <label class="form-label" for="news-source-url-${escapeHtml(item.id)}">Kaynak / Kanıt URL veya İç Sayfa (İsteğe Bağlı)</label>
+                <input type="text" id="news-source-url-${escapeHtml(item.id)}" class="form-input studio-mono" placeholder="https://... veya sayfa.html" value="${escapeHtml(item.sourceUrl || '')}" oninput="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'sourceUrl', this.value)">
               </div>
             </div>
-            <div id="newsUrlErr_${escapeHtml(item.id)}" class="studio-field-error" style="margin-top:-6px; margin-bottom:6px;">${srcValid ? '' : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.'}</div>
+            <div id="newsUrlErr_${escapeHtml(item.id)}" class="studio-field-error" style="margin-top:-6px; margin-bottom:6px;">${srcValid ? '' : 'Geçerli bir http(s):// bağlantısı veya site içi sayfa referansı girin.'}</div>
 
             <!-- Opsiyonel Haber Görsel Önizlemesi Bölümü -->
             <div class="dossier-sub-section">
@@ -904,7 +966,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
           ` : ''}
         </div>
         `;
-      }).join('')}
+      }).join('')}</div>`}
 
       <details class="seo-details" style="margin-top:12px;">
         <summary>SEO Meta Ayarları (haberler.html — İsteğe Bağlı)</summary>

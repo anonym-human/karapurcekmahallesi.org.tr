@@ -105,6 +105,9 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
     const topBtn = document.getElementById('topPublishBtn');
     const tabBtn = document.getElementById('tabPublishAllBtn');
     const dryBtn = document.getElementById('tabPublishDryRunBtn');
+    const modeSel = document.getElementById('publishModeSelect');
+    const scopeSel = document.getElementById('publishSyncScopeSelect');
+    const isContentOnly = Boolean(KS.ui && KS.ui.publishMode === 'content_only');
     if (topBtn) {
       topBtn.disabled = busy;
       topBtn.textContent = busy ? (isDryRun ? 'Doğrulanıyor...' : 'Yayınlanıyor...') : 'Yayınla';
@@ -113,7 +116,7 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
       tabBtn.disabled = busy;
       tabBtn.textContent = busy
         ? (isDryRun ? 'Deneme Doğrulaması Sürüyor...' : 'Yayınlanıyor (Güvenlik → Derleme → Sunucu → GitHub)...')
-        : 'Tek Tıkla Yayınla (Sunucu + GitHub)';
+        : (isContentOnly ? 'Yalnızca İçerik Yayınla (Sürüm Artırmadan)' : 'Tek Tıkla Yayınla (Sunucu + GitHub)');
     }
     if (dryBtn) {
       dryBtn.disabled = busy;
@@ -121,6 +124,150 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
         ? 'Doğrulanıyor...'
         : 'Ayarları Doğrula (Deneme / Dry-Run)';
     }
+    if (modeSel) modeSel.disabled = busy;
+    if (scopeSel) scopeSel.disabled = busy;
+  }
+
+  /**
+   * 512 MB RAM hedefli ortamlarda büyük görsel/video içeren yayın paketlerinin tek HTTP
+   * isteği sınırını aşmaması için ikili medya dosyalarını `/api/son-hal/stage` üzerinden
+   * parça parça sunucuya ön-yükler.
+   * @param {Array<{path: string, content: string, encoding?: string}>} files - Paket dosyaları
+   * @param {Function} [onProgress] - İlerleme bildirimi `(doneCount, totalCount, filePath) => void`
+   * @returns {Promise<{files: Array, stagedSessionId: string}>}
+   */
+  async function stageLargeBundleAssetsIfNeeded(files, onProgress) {
+    const list = Array.isArray(files) ? files : [];
+    const maxMb = Number((KS.persistence.publishStatus && KS.persistence.publishStatus.maxRequestMb) || 32);
+    const softBudgetBytes = Math.max(4 * 1024 * 1024, Math.floor(maxMb * 1024 * 1024 * 0.7));
+    let estBytes = 0;
+    for (let i = 0; i < list.length; i++) {
+      estBytes += String((list[i] && list[i].content) || '').length + 128;
+    }
+
+    const largeBinaryIndices = [];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (item && item.encoding === 'base64' && String(item.content || '').length >= 256 * 1024) {
+        largeBinaryIndices.push(i);
+      }
+    }
+
+    if (estBytes < softBudgetBytes && !(estBytes > 6 * 1024 * 1024 && largeBinaryIndices.length > 0)) {
+      return { files: list, stagedSessionId: '' };
+    }
+    if (!largeBinaryIndices.length) {
+      return { files: list, stagedSessionId: '' };
+    }
+
+    const stagedSet = new Set();
+    let sessionId = '';
+    for (let idx = 0; idx < largeBinaryIndices.length; idx++) {
+      const item = list[largeBinaryIndices[idx]];
+      if (typeof onProgress === 'function') {
+        onProgress(idx + 1, largeBinaryIndices.length, item.path);
+      }
+      const res = await fetch('/api/son-hal/stage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sessionId || undefined,
+          path: item.path,
+          content: item.content
+        })
+      });
+      const stData = await res.json().catch(() => ({}));
+      if (!res.ok || !stData || !stData.ok || !stData.sessionId) {
+        throw new Error((stData && (stData.error || stData.message)) || ('Parçalı medya aktarımı başarısız (HTTP ' + res.status + ')'));
+      }
+      sessionId = stData.sessionId;
+      stagedSet.add(item.path);
+    }
+
+    return {
+      files: list.filter(f => !f || !stagedSet.has(f.path)),
+      stagedSessionId: sessionId
+    };
+  }
+
+  /**
+   * `/api/publish/stream` SSE yanıtını okur ve her aşama olayında `onStage` geri çağrısını çalıştırır.
+   * SSE desteklenmiyorsa `null` dönerek klasik `/api/publish` yoluna zarif geri dönüş sağlar.
+   */
+  async function postPublishWithSseStream(payload, onStage) {
+    const res = await fetch('/api/publish/stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.status === 404 || res.status === 405) {
+      return null;
+    }
+
+    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+    if (!res.ok || ctype.indexOf('text/event-stream') === -1 || !res.body || typeof res.body.getReader !== 'function') {
+      const errData = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error((errData && (errData.message || errData.error)) || ('HTTP ' + res.status));
+      }
+      return errData;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let finalResult = null;
+
+    const processBlock = (rawBlock) => {
+      const lines = rawBlock.split(/\r?\n/);
+      let evName = 'message';
+      const dataLines = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line || line.startsWith(':')) continue;
+        if (line.startsWith('event:')) {
+          evName = line.slice(6).trim();
+        } else if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      if (!dataLines.length) return;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(dataLines.join('\n'));
+      } catch (e) {
+        return;
+      }
+      if (evName === 'stage' && typeof onStage === 'function') {
+        onStage(parsed);
+      } else if (evName === 'done') {
+        finalResult = parsed;
+      }
+    };
+
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      const parts = buffer.split(/\r?\n\r?\n/);
+      buffer = parts.pop() || '';
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i].trim()) processBlock(parts[i]);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      processBlock(buffer);
+    }
+
+    if (!finalResult) {
+      throw new Error('Yayın akışı tamamlanmadan bağlantı kesildi.');
+    }
+    return finalResult;
   }
 
   /**
@@ -129,19 +276,35 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
    * 0) Yapılandırma doğrulama, arındırılmış kamusal eşitleme ve fail-closed sızıntı kapısı
    * 1) Doğrulama + Zero-JS/SEO statik site derleme (`son-hal/`)
    * 2) Otomatik sunucu dağıtımı (`otomasyon-ayarlari.yerel.json` / `.env`: SSH/rsync, HTTP agent veya yerel web kökü)
-   * 3) Otomatik Cloudflare `Purge Everything` (yapılandırılmışsa)
+   * 3) Otomatik Cloudflare `Purge Everything` (yalnız sunucu dağıtımı başarılıysa)
    * 4) Otomatik sürüm numarası (`VX.Y.Z`) + anlamlı Türkçe değişiklik özeti ile GitHub yüklemesi
+   *    (veya `content_only` kipinde sürüm/etiket artırmadan içerik yayını)
    *
    * [TESPİT EDİLEN SÜRÜM: V9.5.0] -> [DÜZELTİLEN SÜRÜM: V9.6.0]
    * (a) Hata ve Gerçek Hayat Etkisi: Üst çubuktaki "Yayınla" düğmesi her seferinde manuel `deploy-agent.py` modalı açıyor, `.env` tabanlı otomatik sunucu dağıtımını ve bekleyen günlük kaydı olmadan otomatik sürüm numaralı GitHub yüklemesini tek tıkla yürütmüyordu.
    * (b) Uygulanan Çözüm: Çift tıklama korumalı `publishAllOneClick()` ve sunucu tarafı `/api/publish` (`publish_pipeline.py`) kurularak tek tıkla aşamalı tam otomasyon ve şeffaf durum geri bildirimi sağlandı.
-   * @param {Object} [options] - İsteğe bağlı seçenekler (`{ publishNote?: string, dryRun?: boolean }`)
+   * [TESPİT EDİLEN SÜRÜM: V9.11.0] -> [DÜZELTİLEN SÜRÜM: V9.12.0]
+   * [HATA NEDENİ] Tek bloklayan POST `/api/publish` çağrısı boyunca aşama rozetleri gerçek zamanlı güncellenmiyor, büyük medya paketleri parça aktarım kullanmıyor, yayın kipi (`content_only` / `release`) seçilemiyor ve başarılı yayın sonrası `kayıtlar/` anlık yedeği alınıp kirli durum temizlenmiyordu.
+   * [ÇÖZÜM VE ÖNLEM] `/api/publish/stream` SSE canlı aşama akışı (zarif `/api/publish` geri dönüşlü), `/api/son-hal/stage` büyük medya parçalı aktarımı, `publishMode` desteği ve başarılı yayında otomatik sessiz `saveEditorSnapshot()` entegrasyonu eklendi.
+   * @param {Object} [options] - İsteğe bağlı seçenekler (`{ publishNote?: string, dryRun?: boolean, publishMode?: 'release'|'content_only' }`)
    * @returns {Promise<Object|null>} Sunucu yayın yanıtı veya hata durumunda null
    */
+  /* [TESPİT EDİLEN SÜRÜM: V9.13.0] -> [DÜZELTİLEN SÜRÜM: V9.14.0]
+   * [HATA NEDENİ] `publishAllOneClick()` ve `executeDeploy()` isteklerinde `syncScope` gönderilmediği için sunucu tarafı varsayılan olarak kısmi `'publish'` kapsamını kullanıyordu; ayrıca SSE aşama olaylarında `ev.stages`/`ev.stageState` okunmadığı için canlı rozetler çalışma anında güncellenmiyordu.
+   * [ÇÖZÜM VE ÖNLEM] `syncScope` varsayılan `'all'` olarak (`KS.ui.syncScope` üzerinden seçilebilir biçimde) `/api/publish/stream` ve `/api/publish` payload'ına eklendi; `ev.stages`/`ev.stageState` canlı aşama güncellemesi ve seçim kilitlemesi sağlandı. */
   async function publishAllOneClick(options) {
     if (isPublishingAll) return null;
+    if (typeof KS.api.flushPendingPersist === 'function') {
+      KS.api.flushPendingPersist();
+    }
     const opts = (options && typeof options === 'object') ? options : {};
     const isDryRun = Boolean(opts.dryRun);
+    const publishMode = (opts.publishMode === 'content_only' || opts.publishMode === 'release')
+      ? opts.publishMode
+      : ((KS.ui && KS.ui.publishMode === 'content_only') ? 'content_only' : 'release');
+    const syncScope = (opts.syncScope === 'publish' || opts.syncScope === 'all')
+      ? opts.syncScope
+      : ((KS.ui && KS.ui.syncScope === 'publish') ? 'publish' : 'all');
     isPublishingAll = true;
     setPublishButtonsBusy(true, isDryRun);
 
@@ -150,22 +313,28 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
       ? opts.publishNote.trim().slice(0, 160)
       : (noteInput ? String(noteInput.value || '').trim().slice(0, 160) : '');
 
+    const renderPills = (snap) => {
+      if (typeof KS.api.renderPublishStagePillsHtml === 'function') {
+        return KS.api.renderPublishStagePillsHtml(snap);
+      }
+      return '';
+    };
+
     try {
-      // Aşama 0 & 1: Yapılandırma Güvenlik Kapısı & Zero-JS Derleme
+      const liveStages = {
+        config: { status: 'running', ok: false, message: 'Kontrol ediliyor...' },
+        build: { status: 'pending', ok: false, message: 'Bekliyor' },
+        server: { status: 'pending', ok: false, message: 'Bekliyor' },
+        cloudflare: { status: 'pending', ok: false, message: 'Bekliyor' },
+        github: { status: 'pending', ok: false, message: 'Bekliyor' }
+      };
+
       updatePublishLiveFeedback(
         'working',
         isDryRun
           ? 'Deneme doğrulaması: Yapılandırma güvenlik kapısı ve Zero-JS + yerel SEO bütünlüğü kontrol ediliyor...'
-          : '1/4 Yapılandırma güvenlik kapısı, Zero-JS ve yerel SEO bütünlüğü doğrulanıyor...',
-        {
-          stagesHtml: '<div class="publish-stage-grid">'
-            + '<span class="publish-stage-pill is-working">0. Yapılandırma: Kontrol ediliyor...</span>'
-            + '<span class="publish-stage-pill is-working">1. Derleme: Hazırlanıyor...</span>'
-            + '<span class="publish-stage-pill is-skipped">2. Sunucu: Bekliyor</span>'
-            + '<span class="publish-stage-pill is-skipped">3. Cloudflare: Bekliyor</span>'
-            + '<span class="publish-stage-pill is-skipped">4. GitHub: Bekliyor</span>'
-            + '</div>'
-        }
+          : 'Aşama 0/4: Yapılandırma güvenlik kapısı ve Zero-JS + yerel SEO bütünlüğü hazırlanıyor...',
+        { stagesHtml: renderPills({ stages: liveStages, version: KS.config.EDITOR_VERSION || 'V9.14.0', syncScope }) }
       );
 
       if (typeof KS.api.ensureValidNewsSummariesForOutput === 'function' && !KS.api.ensureValidNewsSummariesForOutput()) {
@@ -187,42 +356,75 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
         await KS.api.detectSonHalEndpoint();
       }
       if (!KS.persistence.serverSonHalAvailable) {
-        const offlineMsg = 'Tek tıkla otomatik Sunucu + GitHub yayını için editörü yerel sunucuyla (python3 baslat.py) açın; çevrimdışı modda "Siteyi İndir (.zip)" kullanabilirsiniz.';
+        const offlineMsg = 'Tek tıkla otomatik Sunucu + GitHub yayını için editörün yerel yayın köprüsü (baslat.py) üzerinden açılmış olması gerekir; çevrimdışı modda aşağıdan "Siteyi İndir (.zip)" paketini kullanabilirsiniz.';
         updatePublishLiveFeedback('error', offlineMsg);
-        showToast('Yerel sunucu (baslat.py) aktif değil.');
+        showToast('Yerel yayın servisi (baslat.py) aktif değil.');
         return null;
       }
 
       const pubStat = KS.persistence.publishStatus || {};
-      const nextVerLabel = pubStat.nextPublishVersion || KS.config.EDITOR_VERSION || 'V9.10.0';
-      updatePublishLiveFeedback(
-        'working',
-        isDryRun
-          ? `Deneme doğrulaması sürüyor (${bundle.files.length} dosya; uzak sunucu ve GitHub değiştirilmez)...`
-          : `2/4 Sızıntı kapısı, sunucu yüklemesi ve GitHub ${nextVerLabel} senkronizasyonu yürütülüyor (${bundle.files.length} dosya)...`,
-        {
-          stagesHtml: '<div class="publish-stage-grid">'
-            + '<span class="publish-stage-pill is-working">0. Güvenlik Kapısı: Taranıyor...</span>'
-            + `<span class="publish-stage-pill is-ok">1. Derleme: Hazır (${bundle.files.length} dosya)</span>`
-            + `<span class="publish-stage-pill is-working">2. Sunucu: ${isDryRun ? 'Doğrulanıyor...' : 'Yükleniyor...'}</span>`
-            + `<span class="publish-stage-pill is-working">3. Cloudflare: ${isDryRun ? 'Doğrulanıyor...' : 'Bekliyor'}</span>`
-            + `<span class="publish-stage-pill is-working">4. GitHub (${escapeHtml(nextVerLabel)}): ${isDryRun ? 'Deneme...' : 'Gönderiliyor...'}</span>`
-            + '</div>'
-        }
-      );
+      const nextVerLabel = publishMode === 'content_only'
+        ? (pubStat.currentVersion || KS.config.EDITOR_VERSION || 'V9.14.0')
+        : (pubStat.nextPublishVersion || KS.config.EDITOR_VERSION || 'V9.14.0');
 
-      const res = await fetch('/api/publish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          files: bundle.files,
-          publishNote: optionalNote,
-          dryRun: isDryRun
-        })
+      const stagedBundle = await stageLargeBundleAssetsIfNeeded(bundle.files, (doneIdx, totalCnt, relPath) => {
+        updatePublishLiveFeedback(
+          'working',
+          `Büyük medya dosyaları parça parça aktarılıyor (${doneIdx}/${totalCnt}: ${relPath})...`,
+          { stagesHtml: renderPills({ stages: liveStages, version: nextVerLabel, syncScope }) }
+        );
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
+
+      const reqPayload = {
+        files: stagedBundle.files,
+        stagedSessionId: stagedBundle.stagedSessionId || undefined,
+        publishNote: optionalNote,
+        dryRun: isDryRun,
+        publishMode,
+        syncScope
+      };
+
+      let data = await postPublishWithSseStream(reqPayload, (ev) => {
+        if (!ev || typeof ev !== 'object') return;
+        const stKey = String(ev.stage || '').trim();
+        if (ev.stages && typeof ev.stages === 'object') {
+          Object.keys(ev.stages).forEach(k => {
+            if (Object.prototype.hasOwnProperty.call(liveStages, k) && ev.stages[k]) {
+              liveStages[k] = ev.stages[k];
+            }
+          });
+        } else if (stKey && Object.prototype.hasOwnProperty.call(liveStages, stKey)) {
+          const stObj = (ev.stageState && typeof ev.stageState === 'object') ? ev.stageState : ev;
+          liveStages[stKey] = Object.assign({}, liveStages[stKey], {
+            status: stObj.status || 'running',
+            ok: Boolean(stObj.ok),
+            message: String(stObj.message || ''),
+            fileCount: stObj.fileCount,
+            includedCount: stObj.includedCount,
+            configured: stObj.configured,
+            blockedBy: stObj.blockedBy
+          });
+        }
+        const liveMsg = ev.message || 'Yayın hattı çalışıyor...';
+        updatePublishLiveFeedback('working', liveMsg, {
+          stagesHtml: renderPills({
+            stages: liveStages,
+            version: nextVerLabel,
+            syncScope: ev.syncScope || syncScope
+          })
+        });
+      });
+
+      if (data === null) {
+        const res = await fetch('/api/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reqPayload)
+        });
+        data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
+        }
       }
 
       KS.persistence.lastPublishResult = data;
@@ -230,7 +432,7 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
 
       if (!data.ok) {
         const blockMsg = (data && (data.message || data.error)) || 'Yayın güvenlik kapısı veya doğrulama nedeniyle durduruldu.';
-        updatePublishLiveFeedback('error', blockMsg);
+        updatePublishLiveFeedback('error', blockMsg, { stagesHtml: renderPills(data) });
         if (typeof KS.api.detectPublishPipelineStatus === 'function') {
           KS.api.detectPublishPipelineStatus().catch(() => null);
         }
@@ -260,18 +462,40 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
       if (!isDryRun && data.version) {
         syncLiveEditorVersionUi(data.version);
       }
+
+      let autoBackupSaved = false;
+      if (
+        !isDryRun &&
+        data.ok &&
+        stages.build &&
+        stages.build.ok &&
+        data.overallStatus === 'success' &&
+        typeof KS.api.saveEditorSnapshot === 'function'
+      ) {
+        try {
+          autoBackupSaved = Boolean(await KS.api.saveEditorSnapshot({ silent: true, skipDownloadFallback: true }));
+        } catch (snapErr) {
+          autoBackupSaved = false;
+        }
+      }
+
       if (!isDryRun && noteInput && data.overallStatus === 'success') {
         noteInput.value = '';
       }
 
       const tone = data.overallStatus === 'success' ? 'success' : 'warning';
       const commitInfo = data.commitSubject ? (` • Commit: ${data.commitSubject}`) : '';
-      const tagInfo = (data.tagName && (data.tagStatus === 'pushed' || data.tagStatus === 'exists'))
-        ? (` • Etiket: ${data.tagName}`)
-        : '';
-      const finalMsg = (data.message || (isDryRun ? 'Deneme doğrulaması tamamlandı.' : 'Yayın tamamlandı.')) + commitInfo + tagInfo;
+      const pushedTags = Array.isArray(data.pushedTags) ? data.pushedTags.filter(Boolean) : [];
+      const tagInfo = pushedTags.length
+        ? (` • Etiket: ${pushedTags.join(', ')}`)
+        : ((data.tagName && (data.tagStatus === 'pushed' || data.tagStatus === 'exists'))
+            ? (` • Etiket: ${data.tagName}`)
+            : '');
+      const backupInfo = autoBackupSaved ? ' • kayıtlar/ yedeği alındı' : '';
+      const finalMsg = (data.message || (isDryRun ? 'Deneme doğrulaması tamamlandı.' : 'Yayın tamamlandı.')) + commitInfo + tagInfo + backupInfo;
       updatePublishLiveFeedback(tone, finalMsg, {
-        previewUrl: !isDryRun ? (data.previewUrl || '/son-hal/index.html') : ''
+        previewUrl: !isDryRun ? (data.previewUrl || '/son-hal/index.html') : '',
+        stagesHtml: renderPills(data)
       });
 
       if (typeof KS.api.detectPublishPipelineStatus === 'function') {
@@ -292,10 +516,12 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
       } else if (data.overallStatus === 'success') {
         showToast(
           ghStage.status === 'synced'
-            ? `Yayın tamamlandı (${data.version}): Sunucu ve GitHub güncellendi.`
-            : `Yayın tamamlandı (${data.version}).`
+            ? `Yayın tamamlandı (${data.version}): Sunucu, GitHub ve kayıtlar/ yedeği güncel.`
+            : `Yayın tamamlandı (${data.version})${autoBackupSaved ? ' ve kayıtlar/ yedeği alındı' : ''}.`
         );
-      } else if (srvStage.status === 'error' || ghStage.status === 'auth_required' || ghStage.status === 'conflict' || ghStage.status === 'error' || ghStage.status === 'secret_blocked') {
+      } else if (ghStage.status === 'partial' || ghStage.tagOk === false) {
+        showToast('Yayın kısmi uyarıyla tamamlandı: commit gönderildi ancak sürüm etiketi aktarılamadı.');
+      } else if (srvStage.status === 'error' || ghStage.status === 'auth_required' || ghStage.status === 'conflict' || ghStage.status === 'error' || ghStage.status === 'secret_blocked' || ghStage.status === 'timeout') {
         showToast('Yayın kısmi uyarıyla tamamlandı; detaylar üst durum çubuğunda.');
       } else {
         showToast(`Derleme hazır (${data.version}); eksik alanlar için Çıktı & Yayın sekmesine bakın.`);
@@ -412,11 +638,13 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
       }
 
       if (KS.persistence.serverSonHalAvailable) {
+        const activeScope = (KS.ui && KS.ui.syncScope === 'publish') ? 'publish' : 'all';
         const res = await fetch('/api/publish', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             files: bundle.files,
+            syncScope: activeScope,
             deployOverride: { url: safeUrl, token }
           })
         });
@@ -431,6 +659,11 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
         if (data.version) syncLiveEditorVersionUi(data.version);
 
         const srvOk = Boolean(stages.server && stages.server.ok);
+        if (srvOk && data.overallStatus === 'success' && typeof KS.api.saveEditorSnapshot === 'function') {
+          try {
+            await KS.api.saveEditorSnapshot({ silent: true, skipDownloadFallback: true });
+          } catch (snapErr) {}
+        }
         if (statusEl) {
           statusEl.style.color = !srvOk
             ? 'var(--studio-danger-ink)'
@@ -465,6 +698,11 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
         const shortErr = String(errText || '').replace(/\s+/g, ' ').trim().slice(0, 200);
         throw new Error('HTTP ' + res.status + (shortErr ? ' ' + shortErr : ''));
       }
+      if (typeof KS.api.saveEditorSnapshot === 'function') {
+        try {
+          await KS.api.saveEditorSnapshot({ silent: true, skipDownloadFallback: true });
+        } catch (snapErr) {}
+      }
       if (statusEl) {
         statusEl.style.color = 'var(--studio-emerald-ink)';
         statusEl.textContent = `Site başarıyla yayına alındı (${bundle.manifest.length} HTML sayfası + sitemap/robots).`;
@@ -484,6 +722,7 @@ window.KarapurcekStudio.registerModule('storage/deploy', function (KS) {
   KS.exportGlobals({
     publishAllOneClick,
     verifyPublishConfigDryRun,
+    stageLargeBundleAssetsIfNeeded,
     openDeployModal,
     closeDeployModal,
     executeDeploy

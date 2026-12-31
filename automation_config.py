@@ -47,14 +47,43 @@ TRUE_STRINGS = {'1', 'true', 'yes', 'evet', 'on', 'acik', 'açık'}
 
 ALLOWED_DEPLOY_METHODS = {'auto', 'ssh_rsync', 'http_agent', 'local_copy', 'none'}
 ALLOWED_SYNC_MODES = {'project', 'static-site'}
+DEFAULT_EDITOR_REQUEST_MB = 32
+MAX_EDITOR_REQUEST_MB_CAP = 100
 
 SENSITIVE_HOST_RE = re.compile(r'^[A-Za-z0-9.\-:\[\]]{1,253}$')
 SAFE_SSH_USER_RE = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
 SAFE_WEB_ROOT_RE = re.compile(r'^/[A-Za-z0-9._/-]{1,240}$')
+SAFE_BRANCH_RE = re.compile(r'^[A-Za-z0-9._/-]{1,64}$')
+SSH_SCP_REMOTE_RE = re.compile(r'^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._/@~-]+$')
 CLOUDFLARE_ZONE_RE = re.compile(r'^[A-Za-z0-9]{16,64}$')
 SHELL_META_RE = re.compile(r'[;&|`$<>\\"\'\r\n\x00-\x1f\x7f]')
 FORBIDDEN_LOCAL_WEB_ROOTS = {
     '/', '/etc', '/usr', '/bin', '/sbin', '/var', '/var/www', '/home', '/root',
+}
+PUBLIC_EDITABLE_FIELDS = {
+    'site': ('domain', 'title', 'publicUrl', 'outputDir', 'editorMaxRequestMb'),
+    'serverDeploy': ('method', 'sshUser', 'sshPort', 'webRoot'),
+    'cloudflare': ('autoPurgeOnExport', 'purgeOnPublish'),
+    'githubSync': (
+        'enabled',
+        'mode',
+        'autoSyncOnExport',
+        'remoteTrigger',
+        'serviceUnit',
+        'remoteUrl',
+        'publicRepoUrl',
+        'branch',
+        'gitAuthorName',
+        'gitAuthorEmail',
+        'autoTagReleases',
+        'includeReadme',
+    ),
+    'publishOptions': (
+        'syncPublicConfigOnPublish',
+        'requireSecretGuard',
+        'autoBumpPatchIfNoChangelog',
+        'syncRepoProtectionOnPublish',
+    ),
 }
 SENSITIVE_ALLOWED_FIELDS = {
     'serverDeploy': (
@@ -100,7 +129,7 @@ PUBLIC_SCHEMA_TEMPLATE = {
             'title': 'Karapürçek Mahallesi',
             'publicUrl': 'https://karapurcekmahallesi.org.tr',
             'outputDir': 'son-hal',
-            'editorMaxRequestMb': 10,
+            'editorMaxRequestMb': DEFAULT_EDITOR_REQUEST_MB,
         },
         'serverDeploy': {
             '_aciklama': 'Canlı sunucu aktarım yöntemi ve hassas olmayan hedef ayarları (sunucu IP, anahtar yolu ve belirteçler yerel dosyada tutulur).',
@@ -110,15 +139,15 @@ PUBLIC_SCHEMA_TEMPLATE = {
             'webRoot': '/var/www/karapurcekmahallesi.org.tr/html',
         },
         'cloudflare': {
-            '_aciklama': 'Cloudflare kenar önbelleği (Purge Everything) otomasyon tercihleri (Zone ID ve API Token yerel dosyada tutulur).',
-            'autoPurgeOnExport': True,
+            '_aciklama': 'Cloudflare kenar önbelleği (Purge Everything) otomasyon tercihleri (Zone ID ve API Token yerel dosyada tutulur). Varsayılan olarak yalnız tam \'Yayınla\' sonrası çalışır; \'Son Hal Test\' yerel kalır.',
+            'autoPurgeOnExport': False,
             'purgeOnPublish': True,
         },
         'githubSync': {
-            '_aciklama': 'Herkese açık GitHub deposu, dal, commit yazarı ve değişiklik günlüğü rotasyon ayarları.',
+            '_aciklama': 'Herkese açık GitHub deposu, dal, commit yazarı ve değişiklik günlüğü rotasyon ayarları. Yerel editör \'main\' dalının tek yazıcısıdır; \'Son Hal Test\' varsayılan olarak uzak push yapmaz.',
             'enabled': True,
             'mode': 'project',
-            'autoSyncOnExport': True,
+            'autoSyncOnExport': False,
             'remoteTrigger': False,
             'serviceUnit': 'site-github-sync@karapurcekmahallesi.org.tr.service',
             'remoteUrl': 'https://github.com/anonym-human/karapurcekmahallesi.org.tr.git',
@@ -134,10 +163,11 @@ PUBLIC_SCHEMA_TEMPLATE = {
             'includeReadme': False,
         },
         'publishOptions': {
-            '_aciklama': 'Editör \'Yayınla\' düğmesinin güvenlik kapısı, otomatik sürüm artışı ve senkronizasyon davranışları.',
+            '_aciklama': 'Editör \'Yayınla\' düğmesinin güvenlik kapısı, otomatik sürüm artışı, depo koruma kontrolü ve senkronizasyon davranışları.',
             'syncPublicConfigOnPublish': True,
             'requireSecretGuard': True,
             'autoBumpPatchIfNoChangelog': True,
+            'syncRepoProtectionOnPublish': False,
         },
     },
     'sensitive': {
@@ -214,6 +244,10 @@ PUBLIC_ENV_MAPPING = (
     (('githubSync', 'changelogMaxBytes'), ('GITHUB_SYNC_CHANGELOG_MAX_BYTES',), 'int'),
     (('githubSync', 'lockTimeoutSeconds'), ('GITHUB_SYNC_LOCK_TIMEOUT',), 'int'),
     (('githubSync', 'includeReadme'), ('GITHUB_SYNC_INCLUDE_README',), 'bool'),
+    (('publishOptions', 'syncPublicConfigOnPublish'), ('PUBLISH_SYNC_PUBLIC_CONFIG',), 'bool'),
+    (('publishOptions', 'requireSecretGuard'), ('PUBLISH_REQUIRE_SECRET_GUARD',), 'bool'),
+    (('publishOptions', 'autoBumpPatchIfNoChangelog'), ('PUBLISH_AUTO_BUMP_PATCH',), 'bool'),
+    (('publishOptions', 'syncRepoProtectionOnPublish'), ('PUBLISH_SYNC_REPO_PROTECTION',), 'bool'),
 )
 
 SENSITIVE_ENV_MAPPING = (
@@ -466,7 +500,7 @@ def _sanitize_public_section(raw_public, base_public=None):
             site_t['outputDir'] = clean_out
     max_mb = _get('site', 'editorMaxRequestMb')
     if max_mb is not None:
-        site_t['editorMaxRequestMb'] = _parse_int(max_mb, site_t['editorMaxRequestMb'], 1, 50)
+        site_t['editorMaxRequestMb'] = _parse_int(max_mb, site_t['editorMaxRequestMb'], 1, MAX_EDITOR_REQUEST_MB_CAP)
 
     # serverDeploy
     srv_t = template['serverDeploy']
@@ -546,7 +580,12 @@ def _sanitize_public_section(raw_public, base_public=None):
 
     # publishOptions
     po_t = template['publishOptions']
-    for bkey in ('syncPublicConfigOnPublish', 'requireSecretGuard', 'autoBumpPatchIfNoChangelog'):
+    for bkey in (
+        'syncPublicConfigOnPublish',
+        'requireSecretGuard',
+        'autoBumpPatchIfNoChangelog',
+        'syncRepoProtectionOnPublish',
+    ):
         bval = _get('publishOptions', bkey)
         if bval is not None:
             po_t[bkey] = _parse_bool(bval, po_t[bkey])
@@ -1258,7 +1297,7 @@ def load_effective_automation_config(root_dir=ROOT_DIR, env_file=None):
                     if val_type == 'bool':
                         effective_public[sec][key] = _parse_bool(raw_v, effective_public[sec][key])
                     elif val_type == 'int':
-                        min_v, max_v = (1, 50) if key == 'editorMaxRequestMb' else ((1, 65535) if key == 'sshPort' else (1, 5 * 1024 * 1024))
+                        min_v, max_v = (1, MAX_EDITOR_REQUEST_MB_CAP) if key == 'editorMaxRequestMb' else ((1, 65535) if key == 'sshPort' else (1, 5 * 1024 * 1024))
                         effective_public[sec][key] = _parse_int(raw_v, effective_public[sec][key], min_v, max_v)
                     else:
                         effective_public[sec][key] = _strip_ctrl(raw_v)
@@ -1296,7 +1335,7 @@ def load_effective_automation_config(root_dir=ROOT_DIR, env_file=None):
                 if val_type == 'bool':
                     effective_public[sec][key] = _parse_bool(env_v, effective_public[sec][key])
                 elif val_type == 'int':
-                    min_v, max_v = (1, 50) if key == 'editorMaxRequestMb' else ((1, 65535) if key == 'sshPort' else (1, 5 * 1024 * 1024))
+                    min_v, max_v = (1, MAX_EDITOR_REQUEST_MB_CAP) if key == 'editorMaxRequestMb' else ((1, 65535) if key == 'sshPort' else (1, 5 * 1024 * 1024))
                     effective_public[sec][key] = _parse_int(env_v, effective_public[sec][key], min_v, max_v)
                 else:
                     effective_public[sec][key] = _strip_ctrl(env_v)
@@ -1448,8 +1487,310 @@ def build_flat_env_overlay(root_dir=ROOT_DIR, env_file=None):
         'GITHUB_SYNC_CHANGELOG_MAX_BYTES': str(pub['githubSync']['changelogMaxBytes']),
         'GITHUB_SYNC_LOCK_TIMEOUT': str(pub['githubSync']['lockTimeoutSeconds']),
         'GITHUB_SYNC_INCLUDE_README': _b(pub['githubSync']['includeReadme']),
+        'PUBLISH_SYNC_PUBLIC_CONFIG': _b(pub['publishOptions'].get('syncPublicConfigOnPublish', True)),
+        'PUBLISH_REQUIRE_SECRET_GUARD': _b(pub['publishOptions'].get('requireSecretGuard', True)),
+        'PUBLISH_AUTO_BUMP_PATCH': _b(pub['publishOptions'].get('autoBumpPatchIfNoChangelog', True)),
+        'PUBLISH_SYNC_REPO_PROTECTION': _b(pub['publishOptions'].get('syncRepoProtectionOnPublish', False)),
     }
     return overlay, cfg
+
+
+def _validate_public_remote_url(raw_val):
+    cleaned = _strip_ctrl(raw_val)
+    if not cleaned:
+        return False, '', 'Uzak depo adresi boş olamaz.'
+    if len(cleaned) > 300 or any(ch.isspace() for ch in cleaned) or cleaned.startswith('-'):
+        return False, '', 'Uzak depo adresi boşluk, kontrol karakteri veya tire öneki içeremez.'
+    if '@' in cleaned and '://' not in cleaned:
+        user_part = cleaned.split('@', 1)[0]
+        if ':' in user_part:
+            return False, '', 'Güvenlik engeli: Uzak depo adresinde gömülü parola/token bulunamaz.'
+        if not SSH_SCP_REMOTE_RE.match(cleaned):
+            return False, '', 'Geçerli bir SSH uzak depo adresi girin (ör. git@github.com:sahip/depo.git).'
+        return True, cleaned, ''
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return False, '', 'Uzak depo URL biçimi geçersiz.'
+    scheme = (parsed.scheme or '').lower()
+    if scheme not in ('https', 'ssh'):
+        return False, '', 'Uzak depo adresi yalnızca https:// veya ssh:// (ya da git@...) biçiminde olabilir.'
+    if parsed.password or (scheme == 'https' and parsed.username):
+        return False, '', 'Güvenlik engeli: Uzak depo URL içinde kullanıcı adı/parola/token yer alamaz.'
+    if not parsed.hostname or not parsed.path or parsed.path == '/':
+        return False, '', 'Uzak depo adresi geçerli alan adı ve depo yolu içermelidir.'
+    return True, cleaned, ''
+
+
+def validate_public_field_value(section, key, raw_value):
+    """Tek bir kamusal otomasyon alanını doğrular (hassas alanlar kabul edilmez)."""
+    if section not in PUBLIC_EDITABLE_FIELDS or key not in PUBLIC_EDITABLE_FIELDS[section]:
+        return False, None, 'Desteklenmeyen kamusal yapılandırma alanı.'
+
+    bool_fields = {
+        ('cloudflare', 'autoPurgeOnExport'),
+        ('cloudflare', 'purgeOnPublish'),
+        ('githubSync', 'enabled'),
+        ('githubSync', 'autoSyncOnExport'),
+        ('githubSync', 'remoteTrigger'),
+        ('githubSync', 'autoTagReleases'),
+        ('githubSync', 'includeReadme'),
+        ('publishOptions', 'syncPublicConfigOnPublish'),
+        ('publishOptions', 'requireSecretGuard'),
+        ('publishOptions', 'autoBumpPatchIfNoChangelog'),
+        ('publishOptions', 'syncRepoProtectionOnPublish'),
+    }
+    if (section, key) in bool_fields:
+        if isinstance(raw_value, bool):
+            return True, raw_value, ''
+        if isinstance(raw_value, str) and _strip_ctrl(raw_value).lower() in (TRUE_STRINGS | FALSE_STRINGS):
+            return True, _parse_bool(raw_value, False), ''
+        return False, None, 'Bu alan yalnızca açık (true) veya kapalı (false) değeri alabilir.'
+
+    if (section, key) == ('site', 'editorMaxRequestMb'):
+        if isinstance(raw_value, bool):
+            return False, None, 'Maksimum istek boyutu tam sayı olmalıdır.'
+        try:
+            num = int(str(raw_value).strip())
+        except (TypeError, ValueError):
+            return False, None, 'Maksimum istek boyutu tam sayı (1–100 MB) olmalıdır.'
+        if num < 1 or num > MAX_EDITOR_REQUEST_MB_CAP:
+            return False, None, f'Maksimum istek boyutu 1 ile {MAX_EDITOR_REQUEST_MB_CAP} MB arasında olmalıdır.'
+        return True, num, ''
+
+    if (section, key) == ('serverDeploy', 'sshPort'):
+        if isinstance(raw_value, bool):
+            return False, None, 'SSH portu tam sayı olmalıdır.'
+        try:
+            port_num = int(str(raw_value).strip())
+        except (TypeError, ValueError):
+            return False, None, 'SSH portu 1–65535 arası tam sayı olmalıdır.'
+        if port_num < 1 or port_num > 65535:
+            return False, None, 'SSH portu 1 ile 65535 arasında olmalıdır.'
+        return True, port_num, ''
+
+    if not isinstance(raw_value, str):
+        return False, None, 'Alan değeri metin biçiminde olmalıdır.'
+    if any(ch in raw_value for ch in ('\r', '\n', '\x00')):
+        return False, None, 'Değer satır sonu veya kontrol karakteri içeremez.'
+    cleaned = _strip_ctrl(raw_value)
+    if len(cleaned) > 300:
+        return False, None, 'Değer en fazla 300 karakter olabilir.'
+
+    if (section, key) == ('serverDeploy', 'method'):
+        low = cleaned.lower()
+        if low not in ALLOWED_DEPLOY_METHODS:
+            return False, None, 'Sunucu dağıtım yöntemi yalnızca auto, ssh_rsync, http_agent, local_copy veya none olabilir.'
+        return True, low, ''
+
+    if (section, key) == ('serverDeploy', 'sshUser'):
+        if not cleaned or not SAFE_SSH_USER_RE.match(cleaned):
+            return False, None, 'SSH kullanıcı adı yalnızca harf, rakam, nokta, alt çizgi ve tire içerebilir (1–64 karakter).'
+        return True, cleaned, ''
+
+    if (section, key) == ('serverDeploy', 'webRoot'):
+        if (
+            not cleaned
+            or not SAFE_WEB_ROOT_RE.match(cleaned)
+            or '..' in cleaned.split('/')
+            or (cleaned.rstrip('/') or '/') in FORBIDDEN_LOCAL_WEB_ROOTS
+        ):
+            return False, None, 'Sunucu web kökü /var/www/... gibi güvenli bir mutlak POSIX dizin yolu olmalıdır.'
+        return True, cleaned, ''
+
+    if (section, key) == ('githubSync', 'mode'):
+        low = cleaned.lower()
+        if low not in ALLOWED_SYNC_MODES:
+            return False, None, 'GitHub senkron modu yalnızca project veya static-site olabilir.'
+        return True, low, ''
+
+    if (section, key) == ('githubSync', 'remoteUrl'):
+        return _validate_public_remote_url(cleaned)
+
+    if (section, key) == ('githubSync', 'publicRepoUrl'):
+        if not cleaned:
+            return True, '', ''
+        ok_u, clean_u, err_u = _validate_public_remote_url(cleaned)
+        if not ok_u or not clean_u.startswith('https://'):
+            return False, None, err_u or 'Herkese açık depo URL adresi https:// ile başlamalıdır.'
+        return True, clean_u, ''
+
+    if (section, key) == ('githubSync', 'branch'):
+        if not cleaned or cleaned.startswith('-') or '..' in cleaned or not SAFE_BRANCH_RE.match(cleaned):
+            return False, None, 'Git dal adı geçersiz karakter içeriyor (ör. main veya static-site).'
+        return True, cleaned, ''
+
+    if (section, key) == ('site', 'outputDir'):
+        clean_out = cleaned.strip('/')
+        if not clean_out or '..' in clean_out or '/' in clean_out or SHELL_META_RE.search(clean_out):
+            return False, None, 'Çıktı dizini yalnızca tek katmanlı güvenli bir klasör adı olabilir (ör. son-hal).'
+        return True, clean_out, ''
+
+    if (section, key) == ('site', 'publicUrl'):
+        if not cleaned.startswith('https://') or any(ch.isspace() for ch in cleaned):
+            return False, None, 'Kamusal site URL adresi https:// ile başlamalıdır.'
+        return True, cleaned, ''
+
+    if (section, key) == ('site', 'domain'):
+        if not cleaned or not re.match(r'^[a-zA-Z0-9.-]{3,180}$', cleaned) or '..' in cleaned:
+            return False, None, 'Geçerli bir alan adı girin (ör. karapurcekmahallesi.org.tr).'
+        return True, cleaned.lower(), ''
+
+    if not cleaned:
+        return False, None, 'Bu alan boş bırakılamaz.'
+    return True, cleaned, ''
+
+
+def update_public_automation_config(root_dir=ROOT_DIR, updates=None):
+    """Yalnızca kamusal (`public`) otomasyon ayarlarını doğrulayıp sızıntı kapısından geçirerek
+    `otomasyon-ayarlari.json` dosyasına atomik olarak yazar (`sensitive` bölümü ASLA yazılamaz).
+
+    Varsa yerel `otomasyon-ayarlari.yerel.json` dosyasının yalnızca `public` aynasını
+    (mevcut `sensitive` değerlerini ve `0600` izinlerini koruyarak) eşzamanlı günceller.
+    """
+    abs_root = os.path.realpath(os.path.abspath(root_dir))
+    public_path = os.path.join(abs_root, PUBLIC_CONFIG_FILENAME)
+    local_path = os.path.join(abs_root, LOCAL_CONFIG_FILENAME)
+
+    if not isinstance(updates, dict) or not updates:
+        return {
+            'ok': False,
+            'status': 'validation_error',
+            'message': 'Güncellenecek kamusal ayar nesnesi boş veya geçersiz.',
+            'fieldErrors': [],
+        }
+
+    if 'sensitive' in updates:
+        return {
+            'ok': False,
+            'status': 'security_error',
+            'message': (
+                f'Güvenlik engeli: Hassas alanlar {PUBLIC_CONFIG_FILENAME} dosyasına yazılamaz. '
+                'Gizli anahtar ve belirteçler için yalnızca "Hassas Bilgiler" sayfasını kullanın.'
+            ),
+            'fieldErrors': [{'field': 'sensitive', 'message': 'Hassas alan kamusal ayar uç noktasında reddedildi.'}],
+        }
+
+    # İsteğe bağlı olarak `{ "public": { ... } }` veya doğrudan `{ "serverDeploy": { ... } }` kabul et
+    src_updates = updates.get('public') if (len(updates) == 1 and isinstance(updates.get('public'), dict)) else updates
+
+    field_errors = []
+    validated_changes = []
+    for sec_name, sec_payload in src_updates.items():
+        if sec_name not in PUBLIC_EDITABLE_FIELDS:
+            field_errors.append({
+                'field': str(sec_name),
+                'message': 'Bilinmeyen veya yalnızca yerel/hassas olan bölüm reddedildi.',
+            })
+            continue
+        if not isinstance(sec_payload, dict):
+            field_errors.append({'field': sec_name, 'message': 'Bölüm verisi JSON nesnesi olmalıdır.'})
+            continue
+        for key_name, raw_val in sec_payload.items():
+            dot_field = f'{sec_name}.{key_name}'
+            if key_name not in PUBLIC_EDITABLE_FIELDS[sec_name]:
+                field_errors.append({'field': dot_field, 'message': 'Desteklenmeyen kamusal ayar alanı reddedildi.'})
+                continue
+            ok_v, clean_v, err_v = validate_public_field_value(sec_name, key_name, raw_val)
+            if not ok_v:
+                field_errors.append({'field': dot_field, 'message': err_v})
+            else:
+                validated_changes.append((sec_name, key_name, clean_v))
+
+    if field_errors:
+        return {
+            'ok': False,
+            'status': 'validation_error',
+            'message': 'Bazı kamusal ayar alanlarında doğrulama hatası var; dosya değiştirilmedi.',
+            'fieldErrors': field_errors,
+        }
+
+    if not validated_changes:
+        return {
+            'ok': False,
+            'status': 'empty',
+            'message': 'Güncellenecek en az bir kamusal ayar alanı gönderin.',
+            'fieldErrors': [],
+        }
+
+    with _LOCAL_CONFIG_WRITE_LOCK:
+        if os.path.islink(public_path):
+            return {
+                'ok': False,
+                'status': 'security_error',
+                'message': f'Güvenlik hatası: {PUBLIC_CONFIG_FILENAME} sembolik bağlantı olamaz.',
+                'fieldErrors': [],
+            }
+        tracked_data, tracked_err = _read_json_file_safe(public_path)
+        if tracked_err:
+            return {
+                'ok': False,
+                'status': 'error',
+                'message': tracked_err,
+                'fieldErrors': [],
+            }
+        if isinstance(tracked_data, dict):
+            existing_sec_hits = inspect_tracked_public_config_for_secrets(tracked_data, PUBLIC_CONFIG_FILENAME)
+            if existing_sec_hits:
+                return {
+                    'ok': False,
+                    'status': 'secret_blocked',
+                    'message': existing_sec_hits[0]['message'],
+                    'fieldErrors': [],
+                }
+
+        base_pub = tracked_data.get('public') if isinstance(tracked_data, dict) else None
+        candidate_doc = build_tracked_public_document(base_pub)
+        updated_paths = []
+        for sec_name, key_name, clean_v in validated_changes:
+            candidate_doc['public'][sec_name][key_name] = clean_v
+            updated_paths.append(f'public.{sec_name}.{key_name}')
+
+        # Fail-closed sır taraması: kamusal alana yanlışlıkla yapıştırılan token/IP/anahtarları engelle
+        runtime_secrets = collect_runtime_secret_values(root_dir=abs_root)
+        leak_findings = _scan_public_payload_for_leaks(candidate_doc['public'], runtime_secrets=runtime_secrets)
+        if leak_findings:
+            return {
+                'ok': False,
+                'status': 'secret_blocked',
+                'message': (
+                    f'Güvenlik engeli: Kamusal ayar alanlarına gizli bilgi, token veya özel ağ IP adresi '
+                    f'yazılamaz (değer gizlendi: ***). Gizli bilgileri yalnızca "Hassas Bilgiler" sayfasına girin.'
+                ),
+                'fieldErrors': [],
+            }
+
+        try:
+            _atomic_write_json(public_path, candidate_doc, file_mode=0o644)
+            # Yerel gizli dosya varsa yalnız public görünümünü eşitle; sensitive alanları ve 0600 iznini koru
+            if os.path.isfile(local_path) and not os.path.islink(local_path):
+                local_data, local_err = _read_json_file_safe(local_path)
+                if isinstance(local_data, dict) and not local_err:
+                    refreshed_local = build_local_config_document(
+                        public_section=candidate_doc['public'],
+                        sensitive_section=local_data.get('sensitive'),
+                    )
+                    _atomic_write_json(local_path, refreshed_local, file_mode=0o600)
+        except OSError:
+            return {
+                'ok': False,
+                'status': 'error',
+                'message': f'{PUBLIC_CONFIG_FILENAME} dosyasına güvenli yazım yapılamadı.',
+                'fieldErrors': [],
+            }
+
+    return {
+        'ok': True,
+        'status': 'updated',
+        'targetFile': PUBLIC_CONFIG_FILENAME,
+        'updatedFields': updated_paths,
+        'message': (
+            f'{PUBLIC_CONFIG_FILENAME} güvenli biçimde güncellendi ({len(updated_paths)} kamusal alan; '
+            'hassas bölüm boş korundu).'
+        ),
+        'fieldErrors': [],
+        'configStatus': get_automation_config_status(root_dir=abs_root),
+    }
 
 
 def get_automation_config_status(root_dir=ROOT_DIR, env_file=None):
@@ -1549,6 +1890,27 @@ def get_automation_config_status(root_dir=ROOT_DIR, env_file=None):
             ),
         })
 
+    if (
+        pub['githubSync']['enabled']
+        and pub['githubSync'].get('remoteTrigger')
+        and pub['githubSync'].get('mode') == 'project'
+        and pub['githubSync'].get('branch') == 'main'
+    ):
+        missing_fields.append({
+            'file': PUBLIC_CONFIG_FILENAME,
+            'field': 'public.githubSync.remoteTrigger / branch',
+            'severity': 'warning',
+            'guidance': (
+                'Tek-yazıcı kuralı uyarısı: Yerel editör `project` modunda `main` dalına yazarken '
+                'sunucudaki `site-github-sync@.path` (`static-site`) izleyicisi de aynı depo ve `main` dalını '
+                'hedeflerse geçmiş çakışması oluşur. Sunucu tarafında ayrı bir dal (`GITHUB_SYNC_BRANCH=static-site`) '
+                'veya ayrı bir statik yansı deposu kullanın.'
+            ),
+        })
+
+    # [TESPİT EDİLEN SÜRÜM: V9.11.0] -> [DÜZELTİLEN SÜRÜM: V9.12.0]
+    # [HATA NEDENİ] `publicSummary` içinde `autoBumpPatchIfNoChangelog`, `autoSyncOnExport`, `editorMaxRequestMb`, `githubRemoteUrl` ve `syncRepoProtectionOnPublish` alanları yer almadığından `publish_pipeline.py` `autoBumpPatchIfNoChangelog=false` ayarını okuyamıyordu.
+    # [ÇÖZÜM VE ÖNLEM] Tüm ilgili kamusal alanlar `publicSummary` sözlüğüne uçtan uca eklendi.
     return {
         'ok': cfg['ok'],
         'schema': cfg['schema'],
@@ -1574,6 +1936,7 @@ def get_automation_config_status(root_dir=ROOT_DIR, env_file=None):
             'title': pub['site']['title'],
             'publicUrl': pub['site']['publicUrl'],
             'outputDir': pub['site']['outputDir'],
+            'editorMaxRequestMb': int(pub['site'].get('editorMaxRequestMb', DEFAULT_EDITOR_REQUEST_MB)),
             'deployMethod': pub['serverDeploy']['method'],
             'sshUser': pub['serverDeploy']['sshUser'],
             'sshPort': pub['serverDeploy']['sshPort'],
@@ -1581,14 +1944,19 @@ def get_automation_config_status(root_dir=ROOT_DIR, env_file=None):
             'githubEnabled': pub['githubSync']['enabled'],
             'githubMode': pub['githubSync']['mode'],
             'githubBranch': pub['githubSync']['branch'],
+            'githubRemoteUrl': pub['githubSync']['remoteUrl'],
             'githubRepoUrl': pub['githubSync']['publicRepoUrl'],
+            'autoSyncOnExport': bool(pub['githubSync'].get('autoSyncOnExport', False)),
+            'remoteTrigger': bool(pub['githubSync'].get('remoteTrigger', False)),
             'gitAuthorName': pub['githubSync']['gitAuthorName'],
             'gitAuthorEmail': pub['githubSync']['gitAuthorEmail'],
             'autoTagReleases': bool(pub['githubSync'].get('autoTagReleases', True)),
-            'autoPurgeOnExport': pub['cloudflare']['autoPurgeOnExport'],
-            'purgeOnPublish': pub['cloudflare']['purgeOnPublish'],
-            'syncPublicConfigOnPublish': pub['publishOptions']['syncPublicConfigOnPublish'],
-            'requireSecretGuard': pub['publishOptions']['requireSecretGuard'],
+            'autoPurgeOnExport': bool(pub['cloudflare'].get('autoPurgeOnExport', False)),
+            'purgeOnPublish': bool(pub['cloudflare'].get('purgeOnPublish', True)),
+            'syncPublicConfigOnPublish': bool(pub['publishOptions'].get('syncPublicConfigOnPublish', True)),
+            'requireSecretGuard': bool(pub['publishOptions'].get('requireSecretGuard', True)),
+            'autoBumpPatchIfNoChangelog': bool(pub['publishOptions'].get('autoBumpPatchIfNoChangelog', True)),
+            'syncRepoProtectionOnPublish': bool(pub['publishOptions'].get('syncRepoProtectionOnPublish', False)),
         },
         'sensitivePresence': {
             'serverConfigured': has_server_target,

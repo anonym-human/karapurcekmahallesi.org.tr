@@ -15,8 +15,10 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     sanitizePublicRepoUrl,
     toTrLower,
     normalizeSingleWordCategory,
+    getActiveItems,
     getIsoDateString,
-    parseTurkishDateToIso
+    parseTurkishDateToIso,
+    getValidTimelineEntries
   } = KS.utils;
 
   /**
@@ -30,8 +32,43 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
    * @param {number} [maxLen=160] - Azami karakter sınırı
    * @returns {string} Sınır içinde tam cümle veya boş dize
    */
+  const TURKISH_NON_TERMINAL_ABBREVS = new Set([
+    'vb', 'vs', 'orn', 'örn', 'bkz', 'dr', 'prof', 'doc', 'doç', 'av',
+    'cad', 'mah', 'sok', 'sk', 'bulv', 'blv', 'no', 'apt', 'tel', 'm', 'md', 'yy', 'st'
+  ]);
+
+  function normalizeSeoSourceText(rawText) {
+    const raw = String(rawText || '');
+    const plain = (KS.generator && typeof KS.generator.stripInlineBoldMarkers === 'function')
+      ? KS.generator.stripInlineBoldMarkers(raw)
+      : raw;
+    return plain.replace(/\s+/g, ' ').trim();
+  }
+
+  function isNonSentencePeriod(text, dotIdx) {
+    if (text.charAt(dotIdx) !== '.') return false;
+    const before = text.slice(0, dotIdx);
+    const after = text.slice(dotIdx + 1);
+    // Türkçe sıra sayıları ("397. Cadde", "74. madde", "1. Etap") cümle sonu değildir
+    if (/\d$/.test(before) && /^\s+[A-Za-z\u00C0-\u024F]/.test(after)) {
+      return true;
+    }
+    const wordMatch = before.match(/(?:^|[\s([{"'“‘-])([A-Za-z\u00C0-\u024F]{1,6})$/);
+    if (wordMatch && TURKISH_NON_TERMINAL_ABBREVS.has(toTrLower(wordMatch[1]))) {
+      return true;
+    }
+    return false;
+  }
+
+  /* [TESPİT EDİLEN SÜRÜM: V9.28.2] -> [DÜZELTİLEN SÜRÜM: V9.29.0]
+   * [HATA NEDENİ] `findCompleteSentenceWithin` rakam sonrası Türkçe sıra sayılarını
+   * (`397. Cadde`, `74. madde`) ve kısaltmaları (`vb.`, `Cad.`, `No.`) cümle sonu sanarak
+   * `<meta name="description">` içeriğini cümle ortasında kesiyor; ayrıca `**kalın**`
+   * işaretleyicilerini temizlemiyordu.
+   * [ÇÖZÜM VE ÖNLEM] `normalizeSeoSourceText` + `isNonSentencePeriod` eklendi; sıra sayısı
+   * ve kısaltma noktaları cümle sonu olarak değerlendirilmez. */
   function findCompleteSentenceWithin(rawText, maxLen = 160) {
-    const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    const clean = normalizeSeoSourceText(rawText);
     if (!clean) return '';
     if (clean.length <= maxLen) return clean;
     const withinLimit = clean.slice(0, maxLen);
@@ -41,6 +78,9 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     let match;
     while ((match = regex.exec(withinLimit)) !== null) {
       const idx = match.index;
+      if (isNonSentencePeriod(clean, idx)) {
+        continue;
+      }
       if (idx + 1 >= minLen) {
         bestEnd = idx + 1;
       }
@@ -56,7 +96,7 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
    * @returns {string} Temizlenmiş açıklama
    */
   function trimSeoDescription(rawText, maxLen = 160) {
-    const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    const clean = normalizeSeoSourceText(rawText);
     if (!clean) return '';
     const completeSentence = findCompleteSentenceWithin(clean, maxLen);
     if (completeSentence) return completeSentence;
@@ -76,7 +116,7 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
    * @returns {string} Dilbilgisel olarak tam SEO açıklaması
    */
   function selectCompleteSeoDescription(explicitSeoText, autoCandidates, fallbackText, maxLen = 160) {
-    const explicit = String(explicitSeoText || '').replace(/\s+/g, ' ').trim();
+    const explicit = normalizeSeoSourceText(explicitSeoText);
     if (explicit) {
       return trimSeoDescription(explicit, maxLen);
     }
@@ -138,15 +178,20 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
    * @returns {string} En güncel ISO tarih veya bugünün ISO tarihi
    */
   function resolveLatestIsoDate(dossiers, activities) {
+    const activeDossiers = typeof getActiveItems === 'function'
+      ? getActiveItems(dossiers)
+      : (Array.isArray(dossiers) ? dossiers.filter(d => d && typeof d === 'object' && d.suspended !== true) : []);
+    const activeActivities = typeof getActiveItems === 'function'
+      ? getActiveItems(activities)
+      : (Array.isArray(activities) ? activities.filter(a => a && typeof a === 'object' && a.suspended !== true) : []);
     if (KS.utils && typeof KS.utils.computeOpenRecordSummary === 'function') {
-      const summary = KS.utils.computeOpenRecordSummary({ dossiers, activities });
+      const summary = KS.utils.computeOpenRecordSummary({ dossiers: activeDossiers, activities: activeActivities });
       if (summary && summary.lastUpdatedIso) {
         return summary.lastUpdatedIso;
       }
     }
     let newest = '';
-    (Array.isArray(dossiers) ? dossiers : []).forEach(d => {
-      if (!d || typeof d !== 'object') return;
+    activeDossiers.forEach(d => {
       const upd = parseTurkishDateToIso(d.updatedAt);
       const pub = parseTurkishDateToIso(d.publishedAt);
       if (upd && upd > newest) newest = upd;
@@ -168,7 +213,9 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     const site = st.site || {};
     const about = st.about || {};
     const geo = resolveGeoContext(site);
-    const dossiers = Array.isArray(st.dossiers) ? st.dossiers : [];
+    const dossiers = typeof getActiveItems === 'function'
+      ? getActiveItems(st.dossiers)
+      : (Array.isArray(st.dossiers) ? st.dossiers.filter(d => d && d.suspended !== true) : []);
     const latestIso = resolveLatestIsoDate(dossiers, st.activities);
     const baseUrl = routeTable.baseUrl;
     const ogImageUrl = baseUrl + '/assets/og-card.svg';
@@ -204,7 +251,9 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     }
 
     if (pageEntry.kind === 'activities') {
-      const activities = Array.isArray(st.activities) ? st.activities : [];
+      const activities = typeof getActiveItems === 'function'
+        ? getActiveItems(st.activities)
+        : (Array.isArray(st.activities) ? st.activities.filter(a => a && a.suspended !== true) : []);
       const customTitle = String(site.activitiesSeoTitle || '').trim();
       const title = ensureSubpageLocalTitle(customTitle || 'Yerel Yurttaş Aktiviteleri', siteName);
       const fallbackDesc = `${geo.fullPlaceLabel} açık katılımlı yerel yurttaş aktiviteleri, otobüs saha gözlemleri ve ortak dilekçe çalışmaları (${activities.length} kayıt).`;
@@ -258,8 +307,55 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
       };
     }
 
+    if (pageEntry.kind === 'petition-draft') {
+      const act = pageEntry.activity || {};
+      const draft = pageEntry.petitionDraft || {};
+      const draftTitle = String(draft.title || 'Hazır Dilekçe').trim() || 'Hazır Dilekçe';
+      const customTitle = String(draft.seoTitle || '').trim();
+      const title = ensureSubpageLocalTitle(customTitle || `${draftTitle} — Hazır Dilekçe`, siteName);
+      const draftTitleLower = toTrLower(draftTitle);
+      const placeLower = toTrLower(geo.placeName);
+      const geoPrefix = (placeLower && draftTitleLower.indexOf(placeLower) !== -1)
+        ? `${geo.city} ${geo.district}`
+        : geo.fullPlaceLabel;
+      const detailedFallback = `${geoPrefix} ${draftTitle}: kopyalanabilir hazır dilekçe taslağı ve resmî kurum başvuru yönlendirmesi.`;
+      const compactFallback = `${geo.fullPlaceLabel} için kopyalanabilir hazır dilekçe taslağı, karakter sayımı ve resmî kurum başvuru yönlendirmesi.`;
+      const fallbackDesc = detailedFallback.length <= 160 ? detailedFallback : compactFallback;
+      /* [TESPİT EDİLEN SÜRÜM: V9.28.2] -> [DÜZELTİLEN SÜRÜM: V9.29.0]
+       * [HATA NEDENİ] `draft.summary` 160 karakteri aştığında `act.summary` ebeveyn özetine düşülmesi,
+       * alt sayfada ilgisiz/küçük harfle başlayan yarım özetlerin meta açıklamasına basılmasına; uzun
+       * başlıklarda ise `geo.fullPlaceLabel` + başlık birleşiminin 160 karakterde yarıda kesilmesine yol açıyordu.
+       * [ÇÖZÜM VE ÖNLEM] Yalnızca `draft.summary` aday alınır; sığmazsa 160 karakter içinde tam cümle
+       * garantili yerel SEO yedeği seçilir ve `geo.placeName` yinelenmez. */
+      const description = selectCompleteSeoDescription(draft.seoDescription, [draft.summary], fallbackDesc);
+      const publishedTime = parseTurkishDateToIso(act.date) || latestIso;
+      const modifiedTime = parseTurkishDateToIso(act.updatedAt) || publishedTime;
+      const articleSection = normalizeSingleWordCategory(act.category || 'Başvuru');
+      return {
+        id: pageEntry.id,
+        kind: pageEntry.kind,
+        filename: pageEntry.filename,
+        label: draftTitle,
+        siteName,
+        title,
+        description,
+        canonicalUrl: pageEntry.canonicalUrl,
+        ogType: 'article',
+        ogImageUrl,
+        ogImageAlt: title,
+        publishedTime,
+        modifiedTime,
+        articleSection,
+        lastmod: modifiedTime,
+        changefreq: 'weekly',
+        priority: '0.78'
+      };
+    }
+
     if (pageEntry.kind === 'news') {
-      const newsList = Array.isArray(st.news) ? st.news : [];
+      const newsList = typeof getActiveItems === 'function'
+        ? getActiveItems(st.news)
+        : (Array.isArray(st.news) ? st.news.filter(n => n && n.suspended !== true) : []);
       const customTitle = String(site.newsSeoTitle || '').trim();
       const title = ensureSubpageLocalTitle(customTitle || navNews, siteName);
       const fallbackDesc = `${geo.fullPlaceLabel} haberleri: güncel gelişmeler, duyurular, saha gözlemleri, yurttaş etkinlikleri ve şeffaf mahalle haberleri (${newsList.length} kayıt).`;
@@ -378,7 +474,10 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
       const contactHeading = String(contact.sectionTitle || navContact).trim() || navContact;
       const customTitle = String(contact.seoTitle || '').trim();
       const title = ensureSubpageLocalTitle(customTitle || contactHeading, siteName);
-      const fallbackDesc = `${geo.fullPlaceLabel} için fikir, gözlem ve katkılarını paylaş; WhatsApp, Telegram, Signal veya e-posta üzerinden hemen bize ulaş.`;
+      const phoneEnabled = contact.phoneEnabled === true;
+      const fallbackDesc = phoneEnabled
+        ? `${geo.fullPlaceLabel} için fikir, gözlem ve katkılarını paylaş; WhatsApp, Telegram, Signal veya e-posta üzerinden hemen bize ulaş.`
+        : `${geo.fullPlaceLabel} için fikir, gözlem ve katkılarını paylaş; e-posta üzerinden doğrudan bize ulaş.`;
       const description = selectCompleteSeoDescription(contact.seoDescription, [contact.lead], fallbackDesc);
       return {
         id: pageEntry.id,
@@ -403,7 +502,12 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
       const dossierTitle = String(d.title || 'Kamusal Dosya').trim() || 'Kamusal Dosya';
       const customTitle = String(d.seoTitle || '').trim();
       const title = ensureSubpageLocalTitle(customTitle || dossierTitle, siteName);
-      const fallbackDesc = `${geo.fullPlaceLabel} ${dossierTitle}: doğrulanabilir veriler, çözüm önerileri ve kronolojik takip günlüğü.`;
+      const hasTimeline = typeof getValidTimelineEntries === 'function'
+        ? getValidTimelineEntries(d.timeline).length > 0
+        : (Array.isArray(d.timeline) && d.timeline.length > 0);
+      const fallbackDesc = hasTimeline
+        ? `${geo.fullPlaceLabel} ${dossierTitle}: doğrulanabilir veriler, çözüm önerileri ve kronolojik takip günlüğü.`
+        : `${geo.fullPlaceLabel} ${dossierTitle}: doğrulanabilir veriler ve çözüm önerileri arşivi.`;
       const description = selectCompleteSeoDescription(d.seoDescription, [d.summary], fallbackDesc);
       const publishedTime = parseTurkishDateToIso(d.publishedAt) || latestIso;
       const modifiedTime = parseTurkishDateToIso(d.updatedAt) || publishedTime;
@@ -426,6 +530,29 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
         lastmod: modifiedTime,
         changefreq: 'weekly',
         priority: '0.8'
+      };
+    }
+
+    if (pageEntry.kind === 'not-found') {
+      const title = ensureSubpageLocalTitle('Sayfa Bulunamadı (404)', siteName);
+      const description = `${geo.fullPlaceLabel} arşivinde aradığınız sayfa bulunamadı; Dosya Masası ve Kamusal Dosyalar dizininden devam edebilirsiniz.`;
+      return {
+        id: 'not-found',
+        kind: 'not-found',
+        filename: '404.html',
+        label: 'Sayfa Bulunamadı',
+        siteName,
+        title,
+        description,
+        canonicalUrl: baseUrl + '/404.html',
+        includeCanonical: false,
+        robots: 'noindex, follow',
+        ogType: 'website',
+        ogImageUrl,
+        ogImageAlt: `${siteName} — Sayfa Bulunamadı`,
+        lastmod: latestIso,
+        changefreq: 'monthly',
+        priority: '0.1'
       };
     }
 
@@ -498,7 +625,7 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     const orgFallback = `${geo.fullPlaceLabel} kent sorunlarını doğrulanabilir veriler ve kamusal hesap verebilirlik ilkesiyle izleyen açık kaynaklı yurttaş platformu.`;
     const orgDesc = selectCompleteSeoDescription(site.seoDescription, [site.heroLead, seoMeta && seoMeta.description], orgFallback, 220);
 
-    const showEcosystem = about.ecosystemEnabled !== false;
+    const showEcosystem = about.ecosystemEnabled === true;
     const sameAsUrls = [];
     if (showEcosystem) {
       const relUrl = sanitizeExternalUrl(about.relatedSites && about.relatedSites.url, '');
@@ -537,7 +664,7 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     const websiteDesc = selectCompleteSeoDescription(site.seoDescription, [site.heroLead, site.manifesto], homeFallbackDesc);
 
     let extraNodes = '';
-    if (pageEntry.kind === 'overview' || pageEntry.kind === 'dossiers' || pageEntry.kind === 'activities' || pageEntry.kind === 'activity' || pageEntry.kind === 'news' || pageEntry.kind === 'news-item' || pageEntry.kind === 'contact') {
+    if (pageEntry.kind === 'overview' || pageEntry.kind === 'dossiers' || pageEntry.kind === 'activities' || pageEntry.kind === 'activity' || pageEntry.kind === 'petition-draft' || pageEntry.kind === 'news' || pageEntry.kind === 'news-item' || pageEntry.kind === 'contact') {
       extraNodes = `\n    ${buildPlaceMicrodata('about', site)}`;
     } else if (pageEntry.kind === 'about') {
       extraNodes = `\n    ${buildOrganizationMicrodata(st, routeTable, seoMeta, 'mainEntity')}`;
@@ -591,10 +718,14 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
   <meta property="article:modified_time" content="${escapeHtml(seoMeta.modifiedTime)}">
   <meta property="article:section" content="${escapeHtml(seoMeta.articleSection)}">` : '';
 
+    const robotsContent = String(seoMeta.robots || 'index, follow, max-image-preview:large');
+    const canonicalTag = seoMeta.includeCanonical === false
+      ? ''
+      : `\n  <link rel="canonical" href="${escapeHtml(seoMeta.canonicalUrl)}">`;
+
     const headMarkup = `  <title>${escapeHtml(seoMeta.title)}</title>
   <meta name="description" content="${escapeHtml(seoMeta.description)}">
-  <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="${escapeHtml(seoMeta.canonicalUrl)}">
+  <meta name="robots" content="${escapeHtml(robotsContent)}">${canonicalTag}
   <meta property="og:locale" content="tr_TR">
   <meta property="og:type" content="${escapeHtml(seoMeta.ogType)}">
   <meta property="og:site_name" content="${escapeHtml(seoMeta.siteName)}">

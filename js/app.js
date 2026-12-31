@@ -131,6 +131,9 @@ window.KarapurcekStudio.registerModule('app', function (KS) {
 
     KS.ui.currentPreviewPage = resolved.id;
     KS.ui.currentPreviewAnchor = typeof anchorTarget === 'string' ? anchorTarget.trim() : '';
+    if (typeof KS.api.resetPreviewScroll === 'function') {
+      KS.api.resetPreviewScroll();
+    }
     KS.api.persistState(false);
     KS.api.updateLivePreview();
   }
@@ -173,6 +176,9 @@ window.KarapurcekStudio.registerModule('app', function (KS) {
     });
 
     window.addEventListener('beforeunload', function (e) {
+      if (typeof KS.api.flushPendingPersist === 'function') {
+        KS.api.flushPendingPersist();
+      }
       if (typeof KS.api.scrubSensitiveFormMemory === 'function') {
         KS.api.scrubSensitiveFormMemory(false);
       }
@@ -183,20 +189,75 @@ window.KarapurcekStudio.registerModule('app', function (KS) {
     });
 
     window.addEventListener('pagehide', function () {
+      if (typeof KS.api.flushPendingPersist === 'function') {
+        KS.api.flushPendingPersist();
+      }
       if (typeof KS.api.scrubSensitiveFormMemory === 'function') {
         KS.api.scrubSensitiveFormMemory(false);
       }
     });
 
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden' && typeof KS.api.flushPendingPersist === 'function') {
+        KS.api.flushPendingPersist();
+      }
+    });
+
+    document.addEventListener('focusout', function () {
+      if (typeof KS.api.flushPendingPersist === 'function') {
+        KS.api.flushPendingPersist();
+      }
+    }, true);
+
     /* [TESPİT EDİLEN SÜRÜM: V3.1.0] -> [DÜZELTİLEN SÜRÜM: V4.0.0]
      * (a) Hata ve Gerçek Hayat Etkisi: Önizleme içi tıklama `kpm-preview-view-change` protokolünü bekliyordu.
      * (b) Uygulanan Çözüm: Yalnızca `ev.source === frame.contentWindow`, `ev.origin === 'null'` ve rota tablosundaki geçerli `.html` dosya adları beyaz listesiyle doğrulanan `kpm-preview-navigate` köprüsü bağlandı. */
+    /* [TESPİT EDİLEN SÜRÜM: V9.15.0] -> [DÜZELTİLEN SÜRÜM: V9.15.1]
+     * (a) Hata ve Gerçek Hayat Etkisi: `#livePreviewFrame` yeniden derlenirken önizleme kaydırma konumu üst pencereye aktarılmadığı için sıfırlanıyordu.
+     * (b) Uygulanan Çözüm: Aynı `ev.source`/`ev.origin === 'null'` doğrulaması altında `kpm-preview-scroll` mesajı dinlenerek kaydırma konumu güvenli biçimde kaydedildi. */
     window.addEventListener('message', function (ev) {
       const frame = document.getElementById('livePreviewFrame');
       if (!frame || !frame.contentWindow || ev.source !== frame.contentWindow) return;
       if (ev.origin !== 'null') return;
       const data = ev.data;
-      if (!data || typeof data !== 'object' || data.type !== 'kpm-preview-navigate') return;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'kpm-preview-ready') {
+        if (typeof KS.api.markPreviewBridgeReady === 'function') {
+          KS.api.markPreviewBridgeReady(data.renderToken);
+        }
+        return;
+      }
+      if (data.type === 'kpm-preview-scroll') {
+        if (typeof KS.api.recordPreviewScroll === 'function') {
+          KS.api.recordPreviewScroll(data.scrollX, data.scrollY, data.renderToken);
+        }
+        return;
+      }
+      if (data.type === 'kpm-preview-pdf') {
+        const dId = typeof data.dossierId === 'string' ? data.dossierId.trim() : '';
+        const pId = typeof data.pdfId === 'string' ? data.pdfId.trim() : '';
+        const action = data.action === 'download' ? 'download' : 'open';
+        const dossiers = (KS.state && Array.isArray(KS.state.dossiers)) ? KS.state.dossiers : [];
+        const targetDossier = dId ? dossiers.find(item => item && item.id === dId) : null;
+        const pdfDocs = (targetDossier && Array.isArray(targetDossier.pdfDocuments)) ? targetDossier.pdfDocuments : [];
+        const targetDoc = pId ? pdfDocs.find(item => item && item.id === pId) : null;
+        let resolvedHref = '';
+        let downloadName = typeof data.downloadName === 'string' ? data.downloadName : 'belge.pdf';
+        if (targetDoc) {
+          const srcKind = targetDoc.sourceKind === 'url' ? 'url' : 'local';
+          resolvedHref = srcKind === 'local'
+            ? (targetDoc.pdfSrc || '')
+            : (targetDoc.externalUrl || '');
+          if (targetDoc.fileName) downloadName = targetDoc.fileName;
+        } else if (typeof data.href === 'string') {
+          resolvedHref = data.href;
+        }
+        if (resolvedHref && typeof KS.utils.openStaticPdfOrUrlInNewTab === 'function') {
+          KS.utils.openStaticPdfOrUrlInNewTab(resolvedHref, action, downloadName);
+        }
+        return;
+      }
+      if (data.type !== 'kpm-preview-navigate') return;
       const filename = typeof data.filename === 'string' ? data.filename.trim().toLowerCase() : '';
       if (!filename) return;
       const routeTable = KS.generator.buildSiteRouteTable(KS.state);
@@ -288,7 +349,18 @@ window.KarapurcekStudio.registerModule('app', function (KS) {
 
     applyViewportUI(KS.ui.currentViewport);
     KS.api.renderTabContent();
-    KS.api.updateLivePreview();
+
+    const isHttpBoot = typeof window !== 'undefined' &&
+      window.location &&
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+
+    if (isHttpBoot && typeof KS.api.syncPreviewStylesheet === 'function') {
+      KS.api.syncPreviewStylesheet(KS.state).finally(() => {
+        KS.api.updateLivePreview();
+      });
+    } else {
+      KS.api.updateLivePreview();
+    }
 
     (async function runStartupPersistencePipeline() {
       try {

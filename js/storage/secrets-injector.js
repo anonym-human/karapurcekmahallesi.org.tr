@@ -21,31 +21,36 @@ window.KarapurcekStudio.registerModule('storage/secrets-injector', function (KS)
   const HOST_RE = /^[A-Za-z0-9.\-:\[\]]{1,253}$/;
   const CLOUDFLARE_ZONE_RE = /^[A-Za-z0-9]{16,64}$/;
   const SHELL_META_RE = /[;&|`$<>\\'"\r\n\u0000-\u001f\u007f]/;
-  const PLACEHOLDER_TOKENS = [
-    'buraya_',
-    'your_',
-    'ornek_',
-    'example_',
-    '<',
-    'degistir',
-    'sunucu_',
-    'kullanici',
-    'placeholder',
-    'changeme',
-    'replace_',
-    'xxx'
+  /* [TESPİT EDİLEN SÜRÜM: V9.28.2] -> [DÜZELTİLEN SÜRÜM: V9.29.0]
+   * [HATA NEDENİ] `isLikelyPlaceholder` alt-dize araması (`xxx`, `<`) kullandığı için içinde `xxx` veya
+   * `<` geçen gerçek yüksek entropili belirteçleri istemci tarafında yanlışlıkla yer tutucu sanıp reddediyordu.
+   * [ÇÖZÜM VE ÖNLEM] `sync_security.py` `is_placeholder_value` kurallarıyla birebir tam eşleşme, ön-ek
+   * (`startsWith`) ve sıkı regex doğrulamasına eşitlendi. */
+  const PLACEHOLDER_EXACT = new Set([
+    'true', 'false', 'none', 'null', 'undefined', 'empty',
+    'changeme', 'placeholder', 'todo', 'tbd',
+    'degistir', 'degistirin', 'kullanici', 'kullanici_adi', 'ornek', 'example'
+  ]);
+  const PLACEHOLDER_PREFIXES = [
+    'buraya_', 'your_', 'ornek_', 'example_', 'degistir_',
+    'sunucu_', 'kullanici_', 'placeholder_', 'changeme_', 'replace_', 'sample_'
   ];
+  const PLACEHOLDER_ANGLE_FULL_RE = /^<[^<>\s]{1,64}>$/;
+  const PLACEHOLDER_REPEAT_X_RE = /^x{4,}(?:[-_]x{4,})*$/;
+  const PLACEHOLDER_URL_TEMPLATE_RE = /<(?:kullanici|kullanici[_-]?adi|depo|alan|alan[_-]?adi|sunucu|sunucu[_-]?adresi|host|user|username|repo|owner|token|api[_-]?token|zone[_-]?id|parola|sifre|anahtar|domain)>/;
   const FORBIDDEN_LOCAL_ROOTS = new Set([
     '/', '/etc', '/usr', '/bin', '/sbin', '/var', '/var/www', '/home', '/root'
   ]);
 
   function isLikelyPlaceholder(val) {
-    const low = String(val || '').trim().toLowerCase();
+    const low = String(val || '').replace(/[\r\n\u0000-\u001f\u007f]+/g, '').trim().toLowerCase();
     if (!low) return false;
-    if (low === 'true' || low === 'false' || low === 'none' || low === 'null' || low === 'undefined') {
-      return true;
-    }
-    return PLACEHOLDER_TOKENS.some(tok => low.indexOf(tok) !== -1);
+    if (PLACEHOLDER_EXACT.has(low)) return true;
+    if (PLACEHOLDER_PREFIXES.some(prefix => low.startsWith(prefix))) return true;
+    if (PLACEHOLDER_ANGLE_FULL_RE.test(low)) return true;
+    if (PLACEHOLDER_REPEAT_X_RE.test(low)) return true;
+    if (PLACEHOLDER_URL_TEMPLATE_RE.test(low)) return true;
+    return false;
   }
 
   /**
@@ -302,10 +307,12 @@ window.KarapurcekStudio.registerModule('storage/secrets-injector', function (KS)
       }
     }
 
+    const allBadges = Array.from(document.querySelectorAll('[data-presence-badge]'));
+    const allClearWraps = Array.from(document.querySelectorAll('[data-clear-wrap]'));
     specs.forEach(spec => {
       const isSet = Boolean(presence[spec.presenceKey]);
       const src = sources[spec.dotPath] || '';
-      const badge = document.querySelector('[data-presence-badge="' + spec.dotPath + '"]');
+      const badge = allBadges.find(el => el.getAttribute('data-presence-badge') === spec.dotPath) || null;
       if (badge) {
         if (!isSet) {
           badge.className = 'secrets-presence-badge';
@@ -321,7 +328,7 @@ window.KarapurcekStudio.registerModule('storage/secrets-injector', function (KS)
           badge.textContent = 'Kayıtlı • Yerel (0600)';
         }
       }
-      const clearWrap = document.querySelector('[data-clear-wrap="' + spec.dotPath + '"]');
+      const clearWrap = allClearWraps.find(el => el.getAttribute('data-clear-wrap') === spec.dotPath) || null;
       if (clearWrap) {
         clearWrap.style.display = (isSet && src === 'local') ? 'inline-flex' : 'none';
       }

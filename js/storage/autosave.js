@@ -113,6 +113,45 @@ window.KarapurcekStudio.registerModule('storage/autosave', function (KS) {
     }
   }
 
+  let localPersistTimer = null;
+  let hasPendingLocalPersist = false;
+  const LOCAL_PERSIST_DEBOUNCE_MS = 400;
+
+  /**
+   * Gizli alanları (`deployConfig.token`) ve yasak prototip anahtarlarını
+   * tüm çok MB'lık medya veri ağacını derin klonlamadan güvenli biçimde
+   * JSON metnine serileştirir.
+   *
+   * [TESPİT EDİLEN SÜRÜM: V9.22.0] -> [DÜZELTİLEN SÜRÜM: V9.22.1]
+   * [HATA NEDENİ] Görselli dosyalarda metin yazılırken `persistLocalOnly()` her tuş vuruşunda
+   * `cloneStateWithoutSecrets(KS.state)` (`sanitizeJsonTree` derin klonu) + `JSON.stringify` +
+   * senkron `localStorage.setItem` çalıştırarak ana iş parçacığını belirgin biçimde bloke ediyordu.
+   * [ÇÖZÜM VE ÖNLEM] Kök düzeyde `deployConfig.token = ''` ve `replacer` tabanlı sıfır-klon
+   * serileştirme ile `schedulePersistLocalOnly()` / `flushPendingPersist()` debounce mekanizması eklendi.
+   * @returns {string} Güvenli serileştirilmiş JSON
+   */
+  function stringifyStateWithoutSecrets(stateObj) {
+    const src = (stateObj && typeof stateObj === 'object') ? stateObj : (KS.state || {});
+    const rawDeploy = (src.deployConfig && typeof src.deployConfig === 'object' && !Array.isArray(src.deployConfig))
+      ? src.deployConfig
+      : {};
+    const defaultDeployUrl = (KS.assets && KS.assets.DEFAULT_STATE && KS.assets.DEFAULT_STATE.deployConfig)
+      ? KS.assets.DEFAULT_STATE.deployConfig.url
+      : '';
+    const shallowSafe = Object.assign({}, src, {
+      deployConfig: {
+        url: typeof rawDeploy.url === 'string' ? rawDeploy.url : defaultDeployUrl,
+        token: ''
+      }
+    });
+    return JSON.stringify(shallowSafe, function (key, value) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return undefined;
+      }
+      return value;
+    });
+  }
+
   /**
    * Mevcut editör durumunu yalnızca tarayıcının `localStorage` alanına yazar.
    *
@@ -121,25 +160,69 @@ window.KarapurcekStudio.registerModule('storage/autosave', function (KS) {
    * (b) Uygulanan Çözüm: Kalıcı depolamaya yazmadan önce `KS.api.cloneStateWithoutSecrets(KS.state)` ile gizli alanlar sıfırlandı.
    */
   function persistLocalOnly() {
+    if (localPersistTimer !== null) {
+      clearTimeout(localPersistTimer);
+      localPersistTimer = null;
+    }
+    hasPendingLocalPersist = false;
     try {
-      const safeState = (typeof KS.api.cloneStateWithoutSecrets === 'function')
-        ? KS.api.cloneStateWithoutSecrets(KS.state)
-        : KS.state;
-      localStorage.setItem(KS.config.STORAGE_KEY, JSON.stringify(safeState));
+      const jsonText = stringifyStateWithoutSecrets(KS.state);
+      localStorage.setItem(KS.config.STORAGE_KEY, jsonText);
     } catch (e) {}
+  }
+
+  /**
+   * Büyük base64 görsel içeren dosyalarda yazma sırasında ana iş parçacığını
+   * bloke etmemek için `localStorage` yazımını kısa süre birleştirir (debounce).
+   */
+  function schedulePersistLocalOnly() {
+    hasPendingLocalPersist = true;
+    if (typeof setTimeout !== 'function') {
+      persistLocalOnly();
+      return;
+    }
+    if (localPersistTimer !== null) {
+      clearTimeout(localPersistTimer);
+    }
+    localPersistTimer = setTimeout(() => {
+      localPersistTimer = null;
+      if (hasPendingLocalPersist) {
+        persistLocalOnly();
+      }
+    }, LOCAL_PERSIST_DEBOUNCE_MS);
+  }
+
+  /**
+   * Ertelenmiş `localStorage` yazımı bekliyorsa (`blur`, sekme değişimi, `Ctrl+S`,
+   * dışa aktarma, yayın, `pagehide`/`beforeunload`) derhal diske/belleğe yazar.
+   */
+  function flushPendingPersist() {
+    if (localPersistTimer !== null) {
+      clearTimeout(localPersistTimer);
+      localPersistTimer = null;
+    }
+    if (hasPendingLocalPersist) {
+      persistLocalOnly();
+    }
   }
 
   /**
    * Herhangi bir değişiklik yapıldığında çağrılan ana kayıt fonksiyonudur.
    * Meta veriyi günceller, `localStorage` alanına yazar ve üst çubuktaki kayıt rozetini günceller.
    * @param {boolean} [isContentEdit=true] - İçerik değişikliği mi yoksa sadece gezinme değişikliği mi
+   * @param {Object} [options] - `{ deferLocalWrite?: boolean }`
    */
-  function persistState(isContentEdit = true) {
+  function persistState(isContentEdit = true, options) {
+    const deferLocalWrite = Boolean(options && options.deferLocalWrite);
     KS.api.updateEditorMeta(isContentEdit);
     if (typeof KS.api.syncOpenRecordSummary === 'function') {
       KS.api.syncOpenRecordSummary(KS.state);
     }
-    persistLocalOnly();
+    if (deferLocalWrite) {
+      schedulePersistLocalOnly();
+    } else {
+      persistLocalOnly();
+    }
     if (typeof KS.api.refreshEditorOpenRecordSummaryDom === 'function') {
       KS.api.refreshEditorOpenRecordSummaryDom();
     }
@@ -154,6 +237,8 @@ window.KarapurcekStudio.registerModule('storage/autosave', function (KS) {
     initAutoSaveSystem,
     handleAutoSavePillClick,
     persistLocalOnly,
+    schedulePersistLocalOnly,
+    flushPendingPersist,
     persistState
   });
 });

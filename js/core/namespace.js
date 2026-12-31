@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.10.0)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.29.0)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.9.1 | Aktif Sürüm: V9.10.0
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.28.2 | Aktif Sürüm: V9.29.0
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -120,7 +120,7 @@
    * `ContactPage`/`ContactPoint`/`BreadcrumbList` HTML5 Microdata) eklendi (`V9.2.0`). */
   /* [V9.2.0 -> V9.3.0] İletişim sayfası sadeleştirilip yeniden tasarlandı: kanal-özel kategori başlıkları ve
    * açıklama metinleri, doğrudan telefon bloğu, belge işleme notu ve `iletisim.html` alt sağ İletişim butonu
-   * kaldırıldı; Signal (`https://signal.me/#p/+905514912745`) eklendi; WhatsApp yeşil, Telegram gök-mavi,
+   * kaldırıldı; Signal (`https://signal.me/#p/+905000000000`) eklendi; WhatsApp yeşil, Telegram gök-mavi,
    * Signal kobalt-mavi WCAG AA/AAA paletleri ve harekete geçirici yeni giriş metni tanımlandı (`V9.3.0`). */
   /* [TESPİT EDİLEN SÜRÜM: V9.3.0] -> [DÜZELTİLEN SÜRÜM: V9.4.0]
    * (a) Hata ve Gerçek Hayat Etkisi: `github_sync.py` yalnızca `son-hal/` HTML dosya farkından jenerik commit mesajı üretiyor, yapılandırılmış değişiklik yorum dosyasını (`DEGISIKLIKLER.md`) ve 100 KB `Arşiv/Değişiklikler/` rotasyonunu desteklemiyor, push hatasında yerel commit'i geri almadığından sahte `noop` üretebiliyor ve aşırı geniş dışlama kuralları nedeniyle editör kaynakları, `contract.md`, `değerliler/` ve arşiv dosyalarını GitHub deposuna aktarmıyordu.
@@ -150,10 +150,151 @@
   /* [TESPİT EDİLEN SÜRÜM: V9.9.1] -> [DÜZELTİLEN SÜRÜM: V9.10.0]
    * [HATA NEDENİ] Geliştirme ortamında kök `.git` ile `.github-sync-work/.git` çift depo çatışması oluşturuyor, yerel kancalar sabit makine yoluna bağlı kalıyor, semantik Git etiketleri (`vX.Y.Z`) otomatik üretilmiyor, `.gitattributes`/CI eksik kalıyor ve `değerliler/Karapürçek.jpeg` (2.0 MB) depo boyutunu şişiriyordu.
    * [ÇÖZÜM VE ÖNLEM] `project` modunda tek kaynak kök `.git` stratejisi (geçici indeksli dry-run, tahribatsız `reset --mixed`), otomatik açıklamalı `vX.Y.Z` etiketleme (`--no-tag` + geri alma), taşınabilir `.githooks/` (`core.hooksPath`), `.gitattributes`, sıfır bağımlılıklı `.github/workflows/ci.yml`, hafif dal politikası, tutarlı yerel yazar kimliği ve 52 KB `değerliler/Karapürçek.webp` optimizasyonu uygulanarak sürüm `V9.10.0` oldu. */
+  /* [TESPİT EDİLEN SÜRÜM: V9.10.0] -> [DÜZELTİLEN SÜRÜM: V9.11.0]
+   * [HATA NEDENİ] `pre-push` ara commit blob/mesaj geçmişini taramıyor, manuel commit mesajları için `commit-msg` kancası bulunmuyor, `--status` ile `sync_to_github()` checkpoint kurtarması ayrışıyor, eski erişilebilir semantik etiketler push'ta geride kalabiliyor, kök depodaki kirli geliştirme dosyaları/index yayın sırasında risk taşıyor, `scan_staged_repo` dosya başına `git show` fork'u yapıyor ve `kayıtlar/`/SSH imzalama/Release/yönetişim katmanı eksik kalıyordu.
+   * [ÇÖZÜM VE ÖNLEM] `pre-push` commit-aralığı + `commit-msg` kancası, tek `git cat-file --batch` + artımlı `pre-commit`, ortak uzak-öncelikli checkpoint, tüm erişilebilir annotated `vX.Y.Z` etiket push'u, geçici `GIT_INDEX_FILE` + `reset --soft` tahribatsız yayın izolasyonu, 5 koruyucu Git ayarı, zarif geri dönüşlü SSH imzalama, `kayıtlar/` dışlama, SHA-sabitli CI + SSoT sürüm kontrolü + otomatik Release ve GPL-3.0 yönetişim belgeleri eklenerek sürüm `V9.11.0` oldu. */
+  /* [TESPİT EDİLEN SÜRÜM: V9.11.0] -> [DÜZELTİLEN SÜRÜM: V9.12.0]
+   * [HATA NEDENİ] Tek tıkla yayın hattında Git/SSH alt süreç zaman aşımı, `_deploy_via_local_copy` OSError/.tmp temizliği, `append_changelog_entry` hatasında sürüm geri alma, `deployOverride`+`files_list=None` disk yükleme, `autoBumpPatchIfNoChangelog` etkinleştirme, sunucu hatasında Cloudflare/GitHub fail-closed koruması, Debian `static-site` dal çakışması, "Son Hal Test" yan etkileri, yayın sonrası otomatik `kayıtlar/` yedeği, SSE canlı aşama akışı, `rsync --delay-updates`, büyük medya parçalı aktarımı, kamusal ayarlar düzenleyicisi, içerik/sürüm yayın kipi ve saf stdlib `unittest` regresyon paketi eksik veya kusurluydu.
+   * [ÇÖZÜM VE ÖNLEM] Tüm Grup A ve B güvenilirlik, performans, mimari, UX ve CI `unittest` geliştirmeleri modüler sınırlar korunarak uygulandı; sürüm `V9.12.0` oldu. */
+  /* [TESPİT EDİLEN SÜRÜM: V9.12.0] -> [DÜZELTİLEN SÜRÜM: V9.13.0]
+   * [HATA NEDENİ] `root_git` modunda `remoteUrl` ↔ `origin` uyuşmazlığı, `--dry-run` disk/kanca mutasyonu ve TOCTOU kilit boşluğu, 4 SSoT dosyasında sürüm dışı kirli diff ile yarım sürüm commit riski, `is_placeholder_value()` alt-dize hatası, `isolated_worktree` crash sonrası `noop`, çoklu makine/PR sonrası eski yerel checkpoint + fast-forward dosya listesi yenileme eksikliği, Debian 13 şablonlarındaki 4 kusur, `tagOk=False` durumunun `success` dönmesi, gereksiz yan etkiler (Deploy Key signing, rutin yayın içi repo protection, token kapsamı, `stderr=PIPE` deadlock, CI yeni dal tarama aralığı) ve eksik regresyon testleri tespit edildi.
+   * [ÇÖZÜM VE ÖNLEM] Tüm kritik/orta öncelikli Git senkronizasyon, tekil kilit + ön kontrol + tekil tarama yayın hattı, en az ayrıcalık, Debian 13 drop-in/parmak izi ve CI sertleştirmeleri ile 59 testlik sıfır-bağımlılıklı Python stdlib `unittest` paketi eklendi; sürüm `V9.13.0` oldu. */
+  /* [TESPİT EDİLEN SÜRÜM: V9.13.0] -> [DÜZELTİLEN SÜRÜM: V9.14.0]
+   * [HATA NEDENİ] "Çıktı & Yayın" sekmesi ve üst çubuktaki tek tıkla "Yayınla" akışı `syncScope` parametresini varsayılan olarak kısmi `'publish'` kapsamında bırakıyor, editör arayüzünden `syncScope: 'all'` seçilemediği için geliştirme dosyaları kirliyken kullanıcıyı terminal `--scope all` komutuna yönlendirebiliyordu.
+   * [ÇÖZÜM VE ÖNLEM] `KS.ui.syncScope` varsayılan olarak `'all'` tanımlandı; tek tıkla yayın, GitHub eşitleme, `/api/publish`, `/api/publish/stream` ve `publish_pipeline.py` uçtan uca `syncScope: 'all'` tam kapsamı varsayılanıyla çalıştırıldı ve sürüm `V9.14.0` oldu. */
+  /* [TESPİT EDİLEN SÜRÜM: V9.14.0] -> [DÜZELTİLEN SÜRÜM: V9.14.1]
+   * [HATA NEDENİ] Sağ üstteki Editör Kılavuzu (`publish-guide-content.js`) ve Hassas Bilgiler Kılavuzu (`secrets-guide-content.js`) V9.9.0 döneminden kalma bazı ifadeler (ör. `Son Hal Test` otomatik Cloudflare purge varsayımı, eski Nginx başlık şablonu, eksik Yayın Kipi/Kapsamı, Kamusal Otomasyon Ayarları formu ve Debian `static-site` dal ayrımı) içeriyordu; ortak modal içindekiler listesinde aktif bölüm vurgusu yoktu.
+   * [ÇÖZÜM VE ÖNLEM] Her iki kılavuz da `contract.md` ve mevcut kaynak koddaki gerçek yeteneklerle birebir doğrulanarak güncellendi, kamusal şeffaflık–mahremiyet dengesi netleştirildi, `aria-current="location"` aktif içindekiler vurgusu eklendi ve sürüm `V9.14.1` olarak eşitlendi. */
+  /* [V9.14.1 -> V9.15.0] Dosyalar, Etkinlikler ve Haberler koleksiyonlarına veri kaybı olmadan
+   * askıya alma (devre dışı bırakma / yeniden etkinleştirme) durumu (`suspended`),
+   * kütüphanesiz saf HTML5 sürükle-bırak + klavye sıralama ve sıra/sayı senkronizasyonu eklendi (`V9.15.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.15.0] -> [DÜZELTİLEN SÜRÜM: V9.15.1]
+   * [HATA NEDENİ] KPM-02 ve diğer kalıcı dosyalarda `"Ana Metin"` vb. alanlar düzenlenirken `updateLivePreview()` her yeniden derlemede `iframe.srcdoc` içeriğini sıfırdan yüklediği için önizleme `scrollTop = 0` konumuna atıyordu.
+   * [ÇÖZÜM VE ÖNLEM] `compiler.js` ve `app.js` üzerinde yalnız editör katmanına izole render belirteçli `kpm-preview-scroll` `postMessage` takibi, anlık (`behavior: 'instant'`) kaydırma konumu geri yükleme ve kararlı öğe kimliği (`getPreviewEntityKey`) eklendi (`V9.15.1`). */
+  /* [V9.15.1 -> V9.15.2] Dosyalar sayfalarında bağlamdan kopuk görünüm oluşturan `#dosya-ust`
+   * çapa bağlantısı ve `<article id="dosya-ust">` kimliği `live-site-pages.js` üzerinden
+   * kaldırıldı; "Arşiv Kimliği" etiketi ve `KPM-*` kodu ile 3 sütunlu yapı korundu (`V9.15.2`). */
+  /* [V9.15.2 -> V9.15.3] Kamusal dosyalarda ve site genelinde "Kronolojik Güncelleme Günlüğü"
+   * zorunluluğu kaldırıldı, boş/taslak günlük satırları filtrelendi (`isValidTimelineEntry`,
+   * `getValidTimelineEntries`) ve geçerli kayıt sayısı `0` olduğunda ziyaretçi çıktısı ile
+   * önizlemede tüm boş günlük/sayaç/mesaj öğelerinin tamamen gizlenmesi sağlandı (`V9.15.3`). */
+  /* [V9.15.3 -> V9.16.0] Ziyaretçi yüzeylerinden (Dosya Masası, Kamusal Dosyalar, dosya detay
+   * sayfaları, `reportNumber` Microdata ve etkinlik/haber çapraz bağlantıları) Dosya Arşiv Kodu
+   * (`recordCode` / `KPM-*`) gösterimi tamamen kaldırıldı (yalnız editör içinde korundu);
+   * Dosya Masası (`.directory-num`), Kamusal Dosyalar (`.dossier-order-badge`) ve okuma odası
+   * (`.toc-num`) için baştan sona sıfır-JS sıralı numaralandırma (`01`, `02`…) ile saf CSS
+   * `:hover`/`:focus-within` iç dolgu efekti eklendi (`V9.16.0`). */
+  /* [V9.16.0 -> V9.17.0] `kamusal-dosyalar.html` listelemesi referans "Dosya Masası" (`.toc-rail`)
+   * görsel diline uyumlu dikey öncelikli çoklu sütun düzenine (`column-count` + `break-inside: avoid`),
+   * sol sıra numarası (`.dossier-order-badge`) WCAG uyumlu renk parlamasına ve hızlı/GPU-dostu
+   * saf CSS giriş animasyonuna (`@keyframes kpmDossierDeskSettle`) geçirildi (`V9.17.0`). */
+  /* [V9.17.0 -> V9.18.0] Tüm kamusal dosya yüzeylerinde (`index.html`, `kamusal-dosyalar.html`,
+   * `<dosya-slug>.html`) sıfır dolgulu (`01`, `02`...) numaralama yerine `formatDossierOrderNumber`
+   * ile yalın doğal sayı (`1`, `2`...) numaralamasına geçildi; `kamusal-dosyalar.html`
+   * arşivi ise `resolveDossierColumnCounts` (`DOSSIER_COLUMN_ITEM_THRESHOLD = 5`) ve CSS3 `:has()`
+   * değişkenleriyle az sayıda öğede yatay dağılmayı önleyen eşikli dikey çoklu sütun akışına geçirildi (`V9.18.0`). */
+  /* [V9.18.0 -> V9.19.0] Ortam-bağımsız genel dahili sayfa referans sistemi (`page-ref-resolver.js`,
+   * `page-ref-picker.js`, `127.0.0.1`/`localhost`/alan-adı normalizasyonu ve satır-içi güvenli linkler),
+   * Kamusal Dosyalara Cloudflare Cache güvenli CRC-32 içerik-hash'li şeffaf PDF Kaynakça arşivi
+   * (`pdfDocuments[]`, `DigitalDocument` Microdata) ve %100 Zero-JS "Çözüm Önerileri ve İyileştirme
+   * Hedefi" odak bileşeni (`.solution-hub`) yeniden tasarımı eklendi (`V9.19.0`). */
+  /* [V9.19.0 -> V9.20.0] `kamusal-dosyalar.html` giriş açıklaması sadeleştirildi, çözüm kartlarındaki
+   * tekrarlı "İyileştirme Hedefi N" etiketleri ve ölü `.solution-step-kicker` CSS kuralı kaldırıldı,
+   * "Bağlantılı Ekosistem" varsayılan olarak devre dışı (`false`) ayarlandı, `iletisim.html` için
+   * varsayılan kapalı `contact.phoneEnabled` anahtarı eklendi ve telefon numarası `+90 500 000 00 00`
+   * olarak güncellendi (`V9.20.0`). */
+  /* [V9.20.0 -> V9.21.0] Kamusal Dosyalar "Dosya Kapsamı" bölümüne çoklu görsel ekleme,
+   * alt metni/açıklama/tarih/kaynak yönetimi (`scopeImages[]`, `tabs/dossier-scope-media.js`),
+   * içerik-hash'li `assets/<slug>-kapsam-<n>-<hash8>.<ext>` dışa aktarımı, saf HTML5/CSS3
+   * `:target` büyütme incelemesi ve `ImageObject` Microdata entegrasyonu eklendi (`V9.21.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.21.0] -> [DÜZELTİLEN SÜRÜM: V9.21.1]
+   * [HATA NEDENİ] Editör canlı önizleme çerçevesinde (srcdoc) Dosya Kapsamı görseline tıklandığında
+   * #kapsam-buyut-* bağlantısında ev.preventDefault() atlandığı için Editör.html yeniden yükleniyordu.
+   * [ÇÖZÜM VE ÖNLEM] Önizleme köprüsünde tüm fragman tıklamaları yakalanıp lightbox display geçişiyle
+   * açılıp kapatıldı; statik sitedeki Zero-JS CSS3 :target davranışı değişmedi (V9.21.1). */
+  /* [V9.21.1 -> V9.22.0] Kamusal Dosyalarda isimlendirilmiş görsel yükleme (`scopeImages[].name`),
+   * çakışma önlemeli yeniden adlandırma, tek tık kopyalama/metne ekleme ve `#görsel-ismi#`
+   * belirteciyle metin içi `<figure>` yerleştirme (`js/generator/inline-image-resolver.js`),
+   * tekrar önleme ve geriye dönük uyumlu sabit galeri davranışı eklendi (`V9.22.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.22.0] -> [DÜZELTİLEN SÜRÜM: V9.22.1]
+   * [HATA NEDENİ] Görselli bir kamusal dosyada yönetici özeti (`summary`) düzenlenirken her tuşta
+   * tam state derin klonu + senkron `localStorage.setItem`, gereksiz özet kartı `innerHTML` yenilemesi
+   * ve `60 ms` sonunda 3+ MB `iframe.srcdoc` yıkımı/görsel yeniden decode işlemi editörü hantallaştırıyordu.
+   * [ÇÖZÜM VE ÖNLEM] `autosave.js` üzerinde sıfır-klon güvenli serileştirme + 400 ms debounce + yaşam döngüsü
+   * flush, `record-summary.js` üzerinde imza tabanlı DOM önbelleği, `inline-image-resolver.js` üzerinde tek
+   * `escapeHtml(src)` geçişi ve yalnız editör önizleme köprüsünde `kpm-preview-patch` `postMessage` hızlı yolu
+   * eklendi (Zero-JS statik site çıktısı etkilenmedi, `V9.22.1`). */
+  /* [V9.22.1 -> V9.23.0] Kamusal dosyalarda "Çözüm Önerileri ve İyileştirme Hedefi" bölümünü
+   * dosya bazında yıkıcı olmayan biçimde devre dışı bırakıp yeniden etkinleştirmeye olanak tanıyan
+   * `dossiers[].solutionSectionEnabled` bayrağı (varsayılan ve geriye dönük uyumlu `undefined` -> `true`),
+   * erişilebilir editör anahtarı (`toggleDossierSolutionSection`, `<fieldset disabled>`), koşullu Zero-JS
+   * `#cozum-ve-ilerleme` çıktısı ve `inline-image-resolver`/`page-ref-resolver`/`dossier-scope-media`
+   * tutarlılık kontrolleri eklendi (`V9.23.0`). */
+  /* [V9.23.0 -> V9.23.1] Anasayfa (`index.html`) dizin bölümü başlığı (`#dosya-dizini-baslik`)
+   * vatandaş odaklı yalın dile ve yerel mahalle bağlamına uyarlanarak "Mahalle Dosyaları Dizini"
+   * olarak güncellendi; iç sayfa referans seçicisindeki çapa etiketi (`page-ref-resolver.js`) ve
+   * üretilmiş `son-hal/index.html` çıktısı eşitlendi (`V9.23.1`). */
+  /* [V9.23.1 -> V9.24.0] Kamusal dosyalarda "Harekete Geçelim!" yüksek enerjili kırmızı CTA
+   * adacığı varsayılanlaştırıldı; editör Etkinlikler "Eylem Adımları" kutucuğu büyütüldü;
+   * yıldızlı kalın metin (`**...**` ve `*...*` -> `<strong>`) ayrıştırıcısı canlı önizleme ve
+   * Zero-JS çıktıya eklendi; ortak dilekçe başvuruları için 4 hazır dilekçe çapası ve bağımsız
+   * Zero-JS `hazir-dilekce-*.html` alt sayfa altyapısı kuruldu; "İlgili Kurumlardan Gönderim
+   * Yönlendirmesi" hazır dilekçe alt sayfalarının en altına taşındı; "İlgili sayfa bağlantısı"
+   * öne çıkarılıp büyütüldü ve ortak dilekçe sayfasındaki "Yerel Kapsam, Katılım İlkeleri ve
+   * Bağlı Kalıcı Kent Dosyası" adacığı tamamen kaldırıldı (`V9.24.0`). */
+  /* [V9.24.0 -> V9.25.0] Ortak dilekçe / etkinlik sayfalarında "Nasıl Katılabilirsiniz? — Eylem
+   * Adımları" başlığı "Önemli Noktalar" olarak güncellendi; `#hazir-dilekceler` altındaki
+   * gereksiz `.petition-anchors-lead` açıklaması, yetim `<div>` kapsayıcısı ve CSS kuralı
+   * kaldırıldı; kopyalanabilir hazır dilekçe kutularında (`hazir-dilekce-*.html`) editörde
+   * `*metin*` olarak yazılan kısımların Zero-JS `<strong>` ile kalın görünüp panoya yıldızsız
+   * ve satır sonları korunmuş düz metin olarak kopyalanması (`formatPetitionDraftHtml`) eklendi (`V9.25.0`). */
+  /* [V9.25.0 -> V9.26.0] Hazır dilekçe alt sayfalarına (`hazir-dilekce-*.html`) kopyalanabilir
+   * dilekçe adacığının dışına ve hemen altına konumlanan Zero-JS karakter sayacı
+   * (`.petition-char-meta`), editörde canlı karakter sayımı ve `>= 3000` karakter eşiğinde
+   * (`PETITION_CIMER_CHAR_LIMIT = 3000`) "İlgili Kurumlardan Gönderim Yönlendirmesi"
+   * bölümünden CİMER seçeneğinin veri kaybı olmadan derleme anında çıkarılması eklendi (`V9.26.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.26.0] -> [DÜZELTİLEN SÜRÜM: V9.26.1]
+   * [HATA NEDENİ] CİMER 3000 karakteri kabul edip yalnızca 3000 karakter üstünü (`> 3000`, 3001+) kabul etmediği halde eşik koşulu `>= 3000` olarak yazıldığı için tam 3000 karakterde CİMER yönlendirmesi gizleniyordu.
+   * [ÇÖZÜM VE ÖNLEM] `shouldExcludeCimerChannel` koşulu `count > 3000` olarak düzeltildi; 0–3000 karakter görünür, 3001+ karakterde CİMER derleme anında çıkarılır (`V9.26.1`). */
+  /* [V9.26.1 -> V9.26.2] Hazır dilekçe alt sayfalarında 3000 karakter üzeri (3001+)
+   * metinlerde ziyaretçiye gösterilen `.petition-char-meta-note` CİMER açıklaması
+   * "CİMER sistemi maksimum 3000 karakter uzunluğundaki başvurulara izin verdiği için
+   * bu başvuru CİMER'den gönderilemez." olarak güncellendi (`V9.26.2`). */
+  /* [V9.26.2 -> V9.26.3] Hazır dilekçe alt sayfalarındaki ziyaretçi `.petition-char-meta-note`
+   * CİMER açıklama notu ile kullanılmayan CSS kuralları kaldırılarak yalnızca yalın
+   * `Dilekçe uzunluğu: X karakter` bilgisi bırakıldı (`> 3000` CİMER filtresi korundu, `V9.26.3`). */
+  /* [V9.26.3 -> V9.27.0] Hazır dilekçe alt sayfalarına (`hazir-dilekce-*.html`) tekil semantik
+   * `<pre itemprop="articleBody">` üzerinde içerik tekrarı olmadan çalışan Zero-JS (HTML5 `<input type="radio">`
+   * + CSS3 `:checked ~` + `user-select`) Tamamını Seç / Bölüm-Paragraf Seç / Serbest Kısmi Seçim
+   * kipleri (`formatPetitionDraftBlocksHtml`, `.petition-copy-workspace`), UI `user-select: none`
+   * izolasyonu ve `@media print` baskı temizliği eklendi (`V9.27.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.27.0] -> [DÜZELTİLEN SÜRÜM: V9.27.1]
+   * [HATA NEDENİ] Hazır dilekçe alt sayfalarındaki `.petition-copy-guides`/`.petition-copy-hint`
+   * açıklamaları `user-select: none` yüzünden serbestçe seçilemiyor, "Tamamını Seç" ve "Bölüm / Paragraf Seç"
+   * yönlendirme metinleri uzun tekrarlı ön ekler taşıyor ve yerel HTTP editör önizlemesinde (`about:srcdoc`)
+   * satır içi `<style>` Firefox DevTools'ta boş `Source Map URL` kaynaklı `URL constructor` hatası üretiyordu.
+   * [ÇÖZÜM VE ÖNLEM] Kip açıklamaları `user-select: text` ile serbest seçime açıldı, iki açıklama metni
+   * yalın yurttaş diline birebir sadeleştirildi ve yerel HTTP sunucusunda önizleme CSS'i `/api/preview/site.css`
+   * üzerinden `<link rel="stylesheet">` ile yüklendi (`V9.27.1`). */
+  /* [V9.27.1 -> V9.28.0] Hazır dilekçe alt sayfalarında "Tamamını Seç" kipinde dilekçe kutusunun üzerine
+   * gelindiğinde (`:hover`) veya klavye ile odaklanıldığında (`:focus-visible`), "Bölüm / Paragraf Seç"
+   * kipindekiyle birebir aynı açık kırmızı kaplama (`--accent-primary-soft`) tüm `.petition-draft-block`
+   * metin bloklarına saf CSS3 ile uygulandı (`V9.28.0`). */
+  /* [V9.28.0 -> V9.28.1] Hazır dilekçe alt sayfalarında "Serbest Kısmi Seçim" yönlendirme paragrafındaki
+   * tekrarlı `Serbest Kısmi Seçim:` ön eki kaldırılarak diğer iki kip açıklamasıyla yalın biçimde eşitlendi (`V9.28.1`). */
+  /* [V9.28.1 -> V9.28.2] Hazır dilekçe alt sayfalarında "Serbest Kısmi Seçim" yönlendirme metni
+   * `istediğiniz bölgeyi` ifadesiyle sadeleştirildi (`V9.28.2`). */
+  /* [V9.28.2 -> V9.29.0] Ortak dilekçe özet kartı ve editör rozetleri için tek doğruluk kaynaklı
+   * `summarizeEffectivePetitionChannels` eklendi (tüm hazır dilekçelerde CİMER gizliyse kurum kanalı
+   * sayısına CİMER eklenmez, boş/gizli durumlarda tutarsız metin veya `NaN` üretilmez); halka açılış
+   * öncesi SEO sıra sayısı/kısaltma meta açıklama koruması, kelime-sınırı kart özet kısaltması,
+   * Zero-JS `404.html` + Nginx `error_page 404` desteği, mobil `scroll-margin-top` tamamlaması ve
+   * editör seçici/yer-tutucu/URL doğrulama güvenlik sertleştirmeleri uygulandı (`V9.29.0`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.10.0',
+    EDITOR_VERSION: 'V9.29.0',
     NEWS_SUMMARY_MAX_LENGTH: 300,
+    PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',
     FS_IDB_NAME: 'karapurcek_editor_fs_v1',
     FS_IDB_STORE: 'handles',
@@ -174,7 +315,10 @@
     expandedDossierId: null,
     expandedActivityId: null,
     expandedNewsId: null,
-    pendingConfirmCallback: null
+    pendingConfirmCallback: null,
+    publishMode: 'release',
+    syncScope: 'all',
+    publicConfigPanelOpen: false
   };
 
   // Otomatik kayıt, kayıtlar/ ve son-hal/ klasör bağlantıları ile yerel sunucu API durumu

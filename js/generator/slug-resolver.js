@@ -6,7 +6,7 @@
 window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) {
   'use strict';
 
-  const { toTrLower, sanitizeStatusTone, normalizeSingleWordCategory } = KS.utils;
+  const { toTrLower, sanitizeStatusTone, normalizeSingleWordCategory, getActiveItems } = KS.utils;
 
   const STATUS_TONE_LABELS = {
     alert: 'Kritik / İptal',
@@ -19,6 +19,7 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
 
   const RESERVED_PAGE_SLUGS = new Set([
     'index',
+    '404',
     'kamusal-dosyalar',
     'yurttas-etkinlikleri',
     'haberler',
@@ -156,7 +157,9 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
     const usedSlugs = new Set(RESERVED_PAGE_SLUGS);
     const dossierPages = [];
     const byDossier = new Map();
-    const dossiers = Array.isArray(st.dossiers) ? st.dossiers : [];
+    const dossiers = typeof getActiveItems === 'function'
+      ? getActiveItems(st.dossiers)
+      : (Array.isArray(st.dossiers) ? st.dossiers.filter(d => d && d.suspended !== true) : []);
 
     dossiers.forEach((dossier, idx) => {
       if (!dossier || typeof dossier !== 'object') return;
@@ -195,7 +198,12 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
 
     const activityPages = [];
     const byActivity = new Map();
-    const activities = Array.isArray(st.activities) ? st.activities : [];
+    const petitionPages = [];
+    const byPetition = new Map();
+    const petitionPagesByActivity = new Map();
+    const activities = typeof getActiveItems === 'function'
+      ? getActiveItems(st.activities)
+      : (Array.isArray(st.activities) ? st.activities.filter(a => a && a.suspended !== true) : []);
 
     activities.forEach((activity, idx) => {
       if (!activity || typeof activity !== 'object') return;
@@ -230,11 +238,56 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
       byActivity.set(activity, entry);
       byId.set(entry.id, entry);
       byFilename.set(entry.filename, entry);
+
+      if (activity.activityType === 'petition' && activity.petition && Array.isArray(activity.petition.readyPetitions)) {
+        const childEntries = [];
+        activity.petition.readyPetitions.forEach((draftItem, dIdx) => {
+          if (!draftItem || typeof draftItem !== 'object') return;
+          const rawDraftInput = String(draftItem.slug || '').trim() ||
+            (`hazir-dilekce-${dIdx + 1}-` + String(draftItem.title || '').trim());
+          let baseDraftSlug = normalizeTurkishSlug(rawDraftInput, `hazir-dilekce-${dIdx + 1}`).slice(0, 96).replace(/-+$/g, '') || `hazir-dilekce-${dIdx + 1}`;
+          if (RESERVED_PAGE_SLUGS.has(baseDraftSlug)) {
+            baseDraftSlug = 'hazir-dilekce-' + baseDraftSlug;
+          }
+
+          let uniqueDraftSlug = baseDraftSlug;
+          let draftSuffix = 2;
+          while (usedSlugs.has(uniqueDraftSlug)) {
+            const draftPrefix = baseDraftSlug.slice(0, 88).replace(/-+$/g, '') || `hazir-dilekce-${dIdx + 1}`;
+            uniqueDraftSlug = draftPrefix + '-' + draftSuffix;
+            draftSuffix += 1;
+          }
+          usedSlugs.add(uniqueDraftSlug);
+
+          const draftFilename = uniqueDraftSlug + '.html';
+          const draftEntry = {
+            id: 'petition:' + uniqueDraftSlug,
+            kind: 'petition-draft',
+            slug: uniqueDraftSlug,
+            filename: draftFilename,
+            canonicalPath: '/' + draftFilename,
+            canonicalUrl: baseUrl + '/' + draftFilename,
+            activity: activity,
+            activityEntry: entry,
+            petitionDraft: draftItem,
+            index: dIdx
+          };
+
+          childEntries.push(draftEntry);
+          petitionPages.push(draftEntry);
+          byPetition.set(draftItem, draftEntry);
+          byId.set(draftEntry.id, draftEntry);
+          byFilename.set(draftEntry.filename, draftEntry);
+        });
+        petitionPagesByActivity.set(activity, childEntries);
+      }
     });
 
     const newsPages = [];
     const byNews = new Map();
-    const newsList = Array.isArray(st.news) ? st.news : [];
+    const newsList = typeof getActiveItems === 'function'
+      ? getActiveItems(st.news)
+      : (Array.isArray(st.news) ? st.news.filter(n => n && n.suspended !== true) : []);
 
     newsList.forEach((newsItem, idx) => {
       if (!newsItem || typeof newsItem !== 'object') return;
@@ -277,6 +330,7 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
       ...dossierPages,
       corePages['yurttas-etkinlikleri'],
       ...activityPages,
+      ...petitionPages,
       corePages['haberler'],
       ...newsPages,
       corePages['hakkinda'],
@@ -289,9 +343,12 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
       corePages,
       dossierPages,
       activityPages,
+      petitionPages,
       newsPages,
       byDossier,
       byActivity,
+      byPetition,
+      petitionPagesByActivity,
       byNews,
       byId,
       byFilename,
@@ -424,7 +481,178 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
       files,
       previewSrcMap,
       imageSrcMap,
-      videoSrcMap
+      videoSrcMap,
+      usedAssetPaths
+    };
+  }
+
+  function computePdfContentHash8(b64) {
+    const clean = String(b64 || '');
+    if (KS.zip && typeof KS.zip.computeCrc32 === 'function') {
+      try {
+        const bytes = (KS.assets && typeof KS.assets.base64ToUint8Array === 'function')
+          ? KS.assets.base64ToUint8Array(clean)
+          : Uint8Array.from(atob(clean), c => c.charCodeAt(0));
+        return (KS.zip.computeCrc32(bytes) >>> 0).toString(16).padStart(8, '0');
+      } catch (e) {}
+    }
+    let h = 0x811c9dc5;
+    for (let i = 0; i < clean.length; i++) {
+      h ^= clean.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
+  /**
+   * Kamusal dosyalara eklenen yerel PDF kaynakça belgelerini (`data:application/pdf;base64,...`)
+   * Cloudflare Cache `immutable` uyumlu içerik-hash'li `assets/<slug>-belge-<n>-<hash8>.pdf`
+   * statik ikili dosyalarına dönüştürmek üzere deterministik dışa aktarım planı üretir.
+   * @param {Object} [state] - Editör durum nesnesi
+   * @param {Object} [routeTable] - Önceden çözümlenmiş rota tablosu
+   * @param {Set<string>} [seedUsedPaths] - Çakışma kontrolü için önceden ayrılmış varlık yolları
+   * @returns {{files: Array, pdfSrcMap: Map}}
+   */
+  function collectDossierPdfAssets(state, routeTable, seedUsedPaths) {
+    const st = state || KS.state || {};
+    const table = routeTable || buildSiteRouteTable(st);
+    const dossierPages = Array.isArray(table.dossierPages) ? table.dossierPages : [];
+    const files = [];
+    const pdfSrcMap = new Map();
+    const usedAssetPaths = new Set(seedUsedPaths || [
+      'assets/site.css',
+      'assets/logo.png',
+      'assets/logo.webp',
+      'assets/favicon.ico',
+      'assets/favicon-16x16.png',
+      'assets/favicon-32x32.png',
+      'assets/favicon-48x48.png',
+      'assets/apple-touch-icon.png',
+      'assets/og-card.svg'
+    ]);
+
+    function reservePdfAssetPath(slugPart, docIdx, hash8) {
+      const safeSlug = String(slugPart || 'dosya').replace(/[^a-z0-9-]/g, '-').slice(0, 56).replace(/-+$/g, '') || 'dosya';
+      let candidate = `assets/${safeSlug}-belge-${docIdx + 1}-${hash8}.pdf`;
+      let counter = 2;
+      while (usedAssetPaths.has(candidate)) {
+        candidate = `assets/${safeSlug}-belge-${docIdx + 1}-${hash8}-${counter}.pdf`;
+        counter += 1;
+      }
+      usedAssetPaths.add(candidate);
+      return candidate;
+    }
+
+    dossierPages.forEach(entry => {
+      const d = entry && entry.dossier;
+      if (!d || !Array.isArray(d.pdfDocuments)) return;
+      d.pdfDocuments.forEach((doc, docIdx) => {
+        if (!doc || typeof doc !== 'object') return;
+        const srcKind = doc.sourceKind || (doc.pdfSrc ? 'local' : 'url');
+        if (srcKind !== 'local' || typeof doc.pdfSrc !== 'string') return;
+        const trimmed = doc.pdfSrc.trim();
+        const m = trimmed.match(/^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/i);
+        if (m) {
+          const hash8 = computePdfContentHash8(m[1]);
+          const assetPath = reservePdfAssetPath(entry.slug, docIdx, hash8);
+          files.push({
+            path: assetPath,
+            content: m[1],
+            encoding: 'base64',
+            mimeType: 'application/pdf'
+          });
+          pdfSrcMap.set(doc, assetPath);
+        } else if (/^assets\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.pdf$/i.test(trimmed)) {
+          usedAssetPaths.add(trimmed);
+          pdfSrcMap.set(doc, trimmed);
+        }
+      });
+    });
+
+    return {
+      files,
+      pdfSrcMap,
+      usedAssetPaths
+    };
+  }
+
+  /**
+   * Kamusal dosyaların "Dosya Kapsamı" bölümüne eklenen yerel görselleri
+   * (`data:image/*;base64,...`) içerik-hash'li `assets/<slug>-kapsam-<n>-<hash8>.<ext>`
+   * statik ikili dosyalarına dönüştürmek üzere dışa aktarım planı üretir.
+   * @param {Object} [state] - Editör durum nesnesi
+   * @param {Object} [routeTable] - Önceden çözümlenmiş rota tablosu
+   * @param {Set<string>} [seedUsedPaths] - Çakışma kontrolü için önceden ayrılmış varlık yolları
+   * @returns {{files: Array, imageSrcMap: Map, imageMimeMap: Map, usedAssetPaths: Set<string>}}
+   */
+  function collectDossierScopeMediaAssets(state, routeTable, seedUsedPaths) {
+    const st = state || KS.state || {};
+    const table = routeTable || buildSiteRouteTable(st);
+    const dossierPages = Array.isArray(table.dossierPages) ? table.dossierPages : [];
+    const files = [];
+    const imageSrcMap = new Map();
+    const imageMimeMap = new Map();
+    const usedAssetPaths = new Set(seedUsedPaths || [
+      'assets/site.css',
+      'assets/logo.png',
+      'assets/logo.webp',
+      'assets/favicon.ico',
+      'assets/favicon-16x16.png',
+      'assets/favicon-32x32.png',
+      'assets/favicon-48x48.png',
+      'assets/apple-touch-icon.png',
+      'assets/og-card.svg'
+    ]);
+
+    function reserveScopeAssetPath(slugPart, imgIdx, hash8, ext) {
+      const safeSlug = String(slugPart || 'dosya').replace(/[^a-z0-9-]/g, '-').slice(0, 56).replace(/-+$/g, '') || 'dosya';
+      let candidate = `assets/${safeSlug}-kapsam-${imgIdx + 1}-${hash8}.${ext}`;
+      let counter = 2;
+      while (usedAssetPaths.has(candidate)) {
+        candidate = `assets/${safeSlug}-kapsam-${imgIdx + 1}-${hash8}-${counter}.${ext}`;
+        counter += 1;
+      }
+      usedAssetPaths.add(candidate);
+      return candidate;
+    }
+
+    dossierPages.forEach(entry => {
+      const d = entry && entry.dossier;
+      if (!d || !Array.isArray(d.scopeImages)) return;
+      d.scopeImages.forEach((img, imgIdx) => {
+        if (!img || typeof img !== 'object' || typeof img.src !== 'string') return;
+        const trimmed = img.src.trim();
+        const m = trimmed.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+        if (m) {
+          const subtype = m[1].toLowerCase();
+          const ext = (subtype === 'jpeg' || subtype === 'jpg') ? 'jpg' : subtype;
+          const mimeType = ext === 'jpg' ? 'image/jpeg' : ('image/' + ext);
+          const hash8 = computePdfContentHash8(m[2]);
+          const assetPath = reserveScopeAssetPath(entry.slug, imgIdx, hash8, ext);
+          files.push({
+            path: assetPath,
+            content: m[2],
+            encoding: 'base64',
+            mimeType
+          });
+          imageSrcMap.set(img, assetPath);
+          imageMimeMap.set(img, mimeType);
+        } else if (/^assets\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(?:png|jpe?g|webp|gif)$/i.test(trimmed)) {
+          const extMatch = trimmed.toLowerCase().match(/\.([a-z0-9]+)$/);
+          const ext = extMatch ? extMatch[1] : 'png';
+          const mimeType = (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : ('image/' + ext);
+          usedAssetPaths.add(trimmed);
+          imageSrcMap.set(img, trimmed);
+          imageMimeMap.set(img, mimeType);
+        }
+      });
+    });
+
+    return {
+      files,
+      imageSrcMap,
+      imageMimeMap,
+      usedAssetPaths
     };
   }
 
@@ -504,5 +732,7 @@ window.KarapurcekStudio.registerModule('generator/slug-resolver', function (KS) 
   KS.generator.normalizeTurkishSlug = normalizeTurkishSlug;
   KS.generator.buildSiteRouteTable = buildSiteRouteTable;
   KS.generator.collectNewsMediaAssets = collectNewsMediaAssets;
+  KS.generator.collectDossierPdfAssets = collectDossierPdfAssets;
+  KS.generator.collectDossierScopeMediaAssets = collectDossierScopeMediaAssets;
   KS.generator.buildDossierFilterModel = buildDossierFilterModel;
 });

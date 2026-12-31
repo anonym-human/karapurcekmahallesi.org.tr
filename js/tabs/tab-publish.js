@@ -19,64 +19,113 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     const g = st.github || {};
 
     const cls = (status) => {
+      if (status === 'running') return 'is-working';
+      if (status === 'pending') return 'is-skipped';
       if (status === 'ok' || status === 'deployed' || status === 'purged' || status === 'synced' || status === 'noop' || status === 'dry_run') return 'is-ok';
       if (status === 'skipped') return 'is-skipped';
-      if (status === 'auth_required' || status === 'conflict') return 'is-warn';
+      if (status === 'partial' || status === 'auth_required' || status === 'conflict' || status === 'mode_branch_conflict') return 'is-warn';
       return 'is-error';
     };
 
     const cfgLabel = !cfg
       ? ''
-      : (cfg.status === 'secret_blocked'
-          ? 'Sızıntı Engeli'
-          : (cfg.status === 'synced'
-              ? 'Temiz + Senkron'
-              : (cfg.status === 'dry_run'
-                  ? 'Temiz (Deneme)'
-                  : (cfg.ok ? 'Güvenlik Temiz' : 'Hata'))));
-    const bLabel = b.status === 'secret_blocked'
-      ? 'Sızıntı Engeli'
-      : (b.status === 'dry_run'
-          ? (b.fileCount ? b.fileCount + ' dosya (Deneme)' : 'Deneme Temiz')
-          : (b.ok ? (b.fileCount ? b.fileCount + ' dosya' : 'Hazır') : 'Hata'));
-    const sLabel = s.status === 'deployed'
-      ? 'Yüklendi'
-      : (s.status === 'dry_run'
-          ? 'Hazır (Deneme)'
-          : (s.status === 'skipped' ? (s.configured ? 'Atlandı' : 'Tanımlı Değil') : 'Hata'));
-    const cLabel = c.status === 'purged'
-      ? 'Temizlendi'
-      : (c.status === 'dry_run'
-          ? 'Hazır (Deneme)'
-          : (c.status === 'skipped' ? 'Atlandı' : 'Uyarı'));
-    const gLabel = g.status === 'synced'
-      ? `${lastPub.version || ''} Güncellendi`
-      : (g.status === 'dry_run'
-          ? 'Deneme Temiz'
-          : (g.status === 'noop'
-              ? 'Zaten Güncel'
-              : (g.status === 'auth_required'
-                  ? 'Yetki Gerekli'
-                  : (g.status === 'conflict'
-                      ? 'Çakışma'
-                      : (g.status === 'secret_blocked'
-                          ? 'Güvenlik Engeli'
-                          : (g.status === 'skipped' ? 'Atlandı' : 'Uyarı'))))));
+      : (cfg.status === 'running'
+          ? 'Denetleniyor...'
+          : (cfg.status === 'pending'
+              ? 'Bekliyor'
+              : (cfg.status === 'secret_blocked'
+                  ? 'Sızıntı Engeli'
+                  : (cfg.status === 'synced'
+                      ? 'Temiz + Senkron'
+                      : (cfg.status === 'dry_run'
+                          ? 'Temiz (Deneme)'
+                          : (cfg.ok ? 'Güvenlik Temiz' : 'Hata'))))));
+    const bLabel = b.status === 'running'
+      ? 'Derleniyor...'
+      : (b.status === 'pending'
+          ? 'Bekliyor'
+          : (b.status === 'secret_blocked'
+              ? 'Sızıntı Engeli'
+              : (b.status === 'dry_run'
+                  ? (b.fileCount ? b.fileCount + ' dosya (Deneme)' : 'Deneme Temiz')
+                  : (b.ok ? (b.fileCount ? b.fileCount + ' dosya' : 'Hazır') : 'Hata'))));
+    const sLabel = s.status === 'running'
+      ? 'Yükleniyor...'
+      : (s.status === 'pending'
+          ? 'Bekliyor'
+          : (s.status === 'deployed'
+              ? 'Yüklendi'
+              : (s.status === 'dry_run'
+                  ? 'Hazır (Deneme)'
+                  : (s.status === 'skipped'
+                      ? (s.blockedBy === 'github_preflight' ? 'Durduruldu (Ön Kontrol)' : (s.configured ? 'Atlandı' : 'Tanımlı Değil'))
+                      : 'Hata'))));
+    const cLabel = c.status === 'running'
+      ? 'Temizleniyor...'
+      : (c.status === 'pending'
+          ? 'Bekliyor'
+          : (c.status === 'purged'
+              ? 'Temizlendi'
+              : (c.status === 'dry_run'
+                  ? 'Hazır (Deneme)'
+                  : (c.status === 'skipped'
+                      ? (c.blockedBy === 'github_preflight'
+                          ? 'Durduruldu (Ön Kontrol)'
+                          : (c.blockedBy === 'server_not_deployed' ? 'Atlandı (Sunucu)' : 'Atlandı'))
+                      : 'Uyarı'))));
+    const resolveGithubStageLabel = () => {
+      if (g.status === 'running') return 'Gönderiliyor...';
+      if (g.status === 'pending') return 'Bekliyor';
+      if (g.status === 'synced') return `${lastPub.version || ''} Güncellendi`.trim();
+      if (g.status === 'partial') return 'Kısmi (Etiket Uyarısı)';
+      if (g.status === 'dry_run') return 'Deneme Temiz';
+      if (g.status === 'noop') return 'Zaten Güncel';
+      if (g.status === 'auth_required') return 'Yetki Gerekli';
+      if (g.errorCode === 'mode_branch_conflict') return 'Dal Çakışması';
+      if (g.errorCode === 'remote_url_mismatch') return 'Uzak Depo Uyuşmazlığı';
+      if (g.errorCode === 'dirty_source_publish_blocked') return 'Kirli Kaynak Engeli';
+      if (g.status === 'conflict') return 'Çakışma';
+      if (g.errorCode === 'timeout' || g.status === 'timeout') return 'Zaman Aşımı';
+      if (g.status === 'secret_blocked') return 'Güvenlik Engeli';
+      if (g.status === 'skipped') {
+        return g.blockedBy === 'server_error' ? 'Durduruldu (Sunucu Hatası)' : 'Atlandı';
+      }
+      return 'Uyarı';
+    };
+    const gLabel = resolveGithubStageLabel();
 
     const detailLines = [];
-    if (cfg && cfg.message && (!cfg.ok || cfg.publicSynced || cfg.wouldSyncPublic)) {
+    if (lastPub.syncScope) {
+      const scopeMode = lastPub.syncScope === 'publish' ? 'publish' : 'all';
+      const scopeLabel = scopeMode === 'all'
+        ? "Tam Kapsam (syncScope: 'all' — tüm kalıcı dosyalar, sayfalar, varlıklar ve kaynak)"
+        : "Yalnızca Çıktı Paketi (publish)";
+      const counts = [];
+      if (b.fileCount) counts.push(`${b.fileCount} derlenen çıktı`);
+      if (g.includedCount) counts.push(`${g.includedCount} eşitlenen proje dosyası`);
+      detailLines.push(`Kapsam: ${scopeLabel}${counts.length ? ' • ' + counts.join(' • ') : ''}`);
+    }
+    if (cfg && cfg.message && (!cfg.ok || cfg.publicSynced || cfg.wouldSyncPublic) && cfg.status !== 'running' && cfg.status !== 'pending') {
       detailLines.push(`Yapılandırma: ${cfg.message}`);
     }
-    if (b.message && !b.ok) detailLines.push(`Derleme: ${b.message}`);
-    if (s.message && s.status !== 'deployed') detailLines.push(`Sunucu: ${s.message}`);
-    if (c.message && c.status === 'error') detailLines.push(`Cloudflare: ${c.message}`);
+    if (b.message && !b.ok && b.status !== 'running' && b.status !== 'pending') detailLines.push(`Derleme: ${b.message}`);
+    if (s.message && s.status !== 'deployed' && s.status !== 'running' && s.status !== 'pending') detailLines.push(`Sunucu: ${s.message}`);
+    if (c.message && (c.status === 'error' || c.blockedBy === 'server_not_deployed')) detailLines.push(`Cloudflare: ${c.message}`);
     if (g.commitSubject) {
-      const tagNote = g.tagName && (g.tagStatus === 'pushed' || g.tagStatus === 'exists')
-        ? ` • Etiket: ${g.tagName}`
-        : '';
+      const pushedTags = Array.isArray(g.pushedTags) ? g.pushedTags.filter(Boolean) : [];
+      const tagNote = pushedTags.length
+        ? ` • Etiketler: ${pushedTags.join(', ')}`
+        : (g.tagName && (g.tagStatus === 'pushed' || g.tagStatus === 'exists')
+            ? ` • Etiket: ${g.tagName}`
+            : '');
       detailLines.push(`GitHub Commit: ${g.commitSubject}${g.commitHash ? ' (' + g.commitHash + ')' : ''}${tagNote}`);
-    } else if (g.message && g.status !== 'synced' && g.status !== 'noop') {
+    } else if (g.message && g.status !== 'synced' && g.status !== 'noop' && g.status !== 'running' && g.status !== 'pending') {
       detailLines.push(`GitHub: ${g.message}`);
+    }
+    if (Array.isArray(g.preservedLocalFiles) && g.preservedLocalFiles.length) {
+      const sample = g.preservedLocalFiles.slice(0, 4).join(', ');
+      const extra = g.preservedLocalFiles.length > 4 ? ` (+${g.preservedLocalFiles.length - 4})` : '';
+      detailLines.push(`Korunan yerel geliştirme dosyaları (yayın dışı): ${g.preservedLocalFiles.length} dosya (${sample}${extra})`);
     }
     if (g.tagMessage && g.tagOk === false) {
       detailLines.push(`Git Etiketi Uyarısı: ${g.tagMessage}`);
@@ -91,6 +140,112 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
         <span class="publish-stage-pill ${cls(g.status)}">4. GitHub: ${escapeHtml(gLabel)}</span>
       </div>
       ${detailLines.length ? `<div class="publish-stage-details">${detailLines.map(line => `<div>${escapeHtml(line)}</div>`).join('')}</div>` : ''}
+    `;
+  }
+
+  function renderPublicAutomationSettingsEditor(ac) {
+    const ps = (ac && ac.publicSummary) || {};
+    const deployMethod = String(ps.deployMethod || 'auto');
+    const sshUser = String(ps.sshUser || 'yayinci');
+    const sshPort = Number(ps.sshPort || 22);
+    const webRoot = String(ps.webRoot || '/var/www/karapurcekmahallesi.org.tr/html');
+    const ghEnabled = ps.githubEnabled !== false;
+    const ghRemoteUrl = String(ps.githubRemoteUrl || '');
+    const ghBranch = String(ps.githubBranch || 'main');
+    const ghAutoTag = ps.autoTagReleases !== false;
+    const ghAutoSyncOnExport = Boolean(ps.autoSyncOnExport);
+    const cfPurgeOnPublish = ps.purgeOnPublish !== false;
+    const cfAutoPurgeOnExport = Boolean(ps.autoPurgeOnExport);
+    const autoBumpPatch = ps.autoBumpPatchIfNoChangelog !== false;
+    const maxReqMb = Number(ps.editorMaxRequestMb || 32);
+    const isOpen = Boolean(KS.ui && KS.ui.publicConfigPanelOpen);
+    const lastPubCfgMsg = KS.persistence.lastPublicConfigMessage || '';
+
+    const methodOpt = (v, label) => `<option value="${escapeHtml(v)}"${deployMethod === v ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+
+    return `
+      <details class="public-config-details" id="publicConfigDetails"${isOpen ? ' open' : ''} ontoggle="window.KarapurcekStudio.ui.publicConfigPanelOpen = this.open">
+        <summary class="public-config-summary">Kamusal Otomasyon Ayarlarını Düzenle (<code>otomasyon-ayarlari.json</code>)</summary>
+        <div class="public-config-body">
+          <div class="hint-box" style="margin-bottom:10px;">
+            Bu form yalnızca <strong>hassas olmayan kamusal ayarları</strong> <code>otomasyon-ayarlari.json</code> dosyasına yazar.
+            Sunucu IP, SSH özel anahtarı, Cloudflare API Token veya GitHub PAT gibi gizli bilgileri buraya <strong>yazmayın</strong>; onlar için
+            <button type="button" class="btn-sm btn-edit" onclick="switchTab('tab-secrets')" style="margin-left:4px; padding:2px 7px;">Hassas Bilgiler</button> sekmesini kullanın.
+          </div>
+          <form id="publicAutomationConfigForm" onsubmit="submitPublicAutomationConfig(event)">
+            <div class="public-config-grid">
+              <div class="form-group">
+                <label class="form-label" for="pubCfgDeployMethod">Dağıtım Yöntemi</label>
+                <select id="pubCfgDeployMethod" class="form-input">
+                  ${methodOpt('auto', 'Otomatik (auto)')}
+                  ${methodOpt('ssh_rsync', 'SSH / rsync')}
+                  ${methodOpt('http_agent', 'HTTP Deploy Agent')}
+                  ${methodOpt('local_copy', 'Yerel Web Kökü (local_copy)')}
+                  ${methodOpt('none', 'Kapalı (none)')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pubCfgSshUser">SSH Kullanıcısı</label>
+                <input type="text" id="pubCfgSshUser" class="form-input" value="${escapeHtml(sshUser)}" maxlength="64" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pubCfgSshPort">SSH Portu</label>
+                <input type="number" id="pubCfgSshPort" class="form-input" value="${escapeHtml(String(sshPort))}" min="1" max="65535" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pubCfgMaxRequestMb">Medya / İstek Sınırı (MB)</label>
+                <input type="number" id="pubCfgMaxRequestMb" class="form-input" value="${escapeHtml(String(maxReqMb))}" min="1" max="100" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pubCfgWebRoot">Sunucu Web Kök Dizini (<code>webRoot</code>)</label>
+              <input type="text" id="pubCfgWebRoot" class="form-input" value="${escapeHtml(webRoot)}" maxlength="256" required>
+            </div>
+            <div class="public-config-grid">
+              <div class="form-group">
+                <label class="form-label" for="pubCfgGhRemoteUrl">GitHub Uzak Depo URL (Şifresiz)</label>
+                <input type="text" id="pubCfgGhRemoteUrl" class="form-input" value="${escapeHtml(ghRemoteUrl)}" maxlength="256" placeholder="https://github.com/kullanici/depo.git">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pubCfgGhBranch">GitHub Hedef Dalı (<code>branch</code>)</label>
+                <input type="text" id="pubCfgGhBranch" class="form-input" value="${escapeHtml(ghBranch)}" maxlength="64" required>
+              </div>
+            </div>
+            <div class="public-config-checks">
+              <label class="public-config-check">
+                <input type="checkbox" id="pubCfgGhEnabled"${ghEnabled ? ' checked' : ''}>
+                <span>GitHub otomatik senkronizasyonu etkin (<code>githubSync.enabled</code>)</span>
+              </label>
+              <label class="public-config-check">
+                <input type="checkbox" id="pubCfgGhAutoTag"${ghAutoTag ? ' checked' : ''}>
+                <span>Sürüm yayınında semantik <code>vX.Y.Z</code> Git etiketi ve GitHub Release oluştur (<code>autoTagReleases</code>)</span>
+              </label>
+              <label class="public-config-check">
+                <input type="checkbox" id="pubCfgAutoBumpPatch"${autoBumpPatch ? ' checked' : ''}>
+                <span>Bekleyen <code>DEGISIKLIKLER.md</code> kaydı yoksa patch sürümü otomatik artır (<code>autoBumpPatchIfNoChangelog</code>)</span>
+              </label>
+              <label class="public-config-check">
+                <input type="checkbox" id="pubCfgCfPurgeOnPublish"${cfPurgeOnPublish ? ' checked' : ''}>
+                <span>Sunucu yayını başarılı olunca Cloudflare önbelleğini temizle (<code>purgeOnPublish</code>)</span>
+              </label>
+              <label class="public-config-check">
+                <input type="checkbox" id="pubCfgCfAutoPurgeOnExport"${cfAutoPurgeOnExport ? ' checked' : ''}>
+                <span>"Son Hal Test" sonrası canlı Cloudflare temizliği yap (önerilen: kapalı)</span>
+              </label>
+              <label class="public-config-check">
+                <input type="checkbox" id="pubCfgGhAutoSyncOnExport"${ghAutoSyncOnExport ? ' checked' : ''}>
+                <span>"Son Hal Test" sonrası canlı GitHub push yap (önerilen: kapalı)</span>
+              </label>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button type="submit" class="btn-sm btn-edit" id="savePublicConfigBtn" style="flex:1; padding:8px;">
+                Kamusal Ayarları Kaydet
+              </button>
+            </div>
+            <div id="publicConfigStatus" class="son-hal-inline-status${lastPubCfgMsg ? ' is-success' : ''}" role="status" aria-live="polite" style="margin-top:8px;">${escapeHtml(lastPubCfgMsg || 'Değişiklikler yalnızca otomasyon-ayarlari.json (hassas bölüm boş) dosyasına yazılır.')}</div>
+          </form>
+        </div>
+      </details>
     `;
   }
 
@@ -163,6 +318,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
           <button type="button" class="btn-sm btn-secondary" id="syncPublicConfigBtn" onclick="syncPublicAutomationConfig()" style="flex:1;">Kamusal Ayarları Eşitle</button>
           <button type="button" class="btn-sm btn-secondary" onclick="openPublishGuide('otomasyon-yapilandirma')" style="flex:1;">Yapılandırma Kılavuzu</button>
         </div>
+        ${renderPublicAutomationSettingsEditor(ac)}
       </div>
     `;
   }
@@ -214,8 +370,22 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     const autoCfg = (pubStatus && pubStatus.automationConfig) || KS.persistence.automationConfigStatus || null;
     const lastPub = KS.persistence.lastPublishResult || null;
     const serverDeployInfo = (pubStatus && pubStatus.serverDeploy) ? pubStatus.serverDeploy : null;
-    const currentVer = (pubStatus && pubStatus.currentVersion) || KS.config.EDITOR_VERSION || 'V9.10.0';
+    const currentVer = (pubStatus && pubStatus.currentVersion) || KS.config.EDITOR_VERSION || 'V9.15.0';
     const nextVer = (pubStatus && pubStatus.nextPublishVersion) || currentVer;
+    const selectedMode = (KS.ui && KS.ui.publishMode === 'content_only') ? 'content_only' : 'release';
+    const selectedScope = (KS.ui && KS.ui.syncScope === 'publish') ? 'publish' : 'all';
+    const pubSumForHint = (autoCfg && autoCfg.publicSummary) || {};
+    const autoBumpFlag = pubSumForHint.autoBumpPatchIfNoChangelog !== false;
+    const autoTagFlag = pubSumForHint.autoTagReleases !== false;
+    const modeHintText = selectedMode === 'content_only'
+      ? 'İçerik Yayını kipi: Yalnızca site derlenip sunucuya yüklenir ve GitHub\'a sürüm numarası artırılmadan, yeni Git etiketi/Release açılmadan gönderilir. Küçük haber, yazım veya veri düzeltmeleri için idealdir.'
+      : `Tam Sürüm Yayını kipi: ${autoBumpFlag ? 'bekleyen günlük kaydı yoksa patch sürüm otomatik artırılır' : 'autoBumpPatchIfNoChangelog=false nedeniyle sürüm yalnızca DEGISIKLIKLER.md kaydı varsa değişir'} ${autoTagFlag ? 've semantik vX.Y.Z Git etiketi / Release açılır' : '(autoTagReleases=false nedeniyle etiketleme kapalı)'}.`;
+    const scopeHintText = selectedScope === 'all'
+      ? "Tam Kapsam (syncScope: 'all'): Tüm kalıcı kent sorunu dosyaları, etkinlik sayfaları, haberler, ana dizinler, varlıklar, meta veriler ve proje dosyaları tek tıkla otomatik derlenip eşitlenir; terminal gerekmez."
+      : "Yalnızca Çıktı Paketi (publish): Sadece üretilen statik site (son-hal/), değişiklik günlüğü ve sürüm dosyaları eşitlenir; diğer yerel geliştirme dosyaları yayın dışında tutulur.";
+    const verBadgeText = selectedMode === 'content_only'
+      ? `${currentVer} (Sürüm Sabit)`
+      : (nextVer !== currentVer ? `${currentVer} → ${nextVer}` : currentVer);
 
     const pubToneClass = !lastPub
       ? 'son-hal-inline-status'
@@ -225,8 +395,8 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     const pubStatusText = lastPub
       ? `${lastPub.message}${lastPub.publishedAt ? ' (' + formatTimeShort(new Date(lastPub.publishedAt)) + ')' : ''}`
       : (serverAvailable
-          ? `Hazır (${currentVer}): "Yayınla" düğmesine tek tıkla bastığınızda Zero-JS site derlenir, sunucuya yüklenir ve sürüm numarası + otomatik değişiklik özetiyle GitHub'a gönderilir.`
-          : 'Tam otomatik "Yayınla" hattı için editörü python3 baslat.py ile başlatın (çevrimdışı ortamda aşağıdan .zip paketi indirebilirsiniz).');
+          ? `Hazır (${currentVer}): "Yayınla" düğmesine tek tıkla bastığınızda terminal gerekmeden tüm site (syncScope: 'all') derlenir, sunucuya yüklenir ve sürüm numarası + otomatik değişiklik özetiyle GitHub'a gönderilir.`
+          : 'Tam otomatik "Yayınla" hattı için editörü yerel sunucu (baslat.py) üzerinden açın; çevrimdışı ortamda aşağıdan .zip paketi indirebilirsiniz.');
 
     const lastExport = KS.persistence.lastSonHalExport;
     const lastExportGh = (lastExport && typeof lastExport.githubSync === 'object') ? lastExport.githubSync : null;
@@ -278,7 +448,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     let cfStatusClass = 'son-hal-inline-status';
     let cfStatusText = '';
     if (!serverAvailable) {
-      cfStatusText = 'Otomatik Cloudflare Purge Everything için editörü python3 baslat.py ile açın veya terminalde ./yayinla.sh kullanın.';
+      cfStatusText = 'Otomatik Cloudflare Purge Everything için editörü yerel sunucu (baslat.py) üzerinden açın.';
     } else if (!cfConfigured) {
       cfStatusText = 'Otomatik temizleme henüz etkin değil: otomasyon-ayarlari.yerel.json dosyasında sensitive.cloudflare.zoneId ve sensitive.cloudflare.apiToken alanlarını doldurun (isteğe bağlı .env de desteklenir).';
     } else if (lastPurge && lastPurge.status === 'purged') {
@@ -314,10 +484,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
       ghStatusText = 'Otomatik GitHub senkronizasyonu için editörü python3 baslat.py ile başlatın veya Debian 13 üzerinde systemd path izleyiciyi kurun.';
     } else if (!ghConfigured) {
       ghStatusText = `Henüz etkin değil: otomasyon-ayarlari.json (public.githubSync) ve otomasyon-ayarlari.yerel.json (sensitive.githubSync.token veya sshKeyPath) alanlarını tamamlayın.`;
-    } else if (lastGhSync && (lastGhSync.status === 'auth_required' || lastGhSync.status === 'conflict')) {
+    } else if (lastGhSync && (lastGhSync.status === 'partial' || lastGhSync.tagOk === false || lastGhSync.status === 'auth_required' || lastGhSync.status === 'conflict')) {
       ghStatusClass = 'son-hal-inline-status is-warning';
-      ghStatusText = lastGhSync.message || 'GitHub push için kimlik doğrulaması veya uzak geçmiş kontrolü gerekiyor.';
-    } else if (lastGhSync && (lastGhSync.status === 'error' || lastGhSync.status === 'secret_blocked' || lastGhSync.status === 'lock_timeout')) {
+      ghStatusText = lastGhSync.message || 'GitHub push kısmi uyarıyla tamamlandı veya kimlik/geçmiş kontrolü gerekiyor.';
+    } else if (lastGhSync && (lastGhSync.status === 'error' || lastGhSync.status === 'secret_blocked' || lastGhSync.status === 'lock_timeout' || lastGhSync.status === 'timeout')) {
       ghStatusClass = 'son-hal-inline-status is-error';
       ghStatusText = lastGhSync.message || 'GitHub senkronizasyonu güvenlik kapısı veya ağ hatası nedeniyle durduruldu.';
     } else if (lastGhSync && (lastGhSync.status === 'synced' || lastGhSync.status === 'noop')) {
@@ -333,12 +503,19 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
     const ghStrategyLabel = (ghStatus && ghStatus.repoStrategy === 'root_git') ? 'Tek Kök .git' : 'İzole Çalışma';
     const ghTagLabel = (ghStatus && ghStatus.latestTag) ? String(ghStatus.latestTag) : 'yok';
     const ghHooksLabel = (ghStatus && ghStatus.hooksPath) ? String(ghStatus.hooksPath) : '.git/hooks';
+    const ghSshSigning = (ghStatus && typeof ghStatus.sshSigning === 'object' && ghStatus.sshSigning) ? ghStatus.sshSigning : null;
+    const ghSshLabel = ghSshSigning
+      ? (ghSshSigning.active ? `SSH (${ghSshSigning.keyName || 'ed25519'})` : 'Pasif (otomatik geri dönüş)')
+      : 'Pasif';
+    const ghUnpushedCommits = Number((ghStatus && ghStatus.unpushedCommitsCount) || 0);
+    const ghUnpushedTags = (ghStatus && Array.isArray(ghStatus.unpushedTags)) ? ghStatus.unpushedTags.filter(Boolean) : [];
     const ghRepoMetaHtml = ghPublicRepoUrl
       ? `<div style="font-size:11.5px; color:var(--studio-muted); margin-bottom:6px; line-height:1.45;">
           Depo: <code class="studio-mono">${escapeHtml(ghPublicRepoUrl)}</code> •
           Strateji: <strong>${escapeHtml(ghStrategyLabel)}</strong> •
           Etiket: <code class="studio-mono">${escapeHtml(ghTagLabel)}</code> •
           Kanca: <code class="studio-mono">${escapeHtml(ghHooksLabel)}</code> •
+          İmza: <strong>${escapeHtml(ghSshLabel)}</strong> •
           Hash: <strong>${escapeHtml((ghStatus.repoObjectFormat || 'sha1').toUpperCase())}</strong>${ghStatus.licenseSpdx ? ` • Lisans: <strong>${escapeHtml(ghStatus.licenseSpdx)}</strong>` : ''}
         </div>`
       : '';
@@ -349,7 +526,8 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
           (<strong>${(Number(ghChangelog.activeBytes || 0) / 1024).toFixed(1)} / ${(Number(ghChangelog.maxBytes || 102400) / 1024).toFixed(0)} KB</strong>) •
           Arşiv: <strong>${Number(ghChangelog.archiveCount || 0)}</strong> •
           Bekleyen yorum: <strong>${Number(ghChangelog.pendingCount || 0)}</strong> •
-          Son eşitlenen: <code>${escapeHtml(ghChangelog.lastSyncedId || 'yok')}</code>
+          GitHub'a son eşitlenen: <code>${escapeHtml(ghChangelog.lastSyncedId || 'yok')}</code> •
+          Push bekleyen commit: <strong>${ghUnpushedCommits}</strong>${ghUnpushedTags.length ? ` • Bekleyen etiket: <code class="studio-mono">${escapeHtml(ghUnpushedTags.join(', '))}</code>` : ''}
         </div>`
       : '';
 
@@ -364,22 +542,38 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
       <div class="card-box">
         <div class="card-box-header">
           <span>Sıfır Angarya Otomatik Yayın Hattı</span>
-          <span class="history-badge latest studio-mono">${escapeHtml(currentVer)}${nextVer !== currentVer ? ' → ' + escapeHtml(nextVer) : ''}</span>
+          <span class="history-badge latest studio-mono" id="publishVersionBadge">${escapeHtml(verBadgeText)}</span>
         </div>
         <p style="font-size:12px; color:var(--studio-muted); line-height:1.5; margin-bottom:8px;">
-          Tek tıkla: <strong>0)</strong> sızıntı güvenlik kapısı &amp; kamusal ayar eşitlemesi çalışır, <strong>1)</strong> Zero-JS + SEO statik site derlenir (<code>son-hal/</code>), <strong>2)</strong> yapılandırılan sunucuya yüklenir, <strong>3)</strong> Cloudflare önbelleği temizlenir, <strong>4)</strong> sürüm numarası ve değişiklik özetiyle GitHub'a gönderilir.
+          Tek tıkla (sıfır terminal): <strong>0)</strong> sızıntı güvenlik kapısı &amp; kamusal ayar eşitlemesi çalışır, <strong>1)</strong> Zero-JS + SEO statik site derlenir (<code>son-hal/</code>), <strong>2)</strong> yapılandırılan sunucuya yüklenir, <strong>3)</strong> sunucu dağıtımı başarılıysa Cloudflare önbelleği temizlenir, <strong>4)</strong> seçilen kapsamla (varsayılan <code>syncScope: 'all'</code>) GitHub'a gönderilir ve <code>kayıtlar/</code> yedeği otomatik alınır.
         </p>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
           <span class="history-badge ${serverDeployInfo && serverDeployInfo.configured ? 'latest' : ''}">Sunucu: ${escapeHtml(serverBadgeText)}</span>
           <span class="history-badge ${ghConfigured ? 'latest' : ''}">GitHub: ${escapeHtml(ghBadge)}</span>
           <span class="history-badge ${cfConfigured ? 'latest' : ''}">Cloudflare: ${escapeHtml(cfBadge)}</span>
         </div>
+        <div class="publish-mode-box">
+          <label class="form-label" for="publishModeSelect">Yayın Kipi (İçerik Düzeltmesi / Sürüm Yayını)</label>
+          <select id="publishModeSelect" class="form-input" onchange="setSelectedPublishMode(this.value)">
+            <option value="release"${selectedMode === 'release' ? ' selected' : ''}>Tam Sürüm &amp; GitHub Release Yayını (Varsayılan)</option>
+            <option value="content_only"${selectedMode === 'content_only' ? ' selected' : ''}>Yalnızca İçerik Yayını — Sürüm/Etiket Artırma</option>
+          </select>
+          <div class="publish-mode-hint" id="publishModeHint">${escapeHtml(modeHintText)}</div>
+        </div>
+        <div class="publish-mode-box">
+          <label class="form-label" for="publishSyncScopeSelect">Senkronizasyon Kapsamı (<code>syncScope</code>)</label>
+          <select id="publishSyncScopeSelect" class="form-input" onchange="setSelectedSyncScope(this.value)">
+            <option value="all"${selectedScope === 'all' ? ' selected' : ''}>Tam Kapsam (syncScope: 'all' — Tüm dosyalar, sayfalar, varlıklar ve kaynak) [Varsayılan]</option>
+            <option value="publish"${selectedScope === 'publish' ? ' selected' : ''}>Yalnızca Çıktı Paketi (publish — Sadece son-hal/, günlük ve sürüm dosyaları)</option>
+          </select>
+          <div class="publish-mode-hint" id="publishSyncScopeHint">${escapeHtml(scopeHintText)}</div>
+        </div>
         <div class="form-group" style="margin-bottom:10px;">
           <label class="form-label" for="publishOptionalNote">İsteğe Bağlı Kısa Yayın Notu (Zorunlu Değildir)</label>
           <input type="text" id="publishOptionalNote" class="form-input" maxlength="160" placeholder="Boş bırakılırsa sürüm numarası ve değişiklik özeti otomatik üretilir">
         </div>
         <button type="button" class="action-btn publish-primary-btn" id="tabPublishAllBtn" style="width:100%; justify-content:center; padding:11px;" onclick="publishAllOneClick()">
-          Tek Tıkla Yayınla (Sunucu + GitHub)
+          ${selectedMode === 'content_only' ? 'Yalnızca İçerik Yayınla (Sürüm Artırmadan)' : 'Tek Tıkla Yayınla (Sunucu + GitHub)'}
         </button>
         <button type="button" class="btn-sm btn-secondary" id="tabPublishDryRunBtn" style="width:100%; justify-content:center; margin-top:7px; padding:8px;" onclick="verifyPublishConfigDryRun()">
           Ayarları Doğrula (Deneme / Dry-Run)
@@ -401,11 +595,11 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
       <div class="section-title" style="margin-top:16px;">Son Hal Test (son-hal/ Klasörüne Aktarım)</div>
       <div class="card-box">
         <div class="card-box-header">
-          <span>Yerel Klasör Test Çıktısı</span>
+          <span>Yalnızca Yerel Test Çıktısı</span>
           <span class="history-badge latest">son-hal/index.html</span>
         </div>
         <p style="font-size:12px; color:var(--studio-muted); line-height:1.5; margin-bottom:10px;">
-          Tüm Zero-JS HTML5 sayfalarını ve göreli yerel varlıkları proje kökündeki <code>son-hal/</code> klasörüne temiz biçimde yazar; eski veya yetim çıktı dosyalarını kaldırır.
+          Tüm Zero-JS HTML5 sayfalarını ve göreli yerel varlıkları proje kökündeki <code>son-hal/</code> klasörüne temiz biçimde yazar; varsayılan olarak canlı sunucuya, Cloudflare'e veya GitHub'a hiçbir istek göndermez.
         </p>
         <button type="button" class="action-btn son-hal-btn" id="publishSonHalTestBtn" style="width:100%; justify-content:center; padding:10px;" onclick="exportSonHalTest()">
           Son Hal Test — son-hal/ Klasörüne Aktar
@@ -448,10 +642,14 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
           <button type="button" class="action-btn" id="githubSyncNowBtn" style="flex:1; justify-content:center; padding:9px;" onclick="triggerGithubSyncNow()">
             GitHub ile Şimdi Eşitle
           </button>
+          <button type="button" class="btn-sm btn-secondary" id="checkRepoProtectionBtn" onclick="triggerRepoProtectionCheck()" style="padding:8px 10px;">
+            Depo Korumasını Denetle
+          </button>
           <button type="button" class="btn-sm btn-secondary" onclick="openPublishGuide('github-sync')" style="padding:8px 10px;">
             Kurulum Kılavuzu
           </button>
         </div>
+        <div id="repoProtectionStatus" class="son-hal-inline-status" role="status" aria-live="polite" style="display:none; margin-top:6px;"></div>
         <div id="githubSyncStatus" class="${ghStatusClass}" role="status" aria-live="polite">${escapeHtml(ghStatusText)}</div>
       </div>
 
@@ -495,6 +693,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-publish', function (KS) {
       </div>
     `;
   }
+
+  KS.exportGlobals({
+    renderPublishStagePillsHtml: renderPublishStagePills
+  });
 
   KS.tabs['tab-publish'] = renderPublishTab;
 });

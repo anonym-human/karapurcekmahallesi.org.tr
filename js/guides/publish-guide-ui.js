@@ -20,7 +20,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-ui', function (KS) 
 
   const DEFAULT_PUBLISH_GUIDE_TITLE = 'Editör ve Yayınlama Kılavuzu';
   const DEFAULT_PUBLISH_GUIDE_LEAD =
-    'Karapürçek Mahallesi kalıcı kent dosyası oluşturma, doğrulanabilir kanıt ve kronoloji ekleme, yurttaş etkinlikleri ve çevrimdışı CSV gözlem arşivi, mahalle haberleri, yerel SEO, Hassas Bilgiler güvenli enjeksiyonu, tek tıkla tam otomatik Yayınla (Sunucu + GitHub) ve 512 MB RAM Debian 13 barındırma rehberi.';
+    'Karapürçek Mahallesi kalıcı kent dosyası oluşturma, doğrulanabilir kanıt ve kronoloji ekleme, yurttaş etkinlikleri ve çevrimdışı CSV/PII gözlem arşivi, mahalle haberleri, yerel SEO, Hassas Bilgiler güvenli enjeksiyonu, yayın kipi/kapsamı seçimiyle tek tıkla tam otomatik Yayınla (Sunucu + GitHub) ve 512 MB RAM Debian 13 barındırma rehberi.';
 
   let lastFocus = null;
   let activeFallbackTriggerId = 'publishGuideBtn';
@@ -139,6 +139,23 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-ui', function (KS) 
   }
 
   /**
+   * İçindekiler listesindeki aktif bölüm işaretini (`aria-current="location"`) günceller.
+   * @param {string} targetId - Aktif bölüm HTML kimliği
+   */
+  function setActiveTocTarget(targetId) {
+    const tocList = document.getElementById('publishGuideTocList');
+    if (!tocList) return;
+    const links = tocList.querySelectorAll('[data-guide-target]');
+    links.forEach(link => {
+      if (link.getAttribute('data-guide-target') === targetId) {
+        link.setAttribute('aria-current', 'location');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  /**
    * İçindekiler bağlantısı tıklandığında URL hash değerini değiştirmeden
    * hedef bölümü görünür alana kaydırır ve bölüm başlığını odaklar.
    * @param {string} targetId - Hedef bölüm HTML kimliği
@@ -147,6 +164,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-ui', function (KS) 
     if (!targetId) return;
     const section = document.getElementById(targetId);
     if (!section) return;
+    setActiveTocTarget(targetId);
     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const heading = section.querySelector('h3');
     if (heading && typeof heading.focus === 'function') {
@@ -261,9 +279,14 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-ui', function (KS) 
     modal.style.display = 'flex';
     document.body.classList.add('publish-guide-open');
     const cleanSection = (typeof sectionId === 'string') ? sectionId.trim() : '';
+    const idPrefix = descriptor.idPrefix || 'kpm-yayin-';
     if (cleanSection) {
-      scrollToGuideSection((descriptor.idPrefix || 'kpm-yayin-') + cleanSection);
+      scrollToGuideSection(idPrefix + cleanSection);
       return;
+    }
+    const firstSection = Array.isArray(descriptor.sections) && descriptor.sections[0];
+    if (firstSection && firstSection.id) {
+      setActiveTocTarget(idPrefix + firstSection.id);
     }
     const titleEl = document.getElementById('publishGuideTitle');
     if (titleEl && typeof titleEl.focus === 'function') {
@@ -311,7 +334,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-ui', function (KS) 
       title: 'Hassas Bilgiler — Temin ve Kullanım Kılavuzu',
       lead:
         ctx.domain +
-        ' için GitHub, Cloudflare ve Canlı Sunucu Dağıtımı kanallarına ait 11 hassas alanın ne işe yaradığı, en az ayrıcalıklı izinlerle adım adım nereden temin edileceği ve sıfır-sızıntı ilkeleri.',
+        ' için GitHub, Cloudflare ve Canlı Sunucu Dağıtımı kanallarına ait 11 hassas alanın ne işe yaradığı, en az ayrıcalıklı izinlerle adım adım nereden temin edileceği, editörün yerleşik denetim adımları ve kamusal şeffaflık–mahremiyet dengesi.',
       idPrefix: 'kpm-hassas-',
       fallbackTriggerId: 'secretsGuideBtn',
       sections: buildSections(ctx)

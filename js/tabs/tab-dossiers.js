@@ -15,6 +15,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
   const {
     escapeHtml,
     sanitizeExternalUrl,
+    normalizeInternalOrExternalUrl,
     isValidPreviewPage,
     createUniqueId,
     ensureUniqueSlug,
@@ -23,6 +24,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     getIsoDateString,
     formatTurkishDate,
     parseTurkishDateToIso,
+    getValidTimelineEntries,
     sortTimelineEntriesDesc,
     showToast,
     showConfirmModal
@@ -41,22 +43,43 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
   /**
    * Akordeon özet satırındaki durum rozetleri, kategori, tarih ve sayaçları üretir.
    * @param {Object} dossier - Dosya nesnesi
+   * @param {number} [idx=0] - Listedeki sıfır tabanlı indeks
+   * @param {Object} [stats] - `getCollectionStats` çıktısı
    * @returns {string} Rozet HTML metni
    */
-  function buildDossierSummaryMetaHtml(dossier) {
+  function buildDossierSummaryMetaHtml(dossier, idx, stats) {
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    const resolvedStats = stats || (cc ? cc.getCollectionStats(KS.state.dossiers) : null);
+    const resolvedIdx = Number.isInteger(idx)
+      ? idx
+      : (Array.isArray(KS.state.dossiers) ? Math.max(0, KS.state.dossiers.indexOf(dossier)) : 0);
+    const orderBadgeHtml = cc
+      ? cc.buildRowOrderStatusBadgesHtml(resolvedStats, dossier, resolvedIdx)
+      : '';
     const tone = sanitizeStatusTone(dossier.statusTone);
     const updatedDisplay = formatTurkishDate(dossier.updatedAt) || '-';
     const metricsCount = Array.isArray(dossier.keyMetrics) ? dossier.keyMetrics.length : 0;
-    const timelineCount = Array.isArray(dossier.timeline) ? dossier.timeline.length : 0;
+    const scopeImgCount = Array.isArray(dossier.scopeImages)
+      ? dossier.scopeImages.filter(img => img && img.src).length
+      : 0;
+    const pdfCount = Array.isArray(dossier.pdfDocuments)
+      ? dossier.pdfDocuments.filter(doc => doc && (doc.title || doc.pdfSrc || doc.externalUrl)).length
+      : 0;
+    const timelineCount = getValidTimelineEntries(dossier.timeline).length;
     const slugFile = (dossier.slug || 'kamusal-dosya') + '.html';
     const recordCode = dossier.recordCode || 'KPM';
+    const solutionDisabledBadge = dossier.solutionSectionEnabled === false
+      ? '<span class="dossier-row-badge">Çözüm Bölümü Kapalı</span>'
+      : '';
     return `
+      ${orderBadgeHtml}
       <span class="dossier-row-badge studio-mono">${escapeHtml(recordCode)}</span>
       <span class="dossier-row-badge tone-${escapeHtml(tone)}">${escapeHtml(dossier.statusBadge || 'Takipte')}</span>
+      ${solutionDisabledBadge}
       <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
       <span class="dossier-row-badge">${escapeHtml(normalizeSingleWordCategory(dossier.category))}</span>
       <span class="dossier-row-badge">Son Güncelleme: ${escapeHtml(updatedDisplay)}</span>
-      <span class="dossier-row-badge">${metricsCount} Gösterge • ${timelineCount} Günlük</span>
+      <span class="dossier-row-badge">${metricsCount} Gösterge${scopeImgCount > 0 ? ` • ${scopeImgCount} Görsel` : ''} • ${pdfCount} Belge • ${timelineCount} Günlük</span>
     `;
   }
 
@@ -105,13 +128,15 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     const cardEl = findDossierCardEl(dossier.id);
     if (!cardEl) return;
     const idx = KS.state.dossiers.indexOf(dossier);
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    const stats = cc ? cc.getCollectionStats(KS.state.dossiers) : null;
     const titleEl = cardEl.querySelector('.dossier-summary-title-text');
     if (titleEl) {
       titleEl.textContent = dossier.title || `Kamusal Dosya #${idx + 1}`;
     }
     const metaEl = cardEl.querySelector('.dossier-row-meta');
     if (metaEl) {
-      metaEl.innerHTML = buildDossierSummaryMetaHtml(dossier);
+      metaEl.innerHTML = buildDossierSummaryMetaHtml(dossier, idx, stats);
     }
     const previewBtn = cardEl.querySelector('.dossier-preview-focus-btn');
     if (previewBtn) {
@@ -120,6 +145,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     const filenameReadout = cardEl.querySelector('.dossier-filename-readout');
     if (filenameReadout) {
       filenameReadout.textContent = (dossier.slug || 'kamusal-dosya') + '.html';
+    }
+    const timelineCountEl = cardEl.querySelector('.dossier-timeline-valid-count');
+    if (timelineCountEl) {
+      timelineCountEl.textContent = String(getValidTimelineEntries(dossier.timeline).length);
     }
   }
 
@@ -161,6 +190,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
       id: newId,
       recordCode: recordCode,
       slug: slug,
+      suspended: false,
       title: title,
       seoTitle: '',
       seoDescription: '',
@@ -170,6 +200,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
       responsibleInstitution: 'Altındağ Belediyesi / Ankara Büyükşehir Belediyesi',
       evidenceLabel: 'Resmî Kaynak veya Saha Kaydı',
       evidenceUrl: '',
+      solutionSectionEnabled: true,
       progressStatus: 'İlk saha tespiti kayda alındı; kurum yanıtı ve ölçülebilir takvim bekleniyor.',
       solutionProposal: '- Sorunun çözümüne yönelik ölçülebilir iyileştirme hedefi.\n- İlgili kamu kurumunun açık takvim yayımlaması.',
       publishedAt: todayIso,
@@ -184,16 +215,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
         }
       ],
       body: '## Dosya Kapsamı\nBu alana dosyanın olgusal çerçevesini ve belgelenmiş tespitlerini yazabilirsiniz.\n\n## Kamusal Talep\n- Somut izleme ve şeffaflık talebi maddesi.',
-      timeline: [
-        {
-          id: createUniqueId('gunluk-', []),
-          date: todayIso,
-          heading: 'Dosya Kaydı Açıldı',
-          detail: 'Yeni kalıcı takip dosyası Karapürçek Mahallesi arşivine eklendi.',
-          source: 'karapurcekmahallesi.org.tr',
-          sourceUrl: ''
-        }
-      ]
+      scopeImages: [],
+      relatedLinks: [],
+      pdfDocuments: [],
+      timeline: []
     };
     KS.state.dossiers.push(created);
     KS.ui.expandedDossierId = newId;
@@ -243,6 +268,32 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
   }
 
   /**
+   * Kamusal dosyada "Çözüm Önerileri ve İyileştirme Hedefi" bölümünü dosya bazında
+   * yıkıcı olmayan biçimde etkinleştirir veya devre dışı bırakır; mevcut
+   * `progressStatus` ve `solutionProposal` verilerini korur ve odağı anahtara geri verir.
+   * @param {string} dossierId - Dosya kimliği
+   */
+  function toggleDossierSolutionSection(dossierId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier) return;
+    const nextEnabled = dossier.solutionSectionEnabled === false;
+    dossier.solutionSectionEnabled = nextEnabled;
+    dossier.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    const toggleBtn = document.getElementById('solutionToggleBtn-' + dossier.id);
+    if (toggleBtn && typeof toggleBtn.focus === 'function') {
+      toggleBtn.focus();
+    }
+    showToast(
+      nextEnabled
+        ? '"Çözüm Önerileri ve İyileştirme Hedefi" bölümü etkinleştirildi.'
+        : '"Çözüm Önerileri ve İyileştirme Hedefi" bölümü devre dışı bırakıldı; mevcut içerik korundu.'
+    );
+  }
+
+  /**
    * Dosyanın temel alanlarından birini günceller.
    * @param {string} dossierId - Dosya kimliği
    * @param {string} key - Güncellenecek alan adı
@@ -267,12 +318,14 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
       dossier[key] = parseTurkishDateToIso(val) || '';
     } else if (key === 'evidenceUrl') {
       const trimmed = String(val || '').trim();
-      dossier.evidenceUrl = trimmed;
+      const siteDomain = (KS.state && KS.state.site && KS.state.site.domain) || 'karapurcekmahallesi.org.tr';
+      const normalized = normalizeInternalOrExternalUrl(trimmed, siteDomain);
+      dossier.evidenceUrl = normalized || trimmed;
       const errEl = document.getElementById('dossierEvidenceErr_' + dossierId);
       if (errEl) {
-        errEl.textContent = (!trimmed || sanitizeExternalUrl(trimmed, ''))
+        errEl.textContent = (!trimmed || Boolean(normalized))
           ? ''
-          : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.';
+          : 'Geçerli bir http(s):// bağlantısı veya site içi sayfa referansı (ör. ortak-dilekce-basvurusu.html) girin.';
       }
     } else {
       dossier[key] = val;
@@ -281,16 +334,33 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
       const nextEntry = KS.generator.buildSiteRouteTable(KS.state).byDossier.get(dossier);
       if (nextEntry) KS.ui.currentPreviewPage = nextEntry.id;
     }
+    let updatedAtChanged = false;
     if (key !== 'publishedAt' && key !== 'updatedAt') {
-      dossier.updatedAt = getIsoDateString(new Date());
-      const cardEl = findDossierCardEl(dossier.id);
-      if (cardEl) {
-        const updatedAtInput = cardEl.querySelector('.dossier-updated-at-input');
-        if (updatedAtInput) updatedAtInput.value = dossier.updatedAt;
+      const nextUpdatedAt = getIsoDateString(new Date());
+      if (dossier.updatedAt !== nextUpdatedAt) {
+        dossier.updatedAt = nextUpdatedAt;
+        updatedAtChanged = true;
+        const cardEl = findDossierCardEl(dossier.id);
+        if (cardEl) {
+          const updatedAtInput = cardEl.querySelector('.dossier-updated-at-input');
+          if (updatedAtInput) updatedAtInput.value = dossier.updatedAt;
+        }
       }
     }
-    refreshDossierSummaryDom(dossier);
-    KS.api.persistState(true);
+    if (key !== 'summary' || updatedAtChanged) {
+      refreshDossierSummaryDom(dossier);
+    }
+    if ((key === 'body' || key === 'solutionProposal') &&
+        KS.tabs && KS.tabs.dossierScopeMedia &&
+        typeof KS.tabs.dossierScopeMedia.refreshDossierImageTokenIndicators === 'function') {
+      KS.tabs.dossierScopeMedia.refreshDossierImageTokenIndicators(dossier);
+    }
+    KS.api.persistState(true, { deferLocalWrite: true });
+    if (key === 'summary' &&
+        typeof KS.api.patchLivePreviewDossierSummary === 'function' &&
+        KS.api.patchLivePreviewDossierSummary(dossier)) {
+      return;
+    }
     (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
   }
 
@@ -467,12 +537,15 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
    */
   function syncDossierUpdatedAtFromTimeline(dossier) {
     if (!dossier) return;
-    if (!Array.isArray(dossier.timeline) || !dossier.timeline.length) {
+    const validTimeline = sortTimelineEntriesDesc(getValidTimelineEntries(dossier.timeline));
+    if (Array.isArray(dossier.timeline) && dossier.timeline.length) {
+      dossier.timeline = sortTimelineEntriesDesc(dossier.timeline);
+    }
+    if (!validTimeline.length) {
       dossier.updatedAt = parseTurkishDateToIso(dossier.publishedAt) || getIsoDateString(new Date());
       return;
     }
-    dossier.timeline = sortTimelineEntriesDesc(dossier.timeline);
-    const newestDate = parseTurkishDateToIso(dossier.timeline[0].date);
+    const newestDate = parseTurkishDateToIso(validTimeline[0].date);
     if (newestDate) {
       dossier.updatedAt = newestDate;
     }
@@ -490,15 +563,15 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     dossier.timeline.unshift({
       id: createUniqueId('gunluk-', dossier.timeline),
       date: todayIso,
-      heading: 'Yeni Gelişme Kaydı',
-      detail: 'Dosyaya ilişkin doğrulanmış yeni gelişme özeti.',
-      source: 'Yurttaş Takibi'
+      heading: '',
+      detail: '',
+      source: '',
+      sourceUrl: ''
     });
-    syncDossierUpdatedAtFromTimeline(dossier);
     KS.api.persistState(true);
     KS.api.renderTabContent();
     KS.api.updateLivePreview();
-    showToast(`Kronolojik güncelleme (${formatTurkishDate(todayIso)}) eklendi!`);
+    showToast(`Kronolojik günlük satırı (${formatTurkishDate(todayIso)}) eklendi.`);
   }
 
   /**
@@ -562,13 +635,23 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
       entry[key] = val;
       if (key === 'sourceUrl') {
         const trimmed = String(val || '').trim();
-        entry.sourceUrl = trimmed;
+        const siteDomain = (KS.state && KS.state.site && KS.state.site.domain) || 'karapurcekmahallesi.org.tr';
+        const normalized = normalizeInternalOrExternalUrl(trimmed, siteDomain);
+        entry.sourceUrl = normalized || trimmed;
         const errEl = document.getElementById('tlSourceErr_' + entryId);
         if (errEl) {
-          errEl.textContent = (!trimmed || sanitizeExternalUrl(trimmed, ''))
+          errEl.textContent = (!trimmed || Boolean(normalized))
             ? ''
-            : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.';
+            : 'Geçerli bir http(s):// bağlantısı veya site içi sayfa referansı girin.';
         }
+      } else if (key === 'heading' || key === 'detail') {
+        syncDossierUpdatedAtFromTimeline(dossier);
+        const cardEl = findDossierCardEl(dossier.id);
+        if (cardEl) {
+          const updatedAtInput = cardEl.querySelector('.dossier-updated-at-input');
+          if (updatedAtInput) updatedAtInput.value = parseTurkishDateToIso(dossier.updatedAt);
+        }
+        refreshDossierSummaryDom(dossier);
       }
     KS.api.persistState(true);
     (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
@@ -604,6 +687,277 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     KS.api.renderTabContent();
     KS.api.updateLivePreview();
     showToast('Günlük satırı silindi.');
+  }
+
+  const MAX_PDF_FILE_BYTES = 8 * 1024 * 1024;
+
+  function formatPdfEditorSize(bytes) {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+  }
+
+  function addDossierRelatedLink(dossierId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier) return;
+    if (!Array.isArray(dossier.relatedLinks)) dossier.relatedLinks = [];
+    const refs = (KS.generator && typeof KS.generator.listSitePageReferences === 'function')
+      ? KS.generator.listSitePageReferences(KS.state)
+      : [];
+    const defaultRef = refs.find(r => r.filename === 'ortak-dilekce-basvurusu.html') ||
+      refs.find(r => r.kind === 'activity') ||
+      refs[0];
+    dossier.relatedLinks.push({
+      id: createUniqueId('ref-', dossier.relatedLinks),
+      label: defaultRef ? defaultRef.label : 'İlgili Sayfa',
+      target: defaultRef ? defaultRef.filename : 'yurttas-etkinlikleri.html',
+      note: ''
+    });
+    dossier.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('İlgili sayfa referansı eklendi.');
+  }
+
+  function updateDossierRelatedLink(dossierId, refId, key, val) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.relatedLinks)) return;
+    const item = dossier.relatedLinks.find(r => r && r.id === refId);
+    if (!item) return;
+    const siteDomain = (KS.state && KS.state.site && KS.state.site.domain) || 'karapurcekmahallesi.org.tr';
+    if (key === 'target') {
+      const trimmed = String(val || '').trim();
+      const norm = normalizeInternalOrExternalUrl(trimmed, siteDomain);
+      item.target = norm || trimmed;
+      const errEl = document.getElementById('refTargetErr_' + refId);
+      if (errEl) {
+        errEl.textContent = (!trimmed || Boolean(norm))
+          ? ''
+          : 'Geçerli bir iç sayfa (ör. ortak-dilekce-basvurusu.html#taslak-dilekce) veya http(s):// adresi girin.';
+      }
+      const inputEl = document.getElementById('ref-target-' + refId);
+      if (inputEl && norm && norm !== trimmed) {
+        inputEl.value = norm;
+      }
+    } else {
+      item[key] = val;
+    }
+    dossier.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
+  }
+
+  function pickDossierRelatedPage(dossierId, refId, selectedFilename) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.relatedLinks)) return;
+    const item = dossier.relatedLinks.find(r => r && r.id === refId);
+    if (!item || !selectedFilename) return;
+    const currentAnchor = (String(item.target || '').indexOf('#') !== -1)
+      ? ('#' + String(item.target || '').split('#')[1])
+      : '';
+    item.target = selectedFilename + currentAnchor;
+    if (!item.label || item.label === 'İlgili Sayfa') {
+      const refs = (KS.generator && typeof KS.generator.listSitePageReferences === 'function')
+        ? KS.generator.listSitePageReferences(KS.state)
+        : [];
+      const found = refs.find(r => r.filename === selectedFilename);
+      if (found && found.label) item.label = found.label;
+    }
+    dossier.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+  }
+
+  function deleteDossierRelatedLink(dossierId, refId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.relatedLinks)) return;
+    const idx = dossier.relatedLinks.findIndex(r => r && r.id === refId);
+    if (idx === -1) return;
+    dossier.relatedLinks.splice(idx, 1);
+    dossier.updatedAt = getIsoDateString(new Date());
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('İlgili sayfa bağlantısı kaldırıldı.');
+  }
+
+  function addDossierPdfDoc(dossierId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier) return;
+    if (!Array.isArray(dossier.pdfDocuments)) dossier.pdfDocuments = [];
+    const todayIso = getIsoDateString(new Date());
+    dossier.pdfDocuments.unshift({
+      id: createUniqueId('belge-', dossier.pdfDocuments),
+      docType: 'dilekce',
+      title: '',
+      institution: dossier.responsibleInstitution || '',
+      docDate: todayIso,
+      docNumber: '',
+      summary: '',
+      sourceKind: 'local',
+      pdfSrc: '',
+      externalUrl: '',
+      fileName: '',
+      fileSizeBytes: 0
+    });
+    dossier.updatedAt = todayIso;
+    refreshDossierSummaryDom(dossier);
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('Yeni PDF belge kaydı açıldı.');
+  }
+
+  function updateDossierPdfDoc(dossierId, docId, key, val) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.pdfDocuments)) return;
+    const doc = dossier.pdfDocuments.find(item => item && item.id === docId);
+    if (!doc) return;
+    if (key === 'docDate') {
+      doc.docDate = parseTurkishDateToIso(val) || '';
+    } else if (key === 'externalUrl') {
+      const trimmed = String(val || '').trim();
+      doc.externalUrl = trimmed;
+      const errEl = document.getElementById('pdfUrlErr_' + docId);
+      if (errEl) {
+        errEl.textContent = (!trimmed || sanitizeExternalUrl(trimmed, ''))
+          ? ''
+          : 'Yalnızca http:// veya https:// belge bağlantıları kabul edilir.';
+      }
+    } else if (key === 'sourceKind') {
+      doc.sourceKind = val === 'url' ? 'url' : 'local';
+      dossier.updatedAt = getIsoDateString(new Date());
+      KS.api.persistState(true);
+      KS.api.renderTabContent();
+      KS.api.updateLivePreview();
+      return;
+    } else {
+      doc[key] = val;
+    }
+    dossier.updatedAt = getIsoDateString(new Date());
+    refreshDossierSummaryDom(dossier);
+    KS.api.persistState(true);
+    (KS.api.scheduleLivePreview || KS.api.updateLivePreview)();
+  }
+
+  function deleteDossierPdfDoc(dossierId, docId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.pdfDocuments)) return;
+    const idx = dossier.pdfDocuments.findIndex(item => item && item.id === docId);
+    if (idx === -1) return;
+    dossier.pdfDocuments.splice(idx, 1);
+    dossier.updatedAt = getIsoDateString(new Date());
+    refreshDossierSummaryDom(dossier);
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('PDF belge kaydı silindi.');
+  }
+
+  function clearDossierPdfFile(dossierId, docId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.pdfDocuments)) return;
+    const doc = dossier.pdfDocuments.find(item => item && item.id === docId);
+    if (!doc) return;
+    doc.pdfSrc = '';
+    doc.fileName = '';
+    doc.fileSizeBytes = 0;
+    dossier.updatedAt = getIsoDateString(new Date());
+    refreshDossierSummaryDom(dossier);
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast('Ekli PDF dosyası kaldırıldı.');
+  }
+
+  function handleDossierPdfFileUpload(dossierId, docId, inputEl) {
+    const dossier = findDossierById(dossierId);
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!dossier || !Array.isArray(dossier.pdfDocuments) || !file) return;
+    const doc = dossier.pdfDocuments.find(item => item && item.id === docId);
+    if (!doc) return;
+
+    const lowerName = String(file.name || '').toLowerCase();
+    const isPdfType = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+    if (!isPdfType) {
+      inputEl.value = '';
+      showToast('Hata: Yalnızca .pdf uzantılı PDF belgeleri yüklenebilir.');
+      return;
+    }
+    if (file.size > MAX_PDF_FILE_BYTES) {
+      inputEl.value = '';
+      showToast('Hata: PDF dosyası 8 MB sınırını aşıyor (512 MB RAM ve önbellek koruması).');
+      return;
+    }
+
+    const headerReader = new FileReader();
+    headerReader.onload = function () {
+      try {
+        const bytes = new Uint8Array(headerReader.result);
+        const sig = String.fromCharCode(bytes[0] || 0, bytes[1] || 0, bytes[2] || 0, bytes[3] || 0, bytes[4] || 0);
+        if (sig !== '%PDF-') {
+          inputEl.value = '';
+          showToast('Hata: Seçilen dosya geçerli bir %PDF- başlığı taşımıyor.');
+          return;
+        }
+        const dataReader = new FileReader();
+        dataReader.onload = function (ev) {
+          let dataUrl = typeof (ev && ev.target && ev.target.result) === 'string' ? ev.target.result : '';
+          dataUrl = dataUrl.replace(/^data:[^;]*;base64,/i, 'data:application/pdf;base64,');
+          if (!/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/i.test(dataUrl)) {
+            showToast('Hata: PDF verisi okunamadı.');
+            return;
+          }
+          doc.sourceKind = 'local';
+          doc.pdfSrc = dataUrl;
+          doc.fileName = String(file.name || 'belge.pdf').slice(0, 140);
+          doc.fileSizeBytes = Number(file.size) || 0;
+          if (!doc.title) {
+            doc.title = String(file.name || '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+          }
+          dossier.updatedAt = getIsoDateString(new Date());
+          refreshDossierSummaryDom(dossier);
+          KS.api.persistState(true);
+          KS.api.renderTabContent();
+          KS.api.updateLivePreview();
+          if (file.size > 2 * 1024 * 1024) {
+            showToast('PDF eklendi. Büyük belgeleri diske kalıcı yazmak için Editörü Kaydet (Ctrl+S) kullanın.');
+          } else {
+            showToast(`PDF belgesi eklendi (${doc.fileName}).`);
+          }
+        };
+        dataReader.onerror = function () {
+          showToast('Hata: PDF dosyası okunamadı.');
+        };
+        dataReader.readAsDataURL(file);
+      } catch (e) {
+        showToast('Hata: PDF başlığı doğrulanamadı.');
+      } finally {
+        inputEl.value = '';
+      }
+    };
+    headerReader.readAsArrayBuffer(file.slice(0, 8));
+  }
+
+  /**
+   * Editör formundan ekli yerel PDF belgesini (`Blob` URL) veya resmî dış PDF
+   * bağlantısını doğrudan yeni tarayıcı sekmesinde açar.
+   */
+  function openDossierPdfPreview(dossierId, docId) {
+    const dossier = findDossierById(dossierId);
+    if (!dossier || !Array.isArray(dossier.pdfDocuments)) return;
+    const doc = dossier.pdfDocuments.find(item => item && item.id === docId);
+    if (!doc) return;
+    const srcKind = doc.sourceKind === 'url' ? 'url' : 'local';
+    const rawHref = srcKind === 'local' ? (doc.pdfSrc || '') : (doc.externalUrl || '');
+    const openFn = KS.utils && KS.utils.openStaticPdfOrUrlInNewTab;
+    if (!rawHref || typeof openFn !== 'function' || !openFn(rawHref, 'open', doc.fileName || 'belge.pdf')) {
+      showToast('Geçerli bir PDF belgesi veya URL bulunamadı.');
+    }
   }
 
   /**
@@ -648,6 +1002,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
   function focusPreviewDossierById(dossierId) {
     const dossier = findDossierById(dossierId);
     if (!dossier) return;
+    if (dossier.suspended === true) {
+      showToast('Bu dosya şu anda askıda; önizlemede görmek için önce etkinleştirin.');
+      return;
+    }
     const clean = ensureUniqueSlug(dossier.slug, dossier.title, KS.state.dossiers, dossier.id);
     const slugChanged = clean !== dossier.slug;
     if (slugChanged) {
@@ -669,7 +1027,19 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
    */
   function renderDossiersTab() {
     const dossiers = Array.isArray(KS.state.dossiers) ? KS.state.dossiers : [];
+    const cc = KS.tabs && KS.tabs.collectionControls;
+    const stats = cc ? cc.getCollectionStats(dossiers) : { total: dossiers.length, activeCount: dossiers.length, suspendedCount: 0 };
+    const countLabel = cc ? cc.buildCollectionCountSummaryText(stats) : String(dossiers.length);
     const toneOptions = KS.assets.STATUS_TONE_OPTIONS || [];
+    const pdfDocTypeOptions = KS.assets.PDF_DOC_TYPE_OPTIONS || [
+      { value: 'dilekce', label: 'Verilen Dilekçe' },
+      { value: 'cevap', label: 'Resmî Kurum Cevabı' },
+      { value: 'tutanak', label: 'Tutanak / Başvuru Kaydı' },
+      { value: 'rapor', label: 'Teknik Rapor / Resmî Belge' },
+      { value: 'ek', label: 'Ek Kaynakça Belgesi' }
+    ];
+    const refPicker = KS.tabs && KS.tabs.pageRefPicker;
+    const siteDomain = (KS.state && KS.state.site && KS.state.site.domain) || 'karapurcekmahallesi.org.tr';
     const presetCategories = Array.isArray(KS.assets.DOSSIER_CATEGORY_OPTIONS) ? KS.assets.DOSSIER_CATEGORY_OPTIONS : [];
     const categories = Array.from(new Set(
       presetCategories.concat(dossiers.map(d => d && normalizeSingleWordCategory(d.category)).filter(Boolean))
@@ -677,11 +1047,11 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
 
     return `
       <div class="section-title">
-        <span>Yaşayan Kamusal Dosyalar (${dossiers.length})</span>
+        <span>Yaşayan Kamusal Dosyalar (${escapeHtml(countLabel)})</span>
         <button type="button" class="btn-sm action-btn primary" id="addDossierBtn" onclick="addDossier()">+ Yeni Dosya Aç</button>
       </div>
       <div class="hint-box">
-        Her dosya kalıcı bir kamusal takip kaydıdır. Güncelleme günlüğüne yeni tarihli satır eklendiğinde veya dosya düzenlendiğinde <strong>Son Güncelleme</strong> ve <strong>Açık Kayıt Özeti</strong> otomatik senkronize edilir.
+        Her dosya kalıcı bir kamusal takip kaydıdır. Sürükle-bırak tutamacı (veya ↑ / ↓) ile sıralayabilir, yayında olmamasını istediğiniz kayıtları silmeden <strong>Askıya Al</strong> ile gizleyebilirsiniz.
       </div>
       <div id="editorOpenRecordSummary" class="editor-summary-card" aria-live="polite">
         ${typeof KS.utils.renderEditorOpenRecordSummaryHtml === 'function' ? KS.utils.renderEditorOpenRecordSummaryHtml(KS.state) : ''}
@@ -694,26 +1064,41 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
         <div class="hint-box warn" style="text-align:center;">
           Henüz açık kamusal dosya bulunmuyor. Başlamak için <strong>+ Yeni Dosya Aç</strong> düğmesini kullanın.
         </div>
-      ` : dossiers.map((dossier, idx) => {
+      ` : `<div class="dossier-reorder-list" data-reorder-collection="dossiers">${dossiers.map((dossier, idx) => {
         const isExpanded = KS.ui.expandedDossierId === dossier.id;
+        const isSuspended = dossier.suspended === true;
+        const solutionEnabled = dossier.solutionSectionEnabled !== false;
         const metrics = Array.isArray(dossier.keyMetrics) ? dossier.keyMetrics : [];
+        const relatedLinks = Array.isArray(dossier.relatedLinks) ? dossier.relatedLinks : [];
+        const pdfDocuments = Array.isArray(dossier.pdfDocuments) ? dossier.pdfDocuments : [];
         const timeline = sortTimelineEntriesDesc(Array.isArray(dossier.timeline) ? dossier.timeline : []);
+        const validTimelineCount = getValidTimelineEntries(timeline).length;
 
         return `
-        <div class="dossier-row-card ${isExpanded ? 'is-expanded' : ''}" data-dossier-id="${escapeHtml(dossier.id)}">
+        <div class="dossier-row-card ${isExpanded ? 'is-expanded' : ''} ${isSuspended ? 'is-suspended' : ''}" data-dossier-id="${escapeHtml(dossier.id)}" data-reorder-id="${escapeHtml(dossier.id)}" data-reorder-index="${idx}">
           <div class="dossier-row-summary">
-            <div class="dossier-row-info" onclick="toggleDossierEdit(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))" title="Dosyayı düzenlemek için tıklayın">
+            ${cc ? cc.renderDragHandleHtml(dossier, 'Dosya') : ''}
+            <div class="dossier-row-info" draggable="true" onclick="toggleDossierEdit(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))" title="Dosyayı düzenlemek için tıklayın veya sürükleyerek sıralayın">
               <div class="dossier-row-title">
                 <span class="dossier-row-index">#${idx + 1}</span>
                 <span class="dossier-summary-title-text">${escapeHtml(dossier.title || 'İsimsiz Dosya')}</span>
               </div>
               <div class="dossier-row-meta">
-                ${buildDossierSummaryMetaHtml(dossier)}
+                ${buildDossierSummaryMetaHtml(dossier, idx, stats)}
               </div>
             </div>
             <div class="dossier-row-actions">
+              ${cc ? cc.renderRowActionButtonsHtml({
+                idx,
+                total: dossiers.length,
+                isExpanded,
+                item: dossier,
+                editFn: 'toggleDossierEdit',
+                deleteFn: 'deleteDossierById'
+              }) : `
               <button type="button" class="btn-sm btn-edit ${isExpanded ? 'active' : ''}" onclick="toggleDossierEdit(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">${isExpanded ? 'Kapat' : 'Düzenle'}</button>
               <button type="button" class="btn-sm btn-danger" onclick="deleteDossierById(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">Sil</button>
+              `}
             </div>
           </div>
 
@@ -722,9 +1107,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
                (a) Hata ve Gerçek Hayat Etkisi: Dosya düzenleme formundaki 'label' etiketleri 'for'/'id' eşlemesi taşımadığı için ekran okuyucu bağlantısı ve etiket tıklama odağı çalışmıyor, "Önizlemede Göster" düğmesi ise sabit 'data-slug' ile bayat kalıyordu.
                (b) Uygulanan Çözüm: Her dosya, metrik ve günlük form alanı benzersiz 'for'/'id' çiftiyle ilişkilendirildi ve odak düğmesi 'focusPreviewDossierById' üzerinden dinamikleştirildi. -->
           <div class="dossier-edit-panel">
+            ${cc ? cc.renderSuspendedEditBannerHtml(dossier) : ''}
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
               <span class="studio-mono" style="font-size:11px; color:var(--studio-muted);">ID: ${escapeHtml(dossier.id)}</span>
-              <button type="button" class="btn-sm btn-secondary dossier-preview-focus-btn" data-slug="${escapeHtml(dossier.slug)}" onclick="focusPreviewDossierById(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">Önizlemede Göster</button>
+              <button type="button" class="btn-sm btn-secondary dossier-preview-focus-btn" data-slug="${escapeHtml(dossier.slug)}" ${isSuspended ? 'disabled title="Askıdaki kayıt önizlemede gizlidir"' : ''} onclick="focusPreviewDossierById(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">Önizlemede Göster</button>
             </div>
 
             <div class="form-group">
@@ -772,9 +1158,9 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
                 <input type="text" id="dossier-evidence-label-${escapeHtml(dossier.id)}" class="form-input" value="${escapeHtml(dossier.evidenceLabel || '')}" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'evidenceLabel', this.value)">
               </div>
               <div class="form-group">
-                <label class="form-label" for="dossier-evidence-url-${escapeHtml(dossier.id)}">Doğrulama Bağlantısı URL (İsteğe Bağlı)</label>
-                <input type="url" id="dossier-evidence-url-${escapeHtml(dossier.id)}" class="form-input studio-mono" placeholder="https://..." value="${escapeHtml(dossier.evidenceUrl || '')}" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'evidenceUrl', this.value)">
-                <div id="dossierEvidenceErr_${escapeHtml(dossier.id)}" class="studio-field-error">${(!String(dossier.evidenceUrl || '').trim() || sanitizeExternalUrl(dossier.evidenceUrl, '')) ? '' : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.'}</div>
+                <label class="form-label" for="dossier-evidence-url-${escapeHtml(dossier.id)}">Doğrulama Bağlantısı veya İç Sayfa (İsteğe Bağlı)</label>
+                <input type="text" id="dossier-evidence-url-${escapeHtml(dossier.id)}" class="form-input studio-mono" placeholder="https://... veya sayfa.html" value="${escapeHtml(dossier.evidenceUrl || '')}" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'evidenceUrl', this.value)">
+                <div id="dossierEvidenceErr_${escapeHtml(dossier.id)}" class="studio-field-error">${(!String(dossier.evidenceUrl || '').trim() || normalizeInternalOrExternalUrl(dossier.evidenceUrl, siteDomain)) ? '' : 'Geçerli bir http(s):// bağlantısı veya site içi sayfa referansı girin.'}</div>
               </div>
             </div>
 
@@ -808,19 +1194,58 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="dossier-body-${escapeHtml(dossier.id)}">Ana Metin (Alt başlık için "## Başlık", madde için "- Madde" kullanabilirsiniz)</label>
-              <textarea id="dossier-body-${escapeHtml(dossier.id)}" class="form-textarea" style="min-height:145px;" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'body', this.value)">${escapeHtml(dossier.body)}</textarea>
+              <label class="form-label" for="dossier-body-${escapeHtml(dossier.id)}">Ana Metin (Alt başlık "## ...", madde "- ...", bağlantı "[Etiket](sayfa.html)", görsel "#kaldirim-onarimi#")</label>
+              <textarea id="dossier-body-${escapeHtml(dossier.id)}" class="form-textarea" style="min-height:145px;" placeholder="Metne görsel eklemek için #kaldirim-onarimi# şeklinde yazın..." oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'body', this.value)">${escapeHtml(dossier.body)}</textarea>
+              ${(KS.tabs && KS.tabs.dossierScopeMedia && typeof KS.tabs.dossierScopeMedia.renderUnmatchedTokenWarningHtml === 'function')
+                ? KS.tabs.dossierScopeMedia.renderUnmatchedTokenWarningHtml('dossierBodyTokenWarn_' + dossier.id, dossier.body, dossier.scopeImages)
+                : ''}
+              ${refPicker ? refPicker.renderInlineRefToolbarHtml({
+                textareaId: 'dossier-body-' + dossier.id,
+                pickerPrefix: 'dossier-body-ref-' + dossier.id,
+                collection: 'dossiers',
+                itemId: dossier.id,
+                fieldKey: 'body'
+              }) : ''}
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="dossier-progress-${escapeHtml(dossier.id)}">Somut İlerleme Durumu</label>
-              <input type="text" id="dossier-progress-${escapeHtml(dossier.id)}" class="form-input" value="${escapeHtml(dossier.progressStatus || '')}" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'progressStatus', this.value)">
+            ${(KS.tabs && KS.tabs.dossierScopeMedia && typeof KS.tabs.dossierScopeMedia.renderDossierScopeImagesEditorHtml === 'function')
+              ? KS.tabs.dossierScopeMedia.renderDossierScopeImagesEditorHtml(dossier)
+              : ''}
+
+            <div class="card-box ecosystem-toggle-card" style="margin-bottom:10px;">
+              <div class="ecosystem-toggle-row">
+                <div class="ecosystem-toggle-copy">
+                  <strong id="solutionToggleLabel-${escapeHtml(dossier.id)}">"Çözüm Önerileri ve İyileştirme Hedefi" Bölümü</strong>
+                  <span>${solutionEnabled ? 'Etkin — canlı önizlemede ve dışa aktarılan kamusal dosya sayfasında görünür.' : 'Devre dışı — önizlemeden ve dışa aktarılan HTML çıktısından tamamen hariç tutulur; kayıtlı içerik korunur.'}</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${solutionEnabled ? 'true' : 'false'}" aria-labelledby="solutionToggleLabel-${escapeHtml(dossier.id)}" id="solutionToggleBtn-${escapeHtml(dossier.id)}" class="studio-switch-btn${solutionEnabled ? ' is-on' : ''}" onclick="toggleDossierSolutionSection(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">
+                  <span class="studio-switch-track" aria-hidden="true"><span class="studio-switch-thumb"></span></span>
+                  <span class="studio-switch-text">${solutionEnabled ? 'Etkin' : 'Devre Dışı'}</span>
+                </button>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="dossier-solution-${escapeHtml(dossier.id)}">Çözüm Önerileri ve İyileştirme Hedefi (Alt başlık "## ...", madde "- ...")</label>
-              <textarea id="dossier-solution-${escapeHtml(dossier.id)}" class="form-textarea" style="min-height:100px;" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'solutionProposal', this.value)">${escapeHtml(dossier.solutionProposal || '')}</textarea>
-            </div>
+            <fieldset class="ecosystem-fieldset${solutionEnabled ? '' : ' is-disabled'}"${solutionEnabled ? '' : ' disabled'}>
+              <div class="form-group">
+                <label class="form-label" for="dossier-progress-${escapeHtml(dossier.id)}">Somut İlerleme Durumu</label>
+                <input type="text" id="dossier-progress-${escapeHtml(dossier.id)}" class="form-input" value="${escapeHtml(dossier.progressStatus || '')}" oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'progressStatus', this.value)">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="dossier-solution-${escapeHtml(dossier.id)}">Çözüm Önerileri ve İyileştirme Hedefi (Alt başlık "## ...", madde "- ...", görsel "#kaldirim-onarimi#")</label>
+                <textarea id="dossier-solution-${escapeHtml(dossier.id)}" class="form-textarea" style="min-height:100px;" placeholder="Çözüm metnine görsel eklemek için #kaldirim-onarimi# şeklinde yazın..." oninput="updateDossierField(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), 'solutionProposal', this.value)">${escapeHtml(dossier.solutionProposal || '')}</textarea>
+                ${(solutionEnabled && KS.tabs && KS.tabs.dossierScopeMedia && typeof KS.tabs.dossierScopeMedia.renderUnmatchedTokenWarningHtml === 'function')
+                  ? KS.tabs.dossierScopeMedia.renderUnmatchedTokenWarningHtml('dossierSolutionTokenWarn_' + dossier.id, dossier.solutionProposal || '', dossier.scopeImages)
+                  : `<div id="dossierSolutionTokenWarn_${escapeHtml(dossier.id)}" class="scope-token-warning" role="status" style="display:none;"></div>`}
+                ${refPicker ? refPicker.renderInlineRefToolbarHtml({
+                  textareaId: 'dossier-solution-' + dossier.id,
+                  pickerPrefix: 'dossier-solution-ref-' + dossier.id,
+                  collection: 'dossiers',
+                  itemId: dossier.id,
+                  fieldKey: 'solutionProposal'
+                }) : ''}
+              </div>
+            </fieldset>
 
             <details class="seo-details" style="margin-bottom:10px;">
               <summary>SEO Meta Ayarları (İsteğe Bağlı — Boşsa Akıllı Varsayılan Üretilir)</summary>
@@ -864,15 +1289,137 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
               `).join('')}
             </div>
 
-            <!-- Kronolojik Güncelleme Günlüğü -->
+            <!-- İlgili Sayfa ve Eylem Bağlantıları (Ortam-Bağımsız Genel Referanslar) -->
             <div class="dossier-sub-section">
               <div class="dossier-sub-header">
-                <span>Kronolojik Güncelleme Günlüğü (${timeline.length})</span>
+                <span>İlgili Sayfa ve Eylem Bağlantıları (${relatedLinks.length})</span>
+                <button type="button" class="btn-sm btn-edit" onclick="addDossierRelatedLink(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">+ İç Sayfa / Link Ekle</button>
+              </div>
+              <p style="font-size:11px; color:var(--studio-muted); margin:0 0 8px;">İsteğe bağlıdır. Sitedeki herhangi bir dosyayı, etkinliği (ör. Ortak Dilekçe Başvurusu), haberi veya dış URL'yi ortam-bağımsız olarak bağlayabilirsiniz; 127.0.0.1 / localhost ön ekleri otomatik temizlenir.</p>
+              ${relatedLinks.map((refItem, rIdx) => {
+                const targetVal = String(refItem.target || '');
+                const refValid = !targetVal.trim() || Boolean(normalizeInternalOrExternalUrl(targetVal, siteDomain));
+                return `
+                <div class="subblock-panel" data-ref-id="${escapeHtml(refItem.id)}">
+                  <div class="subblock-panel-header">
+                    <span>Referans #${rIdx + 1}</span>
+                    <button type="button" class="btn-sm btn-danger" onclick="deleteDossierRelatedLink(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-ref-id]').getAttribute('data-ref-id'))">Sil</button>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="ref-pick-${escapeHtml(refItem.id)}">Siteden Hedef Sayfa Seç</label>
+                    <select id="ref-pick-${escapeHtml(refItem.id)}" class="form-select" onchange="pickDossierRelatedPage(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-ref-id]').getAttribute('data-ref-id'), this.value)">
+                      ${refPicker ? refPicker.buildPageRefSelectOptionsHtml(targetVal, 'Site içi hedef sayfa seçin...') : '<option value="">Sayfa seçici yüklenemedi</option>'}
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="ref-label-${escapeHtml(refItem.id)}">Bağlantı Başlığı</label>
+                      <input type="text" id="ref-label-${escapeHtml(refItem.id)}" class="form-input" value="${escapeHtml(refItem.label || '')}" oninput="updateDossierRelatedLink(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-ref-id]').getAttribute('data-ref-id'), 'label', this.value)">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="ref-target-${escapeHtml(refItem.id)}">Hedef Yol / Çapa veya URL</label>
+                      <input type="text" id="ref-target-${escapeHtml(refItem.id)}" class="form-input studio-mono" placeholder="sayfa.html#capa veya https://..." value="${escapeHtml(targetVal)}" oninput="updateDossierRelatedLink(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-ref-id]').getAttribute('data-ref-id'), 'target', this.value)">
+                      <div id="refTargetErr_${escapeHtml(refItem.id)}" class="studio-field-error">${refValid ? '' : 'Geçerli bir iç sayfa (sayfa.html#capa) veya http(s):// adresi girin.'}</div>
+                    </div>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="ref-note-${escapeHtml(refItem.id)}">Kısa Açıklama (İsteğe Bağlı)</label>
+                    <input type="text" id="ref-note-${escapeHtml(refItem.id)}" class="form-input" value="${escapeHtml(refItem.note || '')}" oninput="updateDossierRelatedLink(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-ref-id]').getAttribute('data-ref-id'), 'note', this.value)">
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+
+            <!-- Resmî Belgeler ve PDF Kaynakça Arşivi (İsteğe Bağlı) -->
+            <div class="dossier-sub-section">
+              <div class="dossier-sub-header">
+                <span>Resmî Belgeler ve PDF Kaynakça (${pdfDocuments.length}) <small style="font-weight:400; color:var(--studio-muted);">(İsteğe Bağlı)</small></span>
+                <button type="button" class="btn-sm action-btn primary" onclick="addDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">+ PDF Belge Ekle</button>
+              </div>
+              <p style="font-size:11px; color:var(--studio-muted); margin:0 0 8px;">Verilen dilekçeleri ve resmî kurum cevaplarını şeffaf kaynakça olarak ekleyebilirsiniz. Yerel PDF dosyaları dışa aktarımda HTML içine gömülmez; içerik-hash'li statik <code>assets/...pdf</code> dosyası olarak üretilir (Cloudflare Cache uyumlu, en fazla 8 MB).</p>
+              ${pdfDocuments.map((doc, pIdx) => {
+                const srcKind = doc.sourceKind === 'url' ? 'url' : 'local';
+                const hasLocalPdf = Boolean(doc.pdfSrc);
+                const extValid = !String(doc.externalUrl || '').trim() || Boolean(sanitizeExternalUrl(doc.externalUrl, ''));
+                const sizeText = formatPdfEditorSize(doc.fileSizeBytes);
+                return `
+                <div class="subblock-panel" data-pdf-id="${escapeHtml(doc.id)}">
+                  <div class="subblock-panel-header">
+                    <span>Belge #${pIdx + 1}${doc.docDate ? ' • ' + escapeHtml(formatTurkishDate(doc.docDate) || doc.docDate) : ''}</span>
+                    <button type="button" class="btn-sm btn-danger" onclick="deleteDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'))">Sil</button>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="pdf-type-${escapeHtml(doc.id)}">Belge Türü</label>
+                      <select id="pdf-type-${escapeHtml(doc.id)}" class="form-select" onchange="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'docType', this.value)">
+                        ${pdfDocTypeOptions.map(opt => `<option value="${escapeHtml(opt.value)}" ${doc.docType === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="pdf-date-${escapeHtml(doc.id)}">Belge Tarihi</label>
+                      <input type="date" id="pdf-date-${escapeHtml(doc.id)}" class="form-input" value="${escapeHtml(parseTurkishDateToIso(doc.docDate))}" onchange="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'docDate', this.value)">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="pdf-title-${escapeHtml(doc.id)}">Belge Başlığı</label>
+                    <input type="text" id="pdf-title-${escapeHtml(doc.id)}" class="form-input" placeholder="Örn. EGO Genel Müdürlüğüne Verilen Ring Hattı Dilekçesi" value="${escapeHtml(doc.title || '')}" oninput="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'title', this.value)">
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="form-label" for="pdf-inst-${escapeHtml(doc.id)}">İlgili Kurum / Makam</label>
+                      <input type="text" id="pdf-inst-${escapeHtml(doc.id)}" class="form-input" placeholder="Örn. EGO Genel Müdürlüğü" value="${escapeHtml(doc.institution || '')}" oninput="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'institution', this.value)">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="pdf-num-${escapeHtml(doc.id)}">Evrak / Başvuru Sayı No (İsteğe Bağlı)</label>
+                      <input type="text" id="pdf-num-${escapeHtml(doc.id)}" class="form-input studio-mono" placeholder="Örn. 2026/E-12345" value="${escapeHtml(doc.docNumber || '')}" oninput="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'docNumber', this.value)">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="pdf-summary-${escapeHtml(doc.id)}">Doğrulama Notu / Kısa Özet</label>
+                    <textarea id="pdf-summary-${escapeHtml(doc.id)}" class="form-textarea" style="min-height:66px;" placeholder="Belgenin konusunu, talep veya kurum yanıtının özetini yazın..." oninput="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'summary', this.value)">${escapeHtml(doc.summary || '')}</textarea>
+                  </div>
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label" for="pdf-srckind-${escapeHtml(doc.id)}">PDF Kaynağı</label>
+                    <select id="pdf-srckind-${escapeHtml(doc.id)}" class="form-select" onchange="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'sourceKind', this.value)">
+                      <option value="local" ${srcKind === 'local' ? 'selected' : ''}>Yerel PDF Dosyası Yükle (İçerik-Hash'li Statik Varlık)</option>
+                      <option value="url" ${srcKind === 'url' ? 'selected' : ''}>Resmî Dış PDF Bağlantısı (https://...)</option>
+                    </select>
+                  </div>
+                  ${srcKind === 'local' ? `
+                    <div class="pdf-upload-row">
+                      <input type="file" id="pdf-file-${escapeHtml(doc.id)}" class="form-input" accept="application/pdf,.pdf" onchange="handleDossierPdfFileUpload(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), this)">
+                      ${hasLocalPdf ? `
+                        <div class="pdf-uploaded-meta">
+                          <span class="studio-mono">${escapeHtml(doc.fileName || 'belge.pdf')}${sizeText ? ' (' + escapeHtml(sizeText) + ')' : ''}</span>
+                          <button type="button" class="btn-sm btn-secondary" onclick="openDossierPdfPreview(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'))">Yeni Sekmede Aç ↗</button>
+                          <button type="button" class="btn-sm btn-secondary" onclick="clearDossierPdfFile(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'))">Dosyayı Kaldır</button>
+                        </div>
+                      ` : '<div class="pdf-uploaded-hint">Henüz PDF dosyası seçilmedi.</div>'}
+                    </div>
+                  ` : `
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label class="form-label" for="pdf-exturl-${escapeHtml(doc.id)}">Resmî PDF URL (https://...)</label>
+                      <div class="pdf-upload-row">
+                        <input type="url" id="pdf-exturl-${escapeHtml(doc.id)}" class="form-input studio-mono" style="flex:1 1 240px;" placeholder="https://..." value="${escapeHtml(doc.externalUrl || '')}" oninput="updateDossierPdfDoc(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'), 'externalUrl', this.value)">
+                        ${(doc.externalUrl && extValid) ? `<button type="button" class="btn-sm btn-secondary" onclick="openDossierPdfPreview(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-pdf-id]').getAttribute('data-pdf-id'))">Yeni Sekmede Aç ↗</button>` : ''}
+                      </div>
+                      <div id="pdfUrlErr_${escapeHtml(doc.id)}" class="studio-field-error">${extValid ? '' : 'Yalnızca http:// veya https:// bağlantıları kabul edilir.'}</div>
+                    </div>
+                  `}
+                </div>`;
+              }).join('')}
+            </div>
+
+            <!-- Kronolojik Güncelleme Günlüğü (İsteğe Bağlı) -->
+            <div class="dossier-sub-section">
+              <div class="dossier-sub-header">
+                <span>Kronolojik Güncelleme Günlüğü (<span class="dossier-timeline-valid-count">${validTimelineCount}</span>) <small style="font-weight:400; color:var(--studio-muted);">(İsteğe Bağlı)</small></span>
                 <div style="display:flex; gap:6px;">
-                  <button type="button" class="btn-sm btn-secondary" onclick="sortDossierTimeline(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">Tarihe Göre Sırala</button>
+                  <button type="button" class="btn-sm btn-secondary" ${timeline.length < 2 ? 'disabled' : ''} onclick="sortDossierTimeline(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">Tarihe Göre Sırala</button>
                   <button type="button" class="btn-sm action-btn primary" onclick="addTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'))">+ Güncelleme Ekle</button>
                 </div>
               </div>
+              <p style="font-size:11px; color:var(--studio-muted); margin:0 0 8px;">İsteğe bağlıdır. Geçerli bir kayıt eklenmezse (veya satırlar boş bırakılırsa) ziyaretçi sayfasında bu bölüm gizlenir.</p>
               ${timeline.map((entry, tIdx) => `
                 <div class="subblock-panel" data-timeline-id="${escapeHtml(entry.id)}">
                   <div class="subblock-panel-header">
@@ -886,21 +1433,21 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
                     </div>
                     <div class="form-group">
                       <label class="form-label" for="tl-source-${escapeHtml(entry.id)}">Kaynak / Dayanak (İsteğe Bağlı)</label>
-                      <input type="text" id="tl-source-${escapeHtml(entry.id)}" class="form-input" value="${escapeHtml(entry.source || '')}" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'source', this.value)">
+                      <input type="text" id="tl-source-${escapeHtml(entry.id)}" class="form-input" placeholder="Örn. Resmî Açıklama / Yurttaş Takibi" value="${escapeHtml(entry.source || '')}" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'source', this.value)">
                     </div>
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="tl-heading-${escapeHtml(entry.id)}">Gelişme Başlığı</label>
-                    <input type="text" id="tl-heading-${escapeHtml(entry.id)}" class="form-input" value="${escapeHtml(entry.heading)}" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'heading', this.value)">
+                    <input type="text" id="tl-heading-${escapeHtml(entry.id)}" class="form-input" placeholder="Örn. TBMM soru önergesi veya kurum yanıtı" value="${escapeHtml(entry.heading)}" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'heading', this.value)">
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="tl-source-url-${escapeHtml(entry.id)}">Kaynak / Kanıt Bağlantısı URL (İsteğe Bağlı)</label>
-                    <input type="url" id="tl-source-url-${escapeHtml(entry.id)}" class="form-input studio-mono" placeholder="https://..." value="${escapeHtml(entry.sourceUrl || '')}" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'sourceUrl', this.value)">
-                    <div id="tlSourceErr_${escapeHtml(entry.id)}" class="studio-field-error">${(!String(entry.sourceUrl || '').trim() || sanitizeExternalUrl(entry.sourceUrl, '')) ? '' : 'Yalnızca http:// veya https:// bağlantıları kabul edilir; geçersiz şema çıktıda engellenir.'}</div>
+                    <label class="form-label" for="tl-source-url-${escapeHtml(entry.id)}">Kaynak / Kanıt Bağlantısı veya İç Sayfa (İsteğe Bağlı)</label>
+                    <input type="text" id="tl-source-url-${escapeHtml(entry.id)}" class="form-input studio-mono" placeholder="https://... veya sayfa.html" value="${escapeHtml(entry.sourceUrl || '')}" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'sourceUrl', this.value)">
+                    <div id="tlSourceErr_${escapeHtml(entry.id)}" class="studio-field-error">${(!String(entry.sourceUrl || '').trim() || normalizeInternalOrExternalUrl(entry.sourceUrl, siteDomain)) ? '' : 'Geçerli bir http(s):// bağlantısı veya site içi sayfa referansı girin.'}</div>
                   </div>
                   <div class="form-group" style="margin-bottom:0;">
                     <label class="form-label" for="tl-detail-${escapeHtml(entry.id)}">Gelişme Detayı</label>
-                    <textarea id="tl-detail-${escapeHtml(entry.id)}" class="form-textarea" style="min-height:84px;" oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'detail', this.value)">${escapeHtml(entry.detail)}</textarea>
+                    <textarea id="tl-detail-${escapeHtml(entry.id)}" class="form-textarea" style="min-height:84px;" placeholder="Doğrulanmış gelişmenin kısa ve olgusal özeti..." oninput="updateTimelineEntry(this.closest('[data-dossier-id]').getAttribute('data-dossier-id'), this.closest('[data-timeline-id]').getAttribute('data-timeline-id'), 'detail', this.value)">${escapeHtml(entry.detail)}</textarea>
                   </div>
                 </div>
               `).join('')}
@@ -909,7 +1456,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
           ` : ''}
         </div>
         `;
-      }).join('')}
+      }).join('')}</div>`}
     `;
   }
 
@@ -918,6 +1465,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     toggleDossierEdit,
     addDossier,
     deleteDossierById,
+    toggleDossierSolutionSection,
     updateDossierField,
     normalizeDossierCategory,
     normalizeDossierSlug,
@@ -930,6 +1478,17 @@ window.KarapurcekStudio.registerModule('tabs/tab-dossiers', function (KS) {
     updateTimelineEntry,
     sortDossierTimeline,
     deleteTimelineEntry,
+    addDossierRelatedLink,
+    updateDossierRelatedLink,
+    pickDossierRelatedPage,
+    deleteDossierRelatedLink,
+    addDossierPdfDoc,
+    updateDossierPdfDoc,
+    deleteDossierPdfDoc,
+    clearDossierPdfFile,
+    handleDossierPdfFileUpload,
+    openDossierPdfPreview,
+    refreshDossierSummaryDom,
     focusPreviewDossier,
     focusPreviewDossierById
   });

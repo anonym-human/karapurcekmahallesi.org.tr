@@ -381,6 +381,9 @@ window.KarapurcekStudio.registerModule('storage/son-hal-export', function (KS) {
    */
   async function exportSonHalTest() {
     if (isExportingSonHal) return null;
+    if (typeof KS.api.flushPendingPersist === 'function') {
+      KS.api.flushPendingPersist();
+    }
     isExportingSonHal = true;
 
     const topBtn = document.getElementById('sonHalTestBtn');
@@ -410,10 +413,22 @@ window.KarapurcekStudio.registerModule('storage/son-hal-export', function (KS) {
       }
 
       if (KS.persistence.serverSonHalAvailable) {
+        let exportFiles = bundle.files;
+        let stagedSessionId = '';
+        if (typeof KS.api.stageLargeBundleAssetsIfNeeded === 'function') {
+          const staged = await KS.api.stageLargeBundleAssetsIfNeeded(bundle.files, (doneIdx, totalCnt, relPath) => {
+            renderSonHalFeedback('working', `Büyük medya dosyaları aktarılıyor (${doneIdx}/${totalCnt}: ${relPath})...`);
+          });
+          exportFiles = staged.files;
+          stagedSessionId = staged.stagedSessionId || '';
+        }
         const res = await fetch('/api/export-son-hal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ files: bundle.files })
+          body: JSON.stringify({
+            files: exportFiles,
+            stagedSessionId: stagedSessionId || undefined
+          })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data || !data.ok) {
@@ -461,11 +476,14 @@ window.KarapurcekStudio.registerModule('storage/son-hal-export', function (KS) {
         } else if (ghSync && ghSync.status === 'noop') {
           msg += ' GitHub deposu zaten güncel.';
         } else if (ghSync && (
+          ghSync.status === 'partial' ||
+          ghSync.tagOk === false ||
           ghSync.status === 'error' ||
           ghSync.status === 'auth_required' ||
           ghSync.status === 'conflict' ||
           ghSync.status === 'secret_blocked' ||
-          ghSync.status === 'lock_timeout'
+          ghSync.status === 'lock_timeout' ||
+          ghSync.status === 'timeout'
         )) {
           feedbackTone = 'warning';
           msg += ' GitHub UYARI: ' + (ghSync.message || 'Senkronizasyon tamamlanamadı.');
@@ -546,7 +564,7 @@ window.KarapurcekStudio.registerModule('storage/son-hal-export', function (KS) {
         await detectSonHalEndpoint();
       }
       if (!KS.persistence.serverSonHalAvailable) {
-        throw new Error('Cloudflare API çağrısı için editörü python3 baslat.py ile başlatın (veya terminalden python3 cloudflare_purge.py çalıştırın).');
+        throw new Error('Cloudflare önbellek temizliği için editörü yerel sunucu (baslat.py) üzerinden açın.');
       }
       const res = await fetch('/api/cloudflare/purge', {
         method: 'POST',
@@ -606,17 +624,20 @@ window.KarapurcekStudio.registerModule('storage/son-hal-export', function (KS) {
         await detectSonHalEndpoint();
       }
       if (!KS.persistence.serverSonHalAvailable) {
-        throw new Error('GitHub senkronizasyonu için editörü python3 baslat.py ile başlatın (veya terminalden python3 github_sync.py çalıştırın).');
+        throw new Error('GitHub senkronizasyonu için editörü yerel sunucu (baslat.py) üzerinden açın.');
       }
+      const activeScope = (KS.ui && KS.ui.syncScope === 'publish') ? 'publish' : 'all';
       const res = await fetch('/api/github-sync/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        body: JSON.stringify({ syncScope: activeScope })
       });
       const data = await res.json().catch(() => ({}));
       KS.persistence.lastGithubSync = data;
       if (data && data.status === 'synced') {
         showToast('GitHub deposu otomatik commit ile güncellendi.');
+      } else if (data && (data.status === 'partial' || data.tagOk === false)) {
+        showToast('GitHub commit gönderildi ancak sürüm etiketi aktarılamadı; detaylar panelde.');
       } else if (data && data.status === 'noop') {
         showToast('GitHub deposu zaten son hal ile uyumlu.');
       } else if (data && data.status === 'skipped') {

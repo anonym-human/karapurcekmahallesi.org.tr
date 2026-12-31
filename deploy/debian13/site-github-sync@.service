@@ -9,8 +9,11 @@ User=yayinci
 Group=www-data
 Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=/etc/static-sites/%i/github-sync.env
-# rsync çoklu dosya aktarımının tamamlanmasını beklemek için kısa dengeleme gecikmesi
-ExecStartPre=/bin/sleep 2
+# Tek yazıcı kuralı: github-sync.env içinde GITHUB_SYNC_BRANCH=static-site (veya ayrı depo) kullanın;
+# ana proje deposundaki `main` dalı yerel editörün sorumluluğundadır.
+# Yarım rsync aktarımı koruması: Kırılgan `sleep 2` yerine istemci `rsync --delay-updates` kullanır ve
+# `github_sync.py` içindeki `.~tmp~` yerleşme/kilit koordinasyonu aktarım tamamlanana kadar güvenle bekler.
+# (İsteğe bağlı açık aktarım sonrası tetikleme için sunucuda `systemctl start site-github-sync@%i.service` çağrılabilir.)
 ExecStart=/usr/bin/python3 /opt/static-site-sync/github_sync.py --env-file /etc/static-sites/%i/github-sync.env --site-domain %i
 TimeoutStartSec=120
 

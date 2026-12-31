@@ -85,7 +85,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
     if (!KS.state.about || typeof KS.state.about !== 'object' || Array.isArray(KS.state.about)) {
       KS.state.about = JSON.parse(JSON.stringify(KS.assets.DEFAULT_STATE.about));
     }
-    const nextEnabled = KS.state.about.ecosystemEnabled === false;
+    const nextEnabled = KS.state.about.ecosystemEnabled !== true;
     KS.state.about.ecosystemEnabled = nextEnabled;
     KS.api.persistState(true);
     KS.api.renderTabContent();
@@ -112,7 +112,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
     const defSource = (KS.assets.DEFAULT_STATE.about && KS.assets.DEFAULT_STATE.about.sourceCode) || {};
     const srcCode = (about && typeof about.sourceCode === 'object' && about.sourceCode) ? about.sourceCode : defSource;
     const srcUrlValid = !String(srcCode.repoUrl || '').trim() || Boolean(sanitizePublicRepoUrl(srcCode.repoUrl, ''));
-    const ecosystemEnabled = about.ecosystemEnabled !== false;
+    const ecosystemEnabled = about.ecosystemEnabled === true;
     const rel = about.relatedSites || {};
     const bio = about.personalBio || {};
     const relValid = !String(rel.url || '').trim() || Boolean(sanitizeExternalUrl(rel.url, ''));

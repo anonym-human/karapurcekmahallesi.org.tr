@@ -25,17 +25,26 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
   }
 
   /**
-   * Statik site görsel ve video medya kaynaklarının yalnızca güvenli yerel `data:`
-   * URI (raster görsel / mp4-webm video) veya göreli `assets/...` dosya yolu olduğunu
+   * Statik site görsel, video ve PDF belge medya kaynaklarının yalnızca güvenli yerel `data:`
+   * URI (raster görsel / mp4-webm video / pdf belge) veya göreli `assets/...` dosya yolu olduğunu
    * doğrular; harici takip/script URI şemalarını reddeder.
    * @param {*} rawSrc - Ham medya kaynak metni
-   * @param {'image'|'video'} [kind='image'] - Medya türü
+   * @param {'image'|'video'|'pdf'} [kind='image'] - Medya türü
    * @returns {string} Doğrulanmış medya src değeri veya boş string
    */
   function sanitizeStaticMediaSrc(rawSrc, kind = 'image') {
     if (typeof rawSrc !== 'string') return '';
     const cleaned = rawSrc.replace(/[\u0000-\u001f\u007f]/g, '').trim();
     if (!cleaned) return '';
+    if (kind === 'pdf') {
+      if (/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/i.test(cleaned)) {
+        return cleaned;
+      }
+      if (/^assets\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.pdf$/i.test(cleaned)) {
+        return cleaned;
+      }
+      return '';
+    }
     if (kind === 'video') {
       if (/^data:video\/(?:mp4|webm);base64,[A-Za-z0-9+/=]+$/i.test(cleaned)) {
         return cleaned;
@@ -83,6 +92,90 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
       return fallback;
     } catch (e) {
       return fallback;
+    }
+  }
+
+  /**
+   * Dahili sayfa referanslarını (`<slug>.html#capa`, `/son-hal/...`,
+   * `http://127.0.0.1:8772/...`, `http://localhost:.../...`, `https://<domain>/...`,
+   * `sayfa:...`, `dossier:...`, `activity:...`, `news:...`) ortam-bağımsız iç
+   * referansa dönüştürür; dış bağlantıları `http:`/`https:` olarak korur,
+   * tehlikeli URI şemalarını reddeder.
+   * @param {*} rawRef - Ham referans veya URL metni
+   * @param {string} [siteDomain='karapurcekmahallesi.org.tr'] - Sitenin kendi alan adı
+   * @returns {string} Ortam-bağımsız referans/URL veya boş dize
+   */
+  function normalizeInternalOrExternalUrl(rawRef, siteDomain = 'karapurcekmahallesi.org.tr') {
+    if (typeof rawRef !== 'string') return '';
+    const cleaned = rawRef.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+    if (!cleaned) return '';
+
+    const anchorMatch = cleaned.indexOf('#');
+    const rawBase = anchorMatch === -1 ? cleaned : cleaned.slice(0, anchorMatch);
+    const rawHash = anchorMatch === -1 ? '' : cleaned.slice(anchorMatch + 1).trim();
+    const safeAnchor = /^[A-Za-z0-9._-]{1,120}$/.test(rawHash) ? rawHash : '';
+
+    if (cleaned.charAt(0) === '#') {
+      return safeAnchor ? ('#' + safeAnchor) : '';
+    }
+
+    const tokenNoPrefix = rawBase.toLowerCase().startsWith('sayfa:')
+      ? rawBase.slice('sayfa:'.length).trim()
+      : rawBase.trim();
+
+    if (/^(?:dosya-masasi|kamusal-dosyalar|yurttas-etkinlikleri|haberler|hakkinda|iletisim)$/i.test(tokenNoPrefix) ||
+        /^(?:dossier|activity|petition|news):[a-z0-9-]+$/i.test(tokenNoPrefix)) {
+      return tokenNoPrefix.toLowerCase() + (safeAnchor ? '#' + safeAnchor : '');
+    }
+
+    const cleanDomain = String(siteDomain || 'karapurcekmahallesi.org.tr')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '');
+
+    function extractHtmlFilename(rawPath) {
+      let p = String(rawPath || '').trim().replace(/\\/g, '/');
+      if (!p || p === '/') return 'index.html';
+      p = p.replace(/^\/+/, '');
+      if (p === 'son-hal' || p === 'son-hal/') return 'index.html';
+      if (p.indexOf('son-hal/') === 0) p = p.slice('son-hal/'.length);
+      if (!p) return 'index.html';
+      const lastSeg = p.split('/').pop();
+      if (lastSeg && /^[a-z0-9-]{1,120}\.html$/i.test(lastSeg)) {
+        return lastSeg.toLowerCase();
+      }
+      return '';
+    }
+
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(tokenNoPrefix) && !tokenNoPrefix.startsWith('//')) {
+      let rel = tokenNoPrefix.replace(/^\.\//, '');
+      if (rel.indexOf('?') !== -1) rel = rel.split('?')[0];
+      const fname = extractHtmlFilename(rel);
+      if (!fname) return '';
+      return fname + (safeAnchor ? '#' + safeAnchor : '');
+    }
+
+    const safeExt = sanitizeExternalUrl(cleaned, '');
+    if (!safeExt) return '';
+    try {
+      const parsed = new URL(safeExt);
+      const host = String(parsed.hostname || '').toLowerCase().replace(/\.$/, '');
+      const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
+      const isOwnDomain = cleanDomain && (host === cleanDomain || host === ('www.' + cleanDomain));
+      if (isLocal || isOwnDomain) {
+        const fname = extractHtmlFilename(parsed.pathname);
+        if (fname) {
+          const parsedAnchor = /^[A-Za-z0-9._-]{1,120}$/.test(String(parsed.hash || '').replace(/^#/, ''))
+            ? String(parsed.hash || '').replace(/^#/, '')
+            : '';
+          return fname + (parsedAnchor ? '#' + parsedAnchor : '');
+        }
+        if (isLocal) return '';
+      }
+      return safeExt;
+    } catch (e) {
+      return '';
     }
   }
 
@@ -196,16 +289,16 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
    * İletişim telefon numarasını okunabilir metin, E.164 rakamları ve JavaScript
    * gerektirmeyen standart `https://wa.me/...`, `https://t.me/+...`, `https://signal.me/#p/+...`
    * mesajlaşma bağlantılarına çözümler.
-   * @param {*} rawPhone - Ham telefon metni (örn. '+90 551 491 27 45')
-   * @param {string} [fallback='+90 551 491 27 45'] - Yedek telefon metni
+   * @param {*} rawPhone - Ham telefon metni (örn. '+90 500 000 00 00')
+   * @param {string} [fallback='+90 500 000 00 00'] - Yedek telefon metni
    * @returns {{display: string, digits: string, e164: string, whatsappHref: string, telegramHref: string, signalHref: string}}
    */
-  function normalizeContactPhone(rawPhone, fallback = '+90 551 491 27 45') {
+  function normalizeContactPhone(rawPhone, fallback = '+90 500 000 00 00') {
     const cleanText = (typeof rawPhone === 'string' ? rawPhone : '')
       .replace(/[\u0000-\u001f\u007f]/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-    const fallbackText = String(fallback || '+90 551 491 27 45').trim();
+    const fallbackText = String(fallback || '+90 500 000 00 00').trim();
     const rawDigits = cleanText.replace(/\D+/g, '');
     const validInput = rawDigits.length >= 10 && rawDigits.length <= 15;
     const display = validInput ? cleanText : fallbackText;
@@ -244,6 +337,16 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
   }
 
   /**
+   * Verilen sayfa kimliğinin bağımsız hazır dilekçe alt sayfası biçiminde (`petition:<slug>`) olup olmadığını denetler.
+   * @param {*} pageId - Sayfa kimliği
+   * @returns {boolean} Geçerli hazır dilekçe alt sayfası kimliğiyse true
+   */
+  function isPetitionPreviewPage(pageId) {
+    if (typeof pageId !== 'string') return false;
+    return /^petition:[a-z0-9-]+$/.test(pageId.trim());
+  }
+
+  /**
    * Verilen sayfa kimliğinin bağımsız haber detay sayfası biçiminde (`news:<slug>`) olup olmadığını denetler.
    * @param {*} pageId - Sayfa kimliği
    * @returns {boolean} Geçerli haber detay sayfası kimliğiyse true
@@ -254,8 +357,8 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
   }
 
   /**
-   * Verilen sayfa kimliğinin geçerli 5 çekirdek sayfadan, `dossier:<slug>`,
-   * `activity:<slug>` veya `news:<slug>` sayfalarından biri olup olmadığını doğrular.
+   * Verilen sayfa kimliğinin geçerli 6 çekirdek sayfadan, `dossier:<slug>`,
+   * `activity:<slug>`, `petition:<slug>` veya `news:<slug>` sayfalarından biri olup olmadığını doğrular.
    *
    * [TESPİT EDİLEN SÜRÜM: V1.0.4] -> [DÜZELTİLEN SÜRÜM: V2.0.0]
    * (a) Hata ve Gerçek Hayat Etkisi: Eski `isValidPreviewAnchor` yalnızca tek-sayfa bölüm çapalarını (`ana-sayfa`, `dosyalar`, `hakkimda`) doğruladığından çoklu sayfa kimlikleri ile eski `V1.0.4` kayıt çapaları arasında güvenli ayrım ve geriye dönük göç yapılamıyordu.
@@ -273,6 +376,7 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
     return VALID_PREVIEW_PAGES.has(clean) ||
       isDossierPreviewPage(clean) ||
       isActivityPreviewPage(clean) ||
+      isPetitionPreviewPage(clean) ||
       isNewsPreviewPage(clean);
   }
 
@@ -329,7 +433,7 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
     if (clean === 'iletisim' || clean === 'iletisim.html') {
       return { page: 'iletisim', anchor: '' };
     }
-    if (isDossierPreviewPage(clean) || isActivityPreviewPage(clean) || isNewsPreviewPage(clean)) {
+    if (isDossierPreviewPage(clean) || isActivityPreviewPage(clean) || isPetitionPreviewPage(clean) || isNewsPreviewPage(clean)) {
       return { page: clean, anchor: '' };
     }
     if (clean.indexOf('kamusal-dosyalar/') === 0) {
@@ -515,6 +619,26 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
   }
 
   /**
+   * Öğenin askıya alınıp alınmadığını (devre dışı bırakılıp bırakılmadığını) denetler.
+   * Eski kayıtlarda `suspended` alanı yoksa varsayılan olarak aktif (`false`) kabul edilir.
+   * @param {Object} item - Koleksiyon öğesi (`dossier`, `activity` veya `news`)
+   * @returns {boolean} Askıdaysa true
+   */
+  function isItemSuspended(item) {
+    return Boolean(item && typeof item === 'object' && item.suspended === true);
+  }
+
+  /**
+   * Koleksiyon dizisinden yalnızca yayında olan (askıda olmayan) öğeleri sırasını koruyarak süzer.
+   * @param {Array<Object>} list - Koleksiyon dizisi
+   * @returns {Array<Object>} Aktif öğeler dizisi
+   */
+  function getActiveItems(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(item => item && typeof item === 'object' && item.suspended !== true);
+  }
+
+  /**
    * Durum rozetinin görsel tonunu izin verilen anlamsal liste ile doğrular.
    * @param {*} tone - Ham ton değeri
    * @returns {'alert'|'warning'|'official'|'active'|'neutral'} Güvenli durum tonu
@@ -522,6 +646,19 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
   function sanitizeStatusTone(tone) {
     const clean = String(tone || '').trim().toLowerCase();
     return ALLOWED_STATUS_TONES.has(clean) ? clean : 'official';
+  }
+
+  /**
+   * Kamusal dosya listeleri ve okuma odası fihristi için sıfır tabanlı indeksten
+   * sıfır dolgusu olmayan yalın doğal sayı (`1`, `2`, ...) sıra etiketi üretir.
+   * Dahili `recordCode` (`KPM-01`...) ve kalıcı `id`/`slug` yapılarından ayrıdır.
+   * @param {number} index - Sıfır tabanlı liste indeksi
+   * @returns {string} Doğal sayı sıra etiketi (`1`, `2`, ...)
+   */
+  function formatDossierOrderNumber(index) {
+    const num = Number(index);
+    if (!Number.isFinite(num) || num < 0) return '1';
+    return String(Math.floor(num) + 1);
   }
 
   /**
@@ -639,6 +776,29 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
   }
 
   /**
+   * Bir kronolojik güncelleme günlüğü satırının boş/taslak değil gerçek içerik
+   * taşıyıp taşımadığını denetler (yalnızca boşluk karakterli girdiler geçersizdir).
+   * @param {Object} entry - Günlük satırı nesnesi
+   * @returns {boolean} Geçerli içerik varsa true
+   */
+  function isValidTimelineEntry(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    const heading = typeof entry.heading === 'string' ? entry.heading.trim() : '';
+    const detail = typeof entry.detail === 'string' ? entry.detail.trim() : '';
+    return heading.length > 0 || detail.length > 0;
+  }
+
+  /**
+   * Günlük dizisinden boş/taslak satırları eleyip yalnızca geçerli kayıtları döndürür.
+   * @param {Array<Object>} list - Ham günlük dizisi
+   * @returns {Array<Object>} Geçerli günlük kayıtları
+   */
+  function getValidTimelineEntries(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(isValidTimelineEntry);
+  }
+
+  /**
    * Kronolojik güncelleme günlüğü kayıtlarını ISO tarihine göre en yeniden en eskiye sıralar.
    * @param {Array<Object>} list - Zaman çizelgesi kayıt dizisi
    * @returns {Array<Object>} Kronolojik sıralı yeni kopya dizi
@@ -713,16 +873,110 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
     });
   }
 
+  /**
+   * Editör katmanında yerel `data:application/pdf;base64,...` verisini tarayıcının
+   * `data:` üst-çerçeve engelini aşan geçici bir `Blob` URL'sine dönüştürerek
+   * (veya doğrulanmış dış `http:`/`https:` URL'sini kullanarak) yeni sekmede açar
+   * ya da dosya olarak indirir.
+   *
+   * [TESPİT EDİLEN SÜRÜM: V9.19.0] -> [DÜZELTİLEN SÜRÜM: V9.19.0]
+   * (a) Hata ve Gerçek Hayat Etkisi: Chromium `data:application/pdf` ve kısıtlı önizleme `iframe`
+   *     bağlantılarının yeni sekmede doğrudan açılmasını veya indirilmesini engelliyordu.
+   * (b) Uygulanan Çözüm: Üst editör penceresinde `Blob` URL üretimi (`URL.createObjectURL`) ve
+   *     geçici bellek temizliği (`URL.revokeObjectURL`) ile yeni sekme/indirme desteği sağlandı.
+   */
+  function openStaticPdfOrUrlInNewTab(rawHref, mode = 'open', downloadName = 'belge.pdf') {
+    const cleaned = String(rawHref || '').trim();
+    if (!cleaned) return false;
+
+    const cleanName = String(downloadName || 'belge.pdf').replace(/[^A-Za-z0-9._-]+/g, '-');
+    const finalName = cleanName.toLowerCase().endsWith('.pdf') ? cleanName : (cleanName + '.pdf');
+
+    const base64Match = cleaned.match(/^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/i);
+    if (base64Match && typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        const binaryStr = atob(base64Match[1]);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+
+        if (mode === 'download') {
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = finalName;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 15000);
+          return true;
+        }
+
+        const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 60000);
+        return true;
+      } catch (e) {
+        showToast('Hata: PDF belgesi açılamadı.');
+        return false;
+      }
+    }
+
+    const extUrl = sanitizeExternalUrl(cleaned, '');
+    if (extUrl) {
+      if (mode === 'download') {
+        const a = document.createElement('a');
+        a.href = extUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.download = finalName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return true;
+      }
+      const win = window.open(extUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = extUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   KS.utils = {
     escapeHtml,
     sanitizeStaticMediaSrc,
     sanitizeExternalUrl,
+    normalizeInternalOrExternalUrl,
     sanitizePublicRepoUrl,
     sanitizeEmailAddress,
     normalizeContactPhone,
     safeJsonForScript,
     isDossierPreviewPage,
     isActivityPreviewPage,
+    isPetitionPreviewPage,
     isNewsPreviewPage,
     isValidPreviewPage,
     isValidPreviewAnchor,
@@ -734,30 +988,38 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
     normalizeSingleWordCategory,
     getNewsSummaryMaxLength,
     validateNewsSummaries,
+    isItemSuspended,
+    getActiveItems,
     sanitizeStatusTone,
+    formatDossierOrderNumber,
     format24HourTime,
     formatTimeShort,
     getIsoDateString,
     formatTurkishDate,
     parseTurkishDateToIso,
     formatIsoDateTimeTr,
+    isValidTimelineEntry,
+    getValidTimelineEntries,
     sortTimelineEntriesDesc,
     showToast,
     showConfirmModal,
     closeConfirmModal,
-    bindConfirmModal
+    bindConfirmModal,
+    openStaticPdfOrUrlInNewTab
   };
 
   KS.exportGlobals({
     escapeHtml,
     sanitizeStaticMediaSrc,
     sanitizeExternalUrl,
+    normalizeInternalOrExternalUrl,
     sanitizePublicRepoUrl,
     sanitizeEmailAddress,
     normalizeContactPhone,
     safeJsonForScript,
     isDossierPreviewPage,
     isActivityPreviewPage,
+    isPetitionPreviewPage,
     isNewsPreviewPage,
     isValidPreviewPage,
     isValidPreviewAnchor,
@@ -769,16 +1031,22 @@ window.KarapurcekStudio.registerModule('core/utils', function (KS) {
     normalizeSingleWordCategory,
     getNewsSummaryMaxLength,
     validateNewsSummaries,
+    isItemSuspended,
+    getActiveItems,
     sanitizeStatusTone,
+    formatDossierOrderNumber,
     format24HourTime,
     formatTimeShort,
     getIsoDateString,
     formatTurkishDate,
     parseTurkishDateToIso,
     formatIsoDateTimeTr,
+    isValidTimelineEntry,
+    getValidTimelineEntries,
     sortTimelineEntriesDesc,
     showToast,
     showConfirmModal,
-    closeConfirmModal
+    closeConfirmModal,
+    openStaticPdfOrUrlInNewTab
   });
 });

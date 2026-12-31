@@ -10,25 +10,25 @@
       "title": "Karapürçek Mahallesi",
       "publicUrl": "https://karapurcekmahallesi.org.tr",
       "outputDir": "son-hal",
-      "editorMaxRequestMb": 10
+      "editorMaxRequestMb": 32
     },
     "serverDeploy": {
       "_aciklama": "Canlı sunucu aktarım yöntemi ve hassas olmayan hedef ayarları (sunucu IP, anahtar yolu ve belirteçler yerel dosyada tutulur).",
       "method": "auto",
-      "sshUser": "yayinci",
+      "sshUser": "root",
       "sshPort": 22,
       "webRoot": "/var/www/karapurcekmahallesi.org.tr/html"
     },
     "cloudflare": {
-      "_aciklama": "Cloudflare kenar önbelleği (Purge Everything) otomasyon tercihleri (Zone ID ve API Token yerel dosyada tutulur).",
-      "autoPurgeOnExport": true,
+      "_aciklama": "Cloudflare kenar önbelleği (Purge Everything) otomasyon tercihleri (Zone ID ve API Token yerel dosyada tutulur). Varsayılan olarak yalnız tam 'Yayınla' sonrası çalışır; 'Son Hal Test' yerel kalır.",
+      "autoPurgeOnExport": false,
       "purgeOnPublish": true
     },
     "githubSync": {
-      "_aciklama": "Herkese açık GitHub deposu, dal, commit yazarı ve değişiklik günlüğü rotasyon ayarları.",
+      "_aciklama": "Herkese açık GitHub deposu, dal, commit yazarı ve değişiklik günlüğü rotasyon ayarları. Yerel editör 'main' dalının tek yazıcısıdır; 'Son Hal Test' varsayılan olarak uzak push yapmaz.",
       "enabled": true,
       "mode": "project",
-      "autoSyncOnExport": true,
+      "autoSyncOnExport": false,
       "remoteTrigger": false,
       "serviceUnit": "site-github-sync@karapurcekmahallesi.org.tr.service",
       "remoteUrl": "https://github.com/anonym-human/karapurcekmahallesi.org.tr.git",
@@ -44,10 +44,11 @@
       "includeReadme": false
     },
     "publishOptions": {
-      "_aciklama": "Editör 'Yayınla' düğmesinin güvenlik kapısı, otomatik sürüm artışı ve senkronizasyon davranışları.",
+      "_aciklama": "Editör 'Yayınla' düğmesinin güvenlik kapısı, otomatik sürüm artışı, depo koruma kontrolü ve senkronizasyon davranışları.",
       "syncPublicConfigOnPublish": true,
       "requireSecretGuard": true,
-      "autoBumpPatchIfNoChangelog": true
+      "autoBumpPatchIfNoChangelog": true,
+      "syncRepoProtectionOnPublish": false
     }
   },
   "sensitive": {

@@ -2,11 +2,14 @@
  * @fileoverview "Hassas Bilgiler" editör sayfası için proje genelinde kullanılan
  * tüm hassas yapılandırma alanlarının (3 kanal, 11 alan) tek doğruluk kaynaklı
  * şemasını, yer tutucularını ve ortak kılavuz kutucuğu (modal) için adım adım
- * temin & güvenlik kılavuzu bölümlerini üretir (`V9.9.0`).
+ * temin & güvenlik kılavuzu bölümlerini üretir (`V9.14.1`).
  *
  * Yalnızca editör arayüz katmanında çalışır; dışa aktarılan Zero-JS statik site
  * dosyalarına kesinlikle sızmaz.
  */
+/* [TESPİT EDİLEN SÜRÜM: V9.14.0] -> [DÜZELTİLEN SÜRÜM: V9.14.1]
+ * (a) Hata ve Gerçek Hayat Etkisi: Hassas Bilgiler Kılavuzu içinde `cloudflare.apiToken` açıklaması V9.12.0 öncesi `Son Hal Test` otomatik purge davranışına atıf yapıyor; `genel-bakis` bölümünde ise kamusal şeffaflık ile kişisel veri/mahremiyet/güvenlik dengesi, editörün yerleşik denetim mekanizmaları (rozetler, Göster/Gizle, Kayıtlı değeri temizle, CSV/PII filtresi, Dry-Run) ve `BatchMode=yes`/yetki ayrımı ayrıntıları eksik kalıyordu.
+ * (b) Uygulanan Çözüm: Tüm 11 alanın açıklamaları `automation_config.py`, `secrets-injector.js`, `tab-secrets.js` ve `contract.md` ile birebir doğrulandı; kamusal şeffaflık–mahremiyet dengesi ve gerçek denetim adımları netleştirildi (`V9.14.1`). */
 window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function (KS) {
   'use strict';
 
@@ -86,7 +89,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
               format:
                 'Genellikle {{github_pat_}} ile başlayan, boşluk ve satır sonu içermeyen en az 12 karakterlik tek satırlık belirteç.',
               securityNote:
-                'Klasik sınırsız (classic repo) belirteç yerine mutlaka tek depoya kısıtlı Fine-Grained PAT kullanın. Belirteç süresi dolduğunda aynı ekrandan yenileyip tekrar enjekte edebilirsiniz; asla ekran görüntüsü veya mesajla paylaşmayın.'
+                'Klasik sınırsız (classic repo) belirteç yerine mutlaka tek depoya kısıtlı Fine-Grained PAT kullanın. Rutin **Yayınla** ve **GitHub ile Şimdi Eşitle** için yalnız *Contents: Read and write* yeterlidir (isteğe bağlı **Depo Korumasını Denetle** düğmesi rutin yayından ayrıdır ve kullanılacaksa ek *Administration* izni gerektirir). Belirteç süresi dolduğunda aynı ekrandan yenileyip tekrar enjekte edebilirsiniz; asla ekran görüntüsü veya mesajla paylaşmayın.'
             }
           },
           {
@@ -107,12 +110,12 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
                 'Özel anahtarın izinlerini kilitleyin: {{chmod 600 ~/.ssh/' + slugPrefix + '_github_ed25519}}',
                 'Açık anahtarın içeriğini görüntüleyip kopyalayın: {{cat ~/.ssh/' + slugPrefix + '_github_ed25519.pub}}',
                 'GitHub deponuzda **Settings → Deploy keys → Add deploy key** ekranını açın, açık anahtarı (.pub) yapıştırın ve **Allow write access** kutucuğunu işaretleyip kaydedin.',
-                'Editördeki bu alana açık anahtarın değil, **özel anahtar dosyasının yolunu** (ör. {{~/.ssh/' + slugPrefix + '_github_ed25519}}) yazın; {{otomasyon-ayarlari.json}} içindeki {{remoteUrl}} değerinin de {{git@github.com:...}} biçiminde olduğundan emin olun.'
+                'Editördeki bu alana açık anahtarın değil, **özel anahtar dosyasının yolunu** (ör. {{~/.ssh/' + slugPrefix + '_github_ed25519}}) yazın; **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle** (veya {{otomasyon-ayarlari.json}}) içindeki {{remoteUrl}} değerinin de {{git@github.com:...}} biçiminde olduğundan emin olun.'
               ],
               format:
                 'Mutlak ({{/home/...}}) veya ev dizini ({{~/.ssh/...}}) dosya yolu. Anahtarın içeriğini değil, dosya yolunu girin.',
               securityNote:
-                'Özel anahtar dosyası kesinlikle bu proje klasörünün içine kopyalanmamalı ve dosya izni mutlaka {{chmod 600}} olmalıdır; sistem proje içi yolları güvenlik gereği reddeder.'
+                'Özel anahtar dosyası kesinlikle bu proje klasörünün içine kopyalanmamalı ve dosya izni mutlaka {{chmod 600}} olmalıdır; sistem proje içi yolları güvenlik gereği reddeder. Otomasyon {{BatchMode=yes}} ile çalıştığı için anahtarı parolasız üretin veya parolalıysa {{ssh-agent}} ({{ssh-add}}) kullanın.'
             }
           },
           {
@@ -186,7 +189,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
             formatHint: 'Boşluksuz, yalnızca Zone → Cache Purge → Purge yetkisine sahip kısıtlı API Token.',
             guide: {
               purpose:
-                '"Yayınla", "Son Hal Test" veya "Önbelleği Şimdi Temizle" çalıştığında Cloudflare API v4 üzerinden yalnızca ilgili alan adının kenar önbelleğini temizler.',
+                '**Yayınla**, {{./yayinla.sh}} veya **Çıktı & Yayın → Önbelleği Şimdi Temizle** çalıştığında (ya da **Kamusal Otomasyon Ayarlarını Düzenle** üzerinden açıkça açıldıysa **Son Hal Test** sonrasında) Cloudflare API v4 üzerinden yalnızca ilgili alan adının kenar önbelleğini temizler.',
               steps: [
                 'Cloudflare panelinde sağ üstteki profil simgesinden **My Profile → API Tokens** sayfasını açın.',
                 '**Create Token** düğmesine basın, ardından sayfanın altındaki **Create Custom Token → Get started** seçeneğine tıklayın.',
@@ -222,7 +225,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
             formatHint: 'Yalnızca IPv4/IPv6 adresi veya alan adı; tire (-) ile başlayamaz, boşluk içeremez.',
             guide: {
               purpose:
-                'Tek tık "Yayınla" ve ./yayinla.sh komutlarının rsync/SSH üzerinden bağlanacağı canlı web sunucusunun adresini belirler (kullanıcı adı ve web kökü gibi hassas olmayan ayarlar otomasyon-ayarlari.json içindeki public.serverDeploy altından okunur).',
+                'Tek tık **Yayınla** ve {{./yayinla.sh}} komutlarının rsync/SSH üzerinden bağlanacağı canlı web sunucusunun adresini belirler (kullanıcı adı, port, dağıtım yöntemi ve web kökü gibi hassas olmayan ayarlar **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle** panelinden veya {{otomasyon-ayarlari.json}} içindeki {{public.serverDeploy}} altından okunur).',
               steps: [
                 'Kendi VPS / Debian 13 sunucunuzun yönetim panelinden (veya sunucuda {{hostname -I}} / yerel ağ yönlendiricinizden) SSH erişim IP adresini ya da yalnızca SSH için tanımlı alan adını öğrenin.',
                 'Öncesinde terminalden {{ssh yayinci@<SUNUCU_ADRESI>}} ile bağlantının çalıştığını doğrulayın.',
@@ -256,7 +259,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
               format:
                 'Proje klasörü dışında mutlak (/...) veya ~/... dosya yolu.',
               securityNote:
-                'Özel anahtarı asla proje klasörüne taşımayın ve dosya iznini daima {{chmod 600}} tutun. İzin açık kalırsa yayın hattı güvenlik gereği aktarımı reddeder.'
+                'Özel anahtarı asla proje klasörüne taşımayın ve dosya iznini daima {{chmod 600}} tutun. İzin açık kalırsa yayın hattı güvenlik gereği aktarımı reddeder; {{BatchMode=yes}} nedeniyle parolasız anahtar veya aktif {{ssh-agent}} ({{ssh-add}}) kullanın.'
             }
           },
           {
@@ -303,7 +306,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
               format:
                 'Uzak adreslerde kesinlikle {{https://...}} (şifresiz {{http://}} yalnızca yerel {{127.0.0.1}}/{{localhost}} testlerinde kabul edilir).',
               securityNote:
-                'URL içine asla kullanıcı adı veya parola gömmeyin; kimlik doğrulaması yalnızca aşağıdaki Bearer belirteci üzerinden yapılır.'
+                'URL içine asla kullanıcı adı veya parola gömmeyin; kimlik doğrulaması yalnızca aşağıdaki Bearer belirteci üzerinden yapılır. Kalıcı tek-tık **Yayınla** yerine yalnızca anlık gönderim yapmak isterseniz **Çıktı & Yayın → Özel Deploy Uç Noktası** penceresini kullanabilirsiniz (token yalnız oturum belleğinde tutulur).'
             }
           },
           {
@@ -349,7 +352,7 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
                 'Tam mutlak yolu yukarıdaki alana girip enjekte edin; uzak sunucu kullanıyorsanız bu alanı boş bırakın.'
               ],
               format:
-                'Mutlak dizin yolu (ör. {{' + webRoot + '}}). Kök sistem dizinleri ({{/}}, {{/etc}}, {{/var/www}}, {{/home}}) ve proje klasörü güvenlik gereği reddedilir.',
+                'Mutlak dizin yolu (ör. {{' + webRoot + '}}; {{~/...}} kabul edilmez). Korumalı sistem dizinleri ({{/}}, {{/etc}}, {{/usr}}, {{/bin}}, {{/sbin}}, {{/var}}, {{/var/www}}, {{/home}}, {{/root}}) ve proje klasörü güvenlik gereği reddedilir.',
               securityNote:
                 'Silinen dosyalar hedef dizinden temizleneceği için her zaman yalnızca bu siteye ayrılmış izole {{html}} alt dizinini belirtin.'
             }
@@ -389,16 +392,30 @@ window.KarapurcekStudio.registerModule('guides/secrets-guide-content', function 
           },
           {
             type: 'step',
-            title: 'Kişisel Veri Güvenliği, Mahremiyet ve Kamusal Şeffaflık Dengesi'
+            title: 'Kamusal Şeffaflık, Kişisel Veri Güvenliği ve Mahremiyet Dengesi'
           },
           {
             type: 'list',
             ordered: false,
             items: [
-              '**Yalnızca yerel 0600 dosya:** Girilen tüm anahtar ve belirteçler yalnızca bilgisayarınızdaki {{otomasyon-ayarlari.yerel.json}} ({{.gitignore}} + {{chmod 600}}) dosyasına atomik JSON kaçışıyla enjekte edilir.',
-              '**Sıfır tarayıcı ve statik site sızıntısı:** Hiçbir gizli değer {{localStorage}}, {{sessionStorage}}, {{IndexedDB}}, {{KS.state}}, tarayıcı konsolu, takip edilen {{otomasyon-ayarlari.json}} veya üretilen %100 Zero-JS {{son-hal/}} statik sitesine yazılmaz.',
-              '**En az ayrıcalık ilkesi:** GitHub için yalnızca tek depoya sınırlı Fine-Grained PAT (veya 0600 SSH Deploy Key), Cloudflare için yalnızca *Zone → Cache Purge → Purge* izinli özel token kullanın.',
-              '**Form verisi koruması:** Bu kılavuz kutucuğunu açıp kapatmak **Hassas Bilgiler** sayfasında doldurmakta olduğunuz geçici form alanlarını silmez; veriler yalnızca enjeksiyon tamamlandığında, başka sekmeye geçtiğinizde veya **Formu Temizle** düğmesine bastığınızda temizlenir.'
+              '**Kamusal kayıt vs. özel hayatın korunması:** Kent sorunu dosyalarında, haberlerde ve saha gözlemlerinde kamusal hesap verebilirlik için yalnızca **sorumlu kamu kurumu, tarihli resmî açıklama, açık kaynak bağlantısı ve ölçülebilir veri** yayımlanır. Bireylerin gerekçesiz kişisel verileri, vatandaşların telefon/e-posta/ikamet adresleri, 11 haneli T.C. kimlik numaraları veya kişi/araç plakası ve özel konum mahremiyetini açığa çıkaran bilgiler kamusal sayfalara girilmez.',
+              '**Otobüs saha gözlemlerinde otomatik PII süzgeci:** **Etkinlikler** sekmesinden çevrimdışı CSV/TSV saha gözlemi aktarırken e-posta, telefon, T.C. kimlik ve adres sütunları/satır içi ifadeleri editör tarafından otomatik dışlanır veya maskelenir; statik HTML çıktısına yalnızca anonimleştirilmiş gözlemler yazılır.',
+              '**Yalnızca yerel 0600 dosya ve sızdırmazlık:** Bu sayfadan girilen 11 teknik erişim bilgisi (sunucu IP’si, SSH yolu, tokenlar) yalnızca bilgisayarınızdaki {{otomasyon-ayarlari.yerel.json}} ({{.gitignore}} + {{chmod 600}}) dosyasına atomik JSON kaçışıyla yazılır; {{localStorage}}, {{sessionStorage}}, {{IndexedDB}}, tarayıcı konsolu, takip edilen {{otomasyon-ayarlari.json}} veya %100 Zero-JS {{son-hal/}} çıktısına **asla** aktarılmaz.',
+              '**En az ayrıcalık ilkesi:** GitHub için yalnızca tek depoya sınırlı *Fine-Grained PAT* (veya proje dışı {{chmod 600}} SSH Deploy Key), Cloudflare için yalnızca *Zone → Cache Purge → Purge* izinli özel token kullanın.'
+            ]
+          },
+          {
+            type: 'step',
+            title: 'Editörün Sunduğu Yerleşik Denetim ve İşlem Adımları'
+          },
+          {
+            type: 'list',
+            ordered: false,
+            items: [
+              '**Canlı durum ve kaynak rozetleri:** Üst kartta {{.gitignore Korumalı}}, {{chmod 600 • Hazır}}, {{Güvenlik Kapısı: Temiz}} / {{GÜVENLİK ENGELİ}} ve {{Zero-JS Çıktıdan İzole}} rozetleri; her alanın yanında ise değerin kaynağını sızdırmadan gösteren **Boş**, **Kayıtlı • Yerel (0600)**, **Kayıtlı • Ortam (env)** veya **Kayıtlı • .env** rozeti yer alır.',
+              '**Maskeli giriş, doğrulama ve temizleme:** Tüm kutular {{type="password"}} ile gizli açılır; yazarken **Göster / Gizle** ile kontrol edebilir, boş bıraktığınız kayıtlı alanları koruyabilir, yerel kaydı silmek için **Kayıtlı değeri temizle (boşalt)** kutucuğunu işaretleyebilir veya **Formu Temizle** düğmesiyle geçici girişleri silebilirsiniz. Başarılı enjeksiyon, sekme değişimi ve sayfa kapanışında form belleği otomatik temizlenir.',
+              '**Yayın öncesi sızıntı denetimi (Dry-Run):** **Çıktı & Yayın → Ayarları Doğrula (Deneme / Dry-Run)** düğmesi canlı sunucuya veya GitHub’a dokunmadan yerel sırları, {{otomasyon-ayarlari.json}} şemasını ve {{son-hal/}} çıktısını sıfır-sızıntı kapısından geçirir.',
+              '**Kılavuzda form koruması:** Bu kılavuz kutucuğunu açıp kapatmak **Hassas Bilgiler** sayfasında doldurmakta olduğunuz geçici form alanlarını kesinlikle sıfırlamaz.'
             ]
           }
         ]

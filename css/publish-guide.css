@@ -109,7 +109,8 @@ body.publish-guide-open {
 }
 
 .publish-guide-toc a:hover,
-.publish-guide-toc a:focus-visible {
+.publish-guide-toc a:focus-visible,
+.publish-guide-toc a[aria-current="location"] {
   color: var(--studio-accent-ink);
   background: var(--studio-accent-soft);
   border-left-color: var(--studio-accent);

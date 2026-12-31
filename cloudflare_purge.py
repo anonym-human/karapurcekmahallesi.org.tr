@@ -29,6 +29,7 @@ from automation_config import (
     build_flat_env_overlay,
     redact_secrets,
 )
+from sync_security import is_placeholder_value
 
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -115,20 +116,7 @@ def read_env_file(filepath):
 
 
 def _is_placeholder_secret(value):
-    low = _strip_control_chars(value).lower()
-    if not low:
-        return True
-    placeholders = (
-        'your_',
-        'degistir',
-        'ornek',
-        'example',
-        '<zone',
-        '<api',
-        '<token',
-        'buraya_',
-    )
-    return any(low.startswith(p) or p in low for p in placeholders)
+    return is_placeholder_value(value)
 
 
 def load_cloudflare_config(root_dir=ROOT_DIR, env_file=None):
@@ -142,10 +130,13 @@ def load_cloudflare_config(root_dir=ROOT_DIR, env_file=None):
     zone_id = env_zone or _strip_control_chars(overlay.get('CLOUDFLARE_ZONE_ID', ''))
     cf_cred = env_token or _strip_control_chars(overlay.get('CLOUDFLARE_API_TOKEN', ''))
 
+    # [TESPİT EDİLEN SÜRÜM: V9.11.0] -> [DÜZELTİLEN SÜRÜM: V9.12.0]
+    # [HATA NEDENİ] `auto_purge_on_export` varsayılanı `True` olduğundan yerel "Son Hal Test" düğmesi canlı Cloudflare önbelleğini gereksiz temizleyebiliyordu.
+    # [ÇÖZÜM VE ÖNLEM] Güvenli varsayılan `False` yapıldı; canlı temizleme yalnızca tam "Yayınla" (veya kullanıcı açıkça açarsa) çalışır.
     auto_raw = os.environ.get('CLOUDFLARE_AUTO_PURGE_ON_EXPORT')
     if auto_raw is None:
         auto_raw = overlay.get('CLOUDFLARE_AUTO_PURGE_ON_EXPORT')
-    auto_purge_on_export = _parse_bool_flag(auto_raw, default=True)
+    auto_purge_on_export = _parse_bool_flag(auto_raw, default=False)
 
     pub_raw = os.environ.get('CLOUDFLARE_PURGE_ON_PUBLISH')
     if pub_raw is None:

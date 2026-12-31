@@ -37,6 +37,9 @@ window.KarapurcekStudio.registerModule('tabs/tab-router', function (KS) {
    * @param {string} tabId - Geçiş yapılacak sekme ID'si (örn. 'tab-dossiers')
    */
   function switchTab(tabId) {
+    if (typeof KS.api.flushPendingPersist === 'function') {
+      KS.api.flushPendingPersist();
+    }
     const safeTabId = (Object.prototype.hasOwnProperty.call(KS.tabs, tabId) && typeof KS.tabs[tabId] === 'function')
       ? tabId
       : 'tab-dossiers';

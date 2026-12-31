@@ -61,7 +61,8 @@ secrets.ini
 .session
 .sessions
 
-# Dar kapsamli yerel calisma zamani ve gecici isletim sistemi artiklari (gerekceler: contract.md)
+# Dar kapsamli yerel calisma zamani, anlik yedek ve gecici isletim sistemi artiklari (gerekceler: contract.md)
+kayıtlar/
 .github-sync-work/
 .github-sync-work.lock
 .github-sync-work.checkpoint.json

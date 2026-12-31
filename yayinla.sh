@@ -184,8 +184,8 @@ if [[ "$SSH_KNOWN_RESOLVED" == "~/"* ]]; then
   SSH_KNOWN_RESOLVED="${HOME}/${SSH_KNOWN_RESOLVED#\~/}"
 fi
 
-SSH_ARGS=(-p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=15)
-SSH_CMD="ssh -p ${SSH_PORT} -o BatchMode=yes -o ConnectTimeout=15"
+SSH_ARGS=(-p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+SSH_CMD="ssh -p ${SSH_PORT} -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3"
 if [[ -n "$SSH_KEY_RESOLVED" ]]; then
   SSH_ARGS+=(-i "$SSH_KEY_RESOLVED" -o IdentitiesOnly=yes)
   SSH_CMD="${SSH_CMD} -i $(printf '%q' "$SSH_KEY_RESOLVED") -o IdentitiesOnly=yes"
@@ -200,12 +200,12 @@ fi
 
 echo "==> [1/3] Zero-JS ve güvenlik kapısı doğrulandı. rsync aktarımı başlatılıyor: ./son-hal/ -> $RSYNC_TARGET"
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  rsync -avzn --protect-args --delete --chmod=D755,F644 -e "$SSH_CMD" "$SCRIPT_DIR/son-hal/" "$RSYNC_TARGET"
+  rsync -avzn --protect-args --delay-updates --delete --chmod=D755,F644 -e "$SSH_CMD" "$SCRIPT_DIR/son-hal/" "$RSYNC_TARGET"
   echo "==> Deneme modu (-n) tamamlandı; gerçek aktarım, Cloudflare Purge ve GitHub senkronu yapılmadı."
   exit 0
 fi
 
-rsync -avz --protect-args --delete --chmod=D755,F644 -e "$SSH_CMD" "$SCRIPT_DIR/son-hal/" "$RSYNC_TARGET"
+rsync -avz --protect-args --delay-updates --delete --chmod=D755,F644 -e "$SSH_CMD" "$SCRIPT_DIR/son-hal/" "$RSYNC_TARGET"
 echo "==> [1/3] rsync aktarımı tamamlandı."
 
 # 4. Otomatik Cloudflare Purge Everything

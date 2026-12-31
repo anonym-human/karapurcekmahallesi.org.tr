@@ -3,13 +3,16 @@
  * güvenli otomasyon yapılandırması (`otomasyon-ayarlari.json` + `otomasyon-ayarlari.yerel.json`),
  * "Hassas Bilgiler" sayfası güvenli enjeksiyonu, kalıcı kent dosyası, yerel SEO, tek tıkla tam
  * otomatik "Yayınla" (Sunucu + GitHub) ve 512 MB RAM Debian 13 (Trixie)
- * Nginx + Cloudflared + Cloudflare Edge Cache kurulum kılavuzunu üretir (`V9.9.0`).
+ * Nginx + Cloudflared + Cloudflare Edge Cache kurulum kılavuzunu üretir (`V9.14.1`).
  *
  * Bu modül yalnızca editör arayüz katmanında çalışır; üretilen ve dışa aktarılan
  * Zero-JS statik site dosyalarına kesinlikle sızmaz. Açık kaynak (GNU GPL v3.0)
  * ilkeleri gereği başka mahalle ve yurttaş topluluklarınca kendi alan adlarına
  * doğrudan uyarlanabilir.
  */
+/* [TESPİT EDİLEN SÜRÜM: V9.14.0] -> [DÜZELTİLEN SÜRÜM: V9.14.1]
+ * (a) Hata ve Gerçek Hayat Etkisi: V9.9.0 döneminden kalan kılavuz metinleri; V9.12.0–V9.14.0 arasında eklenen Yayın Kipi (`release`/`content_only`), Senkronizasyon Kapsamı (`syncScope: 'all'`/`publish`), Kamusal Otomasyon Ayarları formu, yayın sonrası otomatik `kayıtlar/` yedeği, `Son Hal Test` varsayılan yan-etkisizliği (`autoPurgeOnExport: false`), güncel Nginx CSP şablonu ve Debian 13 `static-site` Tek Yazıcı Kuralı ile senkronize değildi.
+ * (b) Uygulanan Çözüm: Editör Kılavuzu’nun 17 bölümü `contract.md` ve kaynak koddaki gerçek arayüz öğeleri/davranışlarıyla birebir doğrulandı ve yalın Türkçe ile güncellendi (`V9.14.1`). */
 /* [TESPİT EDİLEN SÜRÜM: V6.1.0] -> [DÜZELTİLEN SÜRÜM: V6.2.0]
  * (a) Hata ve Gerçek Hayat Etkisi: Kılavuz Debian 12 (bookworm) ve sürüme bağlı eski cloudflared depo satırını anlatıyordu; Cloudflare HTML sayfalarını varsayılan olarak önbelleklemediği için ev internetinden yayın yapan yurttaşın upload kapasitesi her ziyarette tüketiliyordu.
  * (b) Uygulanan Çözüm: Kılavuz Debian 13 (trixie) standartlarına (deb822 `.sources`, sürümden bağımsız `any` depo dalı, apt-key'siz `Signed-By`) taşındı; 7. bölüm olarak "Upload Tüketimini Sıfıra Yakın Tutma (Edge Cache Yapılandırması)" eklendi, Nginx/yeniden yayın/sorun giderme metinleri önbellek temizleme adımıyla çelişkisiz hale getirildi. */
@@ -87,7 +90,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
       if (firstFile) exampleDossierFile = firstFile;
     }
 
-    const editorVersion = (KS.config && KS.config.EDITOR_VERSION) || 'V9.9.0';
+    const editorVersion = (KS.config && KS.config.EDITOR_VERSION) || 'V9.15.0';
     const repoUrl = (st.about && st.about.sourceCode && st.about.sourceCode.repoUrl)
       ? String(st.about.sourceCode.repoUrl).trim()
       : 'https://github.com/anonym-human/karapurcekmahallesi.org.tr';
@@ -154,11 +157,11 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: true,
             items: [
-              '**Yerel sunucuyla açın:** Proje klasöründe {{python3 baslat.py}} komutunu çalıştırın (ek paket gerektirmez). Editör tarayıcınızda otomatik açılır ve {{kayıtlar/}} klasörü ile tek tık **Yayınla** hattı hazır olur.',
-              '**İçeriği güncelleyin:** Sol paneldeki **Platform**, **Dosyalar**, **Etkinlikler**, **Haberler**, **Hakkında** ve **İletişim** sekmelerinde düzenleme yapın; sağdaki **Canlı Önizleme** çubuğundan Masaüstü / Tablet / Mobil görünümlerini ve **Açık Kayıt Özeti** sayılarını anlık doğrulayın.',
-              '**Verinizi kaydedin:** {{Ctrl+S}} (**Editörü Kaydet**) ile {{kayıtlar/}} klasörüne hafif JSON anlık kaydı alın; uzun vadeli arşiv için **Kayıt & Yedek → JSON Yedek İndir** düğmesini kullanın.',
-              '**Tek tıkla yayınlayın:** Sol paneldeki **Hassas Bilgiler** sayfasından erişim bilgilerinizi bir kez **Bilgileri enjekte et** ile yerel {{otomasyon-ayarlari.yerel.json}} dosyasına güvenle aktarın ve üst çubuktaki **Yayınla** düğmesine basın. Sistem manuel komut veya form beklemeden sızıntı kapısını çalıştırır, Zero-JS siteyi derler, sunucuya yükler, Cloudflare önbelleğini temizler ve sürüm numaralı güncelleme yorumuyla GitHub’a gönderir (ayrıntılar Bölüm 2, Bölüm 3 ve Bölüm 4’te).',
-              '**İsteğe bağlı yerel test veya .zip:** Yalnızca bilgisayarınızda kontrol etmek için **Son Hal Test** ({{son-hal/index.html}}), kendi Debian 13 sunucunuza arşivle aktarmak veya yedeklemek için **Siteyi İndir (.zip)** düğmesini kullanabilirsiniz.'
+              '**Yerel sunucuyla açın:** Proje klasöründe {{python3 baslat.py}} komutunu çalıştırın (ek paket gerektirmez). Editör tarayıcınızda otomatik açılır; {{kayıtlar/}} klasörü bağlantısı ve tek tık **Yayınla** hattı hazır olur.',
+              '**İçeriği düzenleyin ve önizleyin:** Sol paneldeki 10 sekmeden (**Platform**, **Dosyalar**, **Etkinlikler**, **Haberler**, **Hakkında**, **İletişim**, **Görünüm**, **Kayıt & Yedek**, **Çıktı & Yayın**, **Hassas Bilgiler**) düzenleme yapın. Sağ üst çubuktan **Masaüstü / Tablet / Mobil** ekran boyutunu, altındaki önizleme çubuğundan ise 6 çekirdek sayfayı ({{index.html}}…{{iletisim.html}}) ve **Açık Kayıt Özeti** sayılarını anlık kontrol edin.',
+              '**Verinizi kaydedin:** Üst çubuktaki **Editörü Kaydet** ({{Ctrl+S}} / {{Cmd+S}}) ile {{kayıtlar/}} klasörüne hafif JSON anlık kaydı alın; gerekirse **kayıtlar/ Bağla** ve **Geçmiş Kayıtlar** ile önceki taslaklara dönün. Taşınabilir uzun vadeli yedek için **Kayıt & Yedek → JSON Yedek İndir** düğmesini kullanın.',
+              '**Tek tıkla yayınlayın:** Sol paneldeki **Hassas Bilgiler** sekmesinden erişim bilgilerinizi bir kez **Bilgileri enjekte et** ile yerel {{otomasyon-ayarlari.yerel.json}} dosyasına güvenle aktarın ve üst çubuktaki **Yayınla** düğmesine basın. Sistem sızıntı kapısını çalıştırır, Zero-JS siteyi derler, sunucuya yükler, Cloudflare önbelleğini temizler, seçilen kapsamla (varsayılan {{syncScope: \'all\'}}) GitHub’a gönderir ve ardından {{kayıtlar/}} yedeğini otomatik alır (ayrıntılar Bölüm 2, 3 ve 4’te).',
+              '**Yerel test veya .zip paketi:** Canlı sunucuya/Cloudflare’e/GitHub’a dokunmadan yalnızca bilgisayarınızda {{son-hal/index.html}} çıktısını üretmek için **Son Hal Test**, tam statik arşivi indirmek için **Siteyi İndir (.zip)** düğmesini kullanabilirsiniz.'
             ]
           },
           {
@@ -177,7 +180,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               'haberler.html                 -> Karapürçek Mahallesi haberleri (tek sütun dikey akış)',
               '<haber-slug>.html             -> Her haber için bağımsız detay ve medya sayfası',
               'hakkinda.html                 -> Hakkında, İlkeler, Sitenin Kaynak Kodu (GitHub) ve ekosistem',
-              'iletisim.html                 -> Doğrudan WhatsApp, Telegram, Signal ve e-posta kanalları',
+              'iletisim.html                 -> Doğrudan e-posta ve isteğe bağlı telefon/mesajlaşma kanalları',
               '<dosya-slug>.html             -> Örn. ' + exampleDossierFile + ' (kalıcı kent dosyası)',
               'assets/site.css               -> Tek açık tema (WCAG AA/AAA, Dark Reader uyumlu) CSS3',
               'assets/logo.webp & logo.png   -> Karapürçek Mahallesi şeffaf marka logosu',
@@ -212,22 +215,23 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: false,
             items: [
-              '**Hassas Olmayan Alanlar ({{public}} — GitHub’da paylaşılır):** {{site.domain}} (alan adı, örn. {{' + domain + '}}), {{site.title}} (platform başlığı), {{site.publicUrl}} (canlı HTTPS adresi), {{site.outputDir}} (statik çıktı klasörü: {{son-hal}}), {{site.editorMaxRequestMb}} (512 MB RAM sunucu sınırı), {{serverDeploy.method}} ({{auto}} / {{ssh_rsync}} / {{http_agent}} / {{local_copy}} / {{none}}), {{serverDeploy.sshUser}}, {{serverDeploy.sshPort}}, {{serverDeploy.webRoot}}, {{cloudflare.autoPurgeOnExport}}, {{cloudflare.purgeOnPublish}}, {{githubSync.enabled}}, {{githubSync.mode}} ({{project}} veya {{static-site}}), {{githubSync.remoteUrl}}, {{githubSync.publicRepoUrl}}, {{githubSync.branch}}, {{githubSync.gitAuthorName}}, {{githubSync.gitAuthorEmail}}, {{githubSync.changelogFile}} ({{DEGISIKLIKLER.md}}), {{publishOptions.syncPublicConfigOnPublish}} ve {{publishOptions.requireSecretGuard}}.',
+              '**Hassas Olmayan Alanlar ({{public}} — GitHub’da paylaşılır):** {{site.domain}} (alan adı, örn. {{' + domain + '}}), {{site.title}}, {{site.publicUrl}}, {{site.outputDir}} ({{son-hal}}), {{site.editorMaxRequestMb}} (yerel medya/istek sınırı, varsayılan 32 MB, 1–100 MB), {{serverDeploy.method}} ({{auto}} / {{ssh_rsync}} / {{http_agent}} / {{local_copy}} / {{none}}), {{serverDeploy.sshUser}}, {{serverDeploy.sshPort}}, {{serverDeploy.webRoot}}, {{cloudflare.purgeOnPublish}}, {{cloudflare.autoPurgeOnExport}} (varsayılan {{false}}), {{githubSync.enabled}}, {{githubSync.mode}} ({{project}} / {{static-site}}), {{githubSync.autoSyncOnExport}} (varsayılan {{false}}), {{githubSync.remoteUrl}}, {{githubSync.publicRepoUrl}}, {{githubSync.branch}}, {{githubSync.autoTagReleases}}, {{githubSync.gitAuthorName}}, {{githubSync.gitAuthorEmail}}, {{githubSync.changelogFile}} ({{DEGISIKLIKLER.md}}), {{githubSync.changelogMaxBytes}} (100 KB rotasyon), {{publishOptions.syncPublicConfigOnPublish}}, {{publishOptions.requireSecretGuard}}, {{publishOptions.autoBumpPatchIfNoChangelog}} ve {{publishOptions.syncRepoProtectionOnPublish}} (varsayılan {{false}}).',
               '**Hassas Alanlar ({{sensitive}} — Yalnızca {{otomasyon-ayarlari.yerel.json}} içinde doldurulur):** {{serverDeploy.sshHost}} (sunucu IP veya SSH adresi), {{serverDeploy.sshKeyPath}} (proje dışı 0600 SSH özel anahtarı), {{serverDeploy.sshKnownHosts}}, {{serverDeploy.agentUrl}} (isteğe bağlı özel HTTPS deploy uç noktası), {{serverDeploy.deployToken}} (deploy belirteci), {{serverDeploy.localWebRoot}} (yerel sunucu dizini), {{cloudflare.zoneId}} (Cloudflare Zone ID), {{cloudflare.apiToken}} (yalnızca *Zone → Cache Purge → Purge* izinli token), {{githubSync.token}} (tek depo yetkili Fine-Grained GitHub PAT), {{githubSync.sshKeyPath}} ve {{githubSync.sshKnownHosts}}.'
             ]
           },
           {
             type: 'step',
-            title: 'Hassas bilgileri kaydetme ve "Yayınla" ile tek tıkla çalıştırma'
+            title: 'Hassas ve kamusal ayarları kaydetme ve "Yayınla" ile tek tıkla çalıştırma'
           },
           {
             type: 'list',
             ordered: true,
             items: [
-              '**Yerel dosyayı açın:** {{python3 baslat.py}} çalıştırdığınızda proje kökünde {{otomasyon-ayarlari.yerel.json}} yoksa otomatik oluşturulur (elle oluşturmak için: {{python3 automation_config.py --init}}).',
-              '**Yalnızca kullandığınız kanalları doldurup enjekte edin:** Elle JSON düzenlemekle uğraşmadan editörün sol panelindeki **Hassas Bilgiler** sekmesini açıp ilgili alanları maskeli kutulara girin ve **Bilgileri enjekte et** düğmesine basın (ayrıntılar Bölüm 3’te). İsterseniz {{public}} altındaki hassas olmayan ayarları metin düzenleyicinizle aynı yerel dosyada düzenleyebilirsiniz.',
+              '**Yerel dosyayı açın:** {{python3 baslat.py}} çalıştırdığınızda proje kökünde {{otomasyon-ayarlari.yerel.json}} yoksa {{0600}} izinle otomatik oluşturulur (elle oluşturmak için: {{python3 automation_config.py --init}} veya **Çıktı & Yayın → Yerel Dosyayı Oluştur**).',
+              '**Hassas bilgileri güvenle enjekte edin:** Elle JSON düzenlemekle uğraşmadan sol paneldeki **Hassas Bilgiler** sekmesini açıp yalnızca kullandığınız kanalları doldurun ve **Bilgileri enjekte et** düğmesine basın (ayrıntılar Bölüm 3’te).',
+              '**Kamusal ayarları doğrudan arayüzden düzenleyin:** **Çıktı & Yayın → Kamusal Otomasyon Ayarlarını Düzenle ({{otomasyon-ayarlari.json}})** açılır kutusundan dağıtım yöntemini, SSH kullanıcısı/portunu, {{webRoot}} dizinini, istek sınırını, GitHub uzak depo URL/dalını, otomatik etiket/yama artışını ve **Son Hal Test** yan etki tercihlerini (**Kamusal Ayarları Kaydet**) güncelleyebilirsiniz. Bu form gizli alan veya LAN IP’si kabul etmez. Gerekirse **Kamusal Ayarları Eşitle** ve isteğe bağlı **Depo Korumasını Denetle** düğmelerini kullanabilirsiniz.',
               '**Önce güvenli deneme yapın (önerilir):** Editörde **Çıktı & Yayın → Ayarları Doğrula (Deneme / Dry-Run)** düğmesine basın (veya terminalde {{python3 publish_pipeline.py --dry-run}} çalıştırın). Canlı sunucuya ve GitHub’a dokunmadan güvenlik kapısı, Zero-JS uyumu ve eksik alanlar denetlenir.',
-              '**Tek tıkla yayınlayın:** Üst çubuktaki **Yayınla** düğmesine basın. Otomasyon başka parola veya form sormadan gizli bilgileri {{otomasyon-ayarlari.yerel.json}} içinden güvenle okur, {{public}} değişikliklerinizi arındırarak {{otomasyon-ayarlari.json}} dosyasına eşitler ve tüm yayın adımlarını tamamlar.'
+              '**Tek tıkla yayınlayın:** Üst çubuktaki **Yayınla** düğmesine basın. Otomasyon gizli bilgileri {{otomasyon-ayarlari.yerel.json}} içinden güvenle okur, {{public}} değişikliklerinizi arındırarak {{otomasyon-ayarlari.json}} dosyasına eşitler ve tüm yayın adımlarını tamamlar.'
             ]
           },
           {
@@ -294,7 +298,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             ordered: true,
             items: [
               '**Sayfayı açın:** Sol paneldeki **Hassas Bilgiler** sekmesine (veya **Çıktı & Yayın → Hassas Bilgiler Sayfası** düğmesine) tıklayın. Tüm giriş kutuları varsayılan olarak maskeli ({{type="password"}}), {{autocomplete="off"}} ve {{spellcheck="false"}} korumasıyla açılır; gerekirse yanındaki **Göster / Gizle** düğmesiyle geçici olarak doğrulayabilirsiniz.',
-              '**Yalnızca güncellemek istediğiniz alanları doldurun:** Güvenlik gereği kayıtlı değerler sunucudan tarayıcıya geri gönderilmez; her alanın yanında yalnızca **Kayıtlı • Yerel (0600)**, **Kayıtlı • Ortam (env)** veya **Boş** rozeti görünür. Boş bıraktığınız kutular mevcut kayıtları kesinlikle silmez. Daha önce kaydedilmiş bir alanı kaldırmak isterseniz altındaki **Kayıtlı değeri temizle (boşalt)** kutucuğunu işaretleyebilirsiniz.',
+              '**Yalnızca güncellemek istediğiniz alanları doldurun:** Güvenlik gereği kayıtlı değerler sunucudan tarayıcıya geri gönderilmez; her alanın yanında yalnızca **Kayıtlı • Yerel (0600)**, **Kayıtlı • Ortam (env)**, **Kayıtlı • .env** veya **Boş** rozeti (üstte ise **Güvenlik Kapısı: Temiz** / **GÜVENLİK ENGELİ** göstergesi) görünür. Boş bıraktığınız kutular mevcut kayıtları kesinlikle silmez. Daha önce yerel dosyaya kaydedilmiş bir alanı kaldırmak isterseniz altındaki **Kayıtlı değeri temizle (boşalt)** kutucuğunu işaretleyebilirsiniz.',
               '**Doğrulama ve atomik enjeksiyon:** **Bilgileri enjekte et** düğmesine bastığınızda alanlar hem istemcide hem yerel sunucuda ({{POST /api/automation-config/inject}}) biçim ve güvenlik açısından doğrulanır; ardından standart JSON kaçışıyla yalnızca {{otomasyon-ayarlari.yerel.json}} dosyasına ({{chmod 600}}) atomik olarak yazılır. Dosyadaki {{public}} ayarları, açıklamalar ve dokunulmamış diğer hassas alanlar eksiksiz korunur.',
               '**Otomatik bellek ve form temizliği:** Enjeksiyon başarıyla tamamlandığında veya başka bir sekmeye geçip sayfayı kapattığınızda formdaki tüm geçici giriş değerleri anında silinir ve kutular tekrar maskeli hale getirilir.'
             ]
@@ -333,23 +337,40 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
         blocks: [
           {
             type: 'p',
-            text: 'Bölüm 2–3’teki **Hassas Bilgiler** enjeksiyonunu tamamlayıp üst çubuktaki **Yayınla** düğmesine (veya **Çıktı & Yayın → Tek Tıkla Yayınla**) bastığınızda manuel terminal komutu, el ile sürüm numarası girme veya commit mesajı yazma zahmeti olmadan 5 aşama arka arkaya ve şeffaf biçimde çalışır:'
+            text: 'Bölüm 2–3’teki **Hassas Bilgiler** enjeksiyonunu tamamlayıp üst çubuktaki **Yayınla** düğmesine (veya **Çıktı & Yayın → Tek Tıkla Yayınla**) bastığınızda manuel terminal komutu, el ile sürüm numarası girme veya commit mesajı yazma zahmeti olmadan **0–4 arası 5 aşama** canlı akışla (**SSE**) arka arkaya çalışır:'
+          },
+          {
+            type: 'step',
+            title: 'Yayın Kipi ve Senkronizasyon Kapsamı Seçenekleri (Çıktı & Yayın)'
+          },
+          {
+            type: 'list',
+            ordered: false,
+            items: [
+              '**Yayın Kipi:** Varsayılan **Tam Sürüm & GitHub Release Yayını** ({{release}}) yeni günlük kaydı yoksa patch sürümünü artırır ({{autoBumpPatchIfNoChangelog: true}} ise) ve açıklamalı {{vX.Y.Z}} Git etiketi oluşturur. Küçük haber, yazım veya veri düzeltmelerinde **Yalnızca İçerik Yayını — Sürüm/Etiket Artırma** ({{content_only}}) kipini seçerek sürüm numarasını ve etiketleri sabit tutabilirsiniz.',
+              '**Senkronizasyon Kapsamı ({{syncScope}}):** Varsayılan **Tam Kapsam ({{syncScope: \'all\'}})** ile tüm kalıcı dosyalar, etkinlik/haber sayfaları, varlıklar ve güvenlik kapısından geçen proje kaynak dosyaları tek tıkla eşitlenir. İsterseniz **Yalnızca Çıktı Paketi ({{publish}})** kapsamıyla yalnızca {{son-hal/}}, değişiklik günlüğü ve 4 sürüm dosyasını eşitleyebilirsiniz (4 sürüm dosyasında sürüm satırı dışında commit edilmemiş uygulama kodu farkı varsa {{publish}} tam sürüm yayını güvenlik gereği durdurulur).',
+              '**Büyük medya ve otomatik yedek:** Büyük haber görsel/videoları 512 MB RAM dostu biçimde parça parça aktarılır; tam yayın başarıyla bittiğinde {{kayıtlar/}} klasörüne otomatik sessiz anlık yedek alınır.'
+            ]
+          },
+          {
+            type: 'step',
+            title: '5 Aşamalı Otomatik Yayın Akışı (0 → 4)'
           },
           {
             type: 'list',
             ordered: true,
             items: [
-              '**0. Yapılandırma Doğrulama, Arındırılmış Senkron ve Sızıntı Kapısı:** {{otomasyon-ayarlari.yerel.json}} içindeki hassas olmayan ({{public}}) ayarlar arındırılıp {{otomasyon-ayarlari.json}} dosyasına eşitlenir; tüm çalışma dizini ve Git indeksi sır sızıntısına karşı taranır (ihlal varsa yayın {{***}} maskeli uyarıyla anında durdurulur).',
-              '**1. Doğrulama ve Zero-JS Derleme:** Tüm haber özetlerinin 300 karakter sınırı ve kalıcı URL (slug) tekilliği denetlenir; statik site {{son-hal/}} klasörüne atomik olarak yazılır, eski/yetim dosyalar temizlenir ve Python {{HTMLParser}} + sızıntı kapısıyla Zero-JS ve sıfır-sır denetimi yapılır.',
-              '**2. Otomatik Sunucu Yüklemesi:** {{otomasyon-ayarlari.yerel.json}} (veya geriye dönük uyumlu {{.env}}) içinde tanımlı sunucu hedefinize (**SSH/rsync**, **HTTPS deploy-agent** veya **yerel web kökü**) silinen dosyalar da doğru yansıtılacak şekilde ({{--delete}}) otomatik aktarılır.',
-              '**3. Otomatik Cloudflare Önbellek Temizleme:** {{sensitive.cloudflare.zoneId}} ve {{sensitive.cloudflare.apiToken}} tanımlıysa **Purge Everything** otomatik tetiklenir; ziyaretçiler güncel sayfayı beklemeden görür.',
-              '**4. Sürüm Numaralı, Semantik Etiketli ve Yorumlu Otomatik GitHub Yüklemesi:** Sistem {{project}} modunda doğrudan tek kaynak kök {{.git}} deposunu kullanarak değişen dosyaları, yeni eklenen/güncellenen/kaldırılan kalıcı kent dosyalarının başlıklarını ve temel sayfa değişikliklerini okur. Bekleyen günlük kaydı yoksa semantik sürümü otomatik bir artırır (örn. {{V9.10.0 → V9.10.1}}), {{DEGISIKLIKLER.md}} dosyasını günceller (100 KB eşiğinde {{Arşiv/Değişiklikler/}} klasörüne atomik döndürür), **{{VX.Y.Z — <değişiklik özeti>}}** tek atomik commit\'i ile GitHub\'a gönderir ve push başarılı olduktan sonra açıklamalı **{{vX.Y.Z}}** semantik Git etiketini otomatik oluşturup aktarır.'
+              '**0. Güvenlik Kapısı (Yapılandırma Doğrulama ve Arındırılmış Senkron):** {{otomasyon-ayarlari.yerel.json}} içindeki hassas olmayan ({{public}}) ayarlar arındırılıp {{otomasyon-ayarlari.json}} dosyasına eşitlenir; tüm çalışma dizini ve Git indeksi sır sızıntısına karşı taranır (ihlal varsa yayın {{***}} maskeli uyarıyla anında durdurulur).',
+              '**1. Derleme (Doğrulama ve Zero-JS Üretim):** Tüm haber özetlerinin 300 karakter sınırı ve kalıcı URL (slug) tekilliği denetlenir; statik site {{son-hal/}} klasörüne atomik olarak yazılır, eski/yetim dosyalar temizlenir ve Python {{HTMLParser}} + sızıntı kapısıyla Zero-JS ve sıfır-sır denetimi yapılır.',
+              '**2. Sunucu (Canlı Ön Kontrol ve Aktarım):** Uzak hedef öncesi salt-okunur GitHub ön kontrolü ({{preflight}}) yapılır; ardından {{otomasyon-ayarlari.yerel.json}} (veya geriye dönük uyumlu {{.env}}) içindeki sunucu hedefinize (**SSH/rsync** {{--delay-updates}}, **HTTPS deploy-agent** veya **yerel web kökü**) silinen dosyalar da yansıtılacak şekilde otomatik aktarılır. İsteğe bağlı anlık HTTP gönderimi için **Çıktı & Yayın → Özel Deploy Uç Noktası** modalı da kullanılabilir.',
+              '**3. Cloudflare (Kenar Önbellek Temizleme):** Sunucu dağıtımı başarılıysa ve {{sensitive.cloudflare.zoneId}} + {{sensitive.cloudflare.apiToken}} tanımlıysa **Purge Everything** otomatik tetiklenir (sunucu hatası oluştuysa atlanır).',
+              '**4. GitHub (Sürüm Numaralı, Semantik Etiketli ve Yorumlu Yükleme):** Sunucu dağıtımı hata vermediyse sistem {{project}} modunda tek kaynak kök {{.git}} deposunu kullanarak seçilen kapsamla ({{all}} veya {{publish}}) eşitler. {{DEGISIKLIKLER.md}} güncellenir (100 KB eşiğinde {{Arşiv/Değişiklikler/}} klasörüne atomik döndürülür), **{{VX.Y.Z — <değişiklik özeti>}}** tek atomik commit’i ile GitHub’a gönderilir ve erişilebilir eksik açıklamalı {{vX.Y.Z}} semantik Git etiketleri sıfır {{--force}} ile aktarılır.'
             ]
           },
           {
             type: 'note',
             tone: 'info',
-            text: '**Sıfır angarya notu:** **Çıktı & Yayın** sekmesindeki *İsteğe Bağlı Kısa Yayın Notu* kutusunu doldurmak zorunda değilsiniz. Hiçbir şey yazmadan doğrudan üst çubuktaki **Yayınla** düğmesine bastığınızda sürüm numarası ve anlaşılır Türkçe değişiklik özeti gerçek dosya farkından kendiliğinden üretilir. Çift tıklama koruması sayesinde işlem bitmeden ikinci kez tetiklenmez; canlı aşama durumu önizleme üst çubuğunda gösterilir.'
+            text: '**Sıfır angarya notu:** **Çıktı & Yayın** sekmesindeki *İsteğe Bağlı Kısa Yayın Notu* kutusunu doldurmak zorunda değilsiniz. Boş bırakıp doğrudan üst çubuktaki **Yayınla** düğmesine bastığınızda sürüm numarası ve anlaşılır Türkçe değişiklik özeti gerçek dosya farkından kendiliğinden üretilir. Çift tıklama koruması sayesinde işlem bitmeden ikinci kez tetiklenmez; canlı aşama rozetleri hem önizleme üst çubuğunda hem **Çıktı & Yayın** sekmesinde anlık güncellenir.'
           },
           {
             type: 'step',
@@ -360,7 +381,10 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             ordered: false,
             items: [
               '**Sunucu hedefi tanımlı değil:** {{otomasyon-ayarlari.yerel.json}} içinde {{sensitive.serverDeploy.sshHost}}, {{agentUrl}} veya {{localWebRoot}} henüz girilmemiştir; yerel {{son-hal/}} derlemesi ve GitHub adımı yine güvenle çalışır.',
-              '**GitHub Yetki Gerekli (auth_required):** GitHub’a yazma izni veren {{sensitive.githubSync.token}} veya 0600 {{sshKeyPath}} eksik ya da süresi dolmuştur. Push başarısız olduğunda otomatik artırılan sürüm ve yerel commit **temiz biçimde geri alınır**, depo kirlenmez.',
+              '**Durduruldu (Sunucu Hatası):** Sunucu dağıtımı başarısız olduysa canlı site ile GitHub’ın ayrışmasını önlemek için Cloudflare önbellek temizleme ve GitHub push fail-closed durdurulur.',
+              '**GitHub Yetki Gerekli (auth_required):** GitHub’a yazma izni veren {{sensitive.githubSync.token}} veya 0600 {{sshKeyPath}} eksik ya da süresi dolmuştur. Push başarısız olduğunda otomatik artırılan sürüm dosyaları ve yerel commit **temiz biçimde geri alınır**, depo kirlenmez.',
+              '**Kısmi (Etiket Uyarısı / partial):** Commit GitHub’a başarıyla gönderilmiş ancak {{vX.Y.Z}} etiket push’u başarısız olmuştur; gönderilen commit geri alınmaz, yerel etiket temizlenir ve durum açıkça uyarılır.',
+              '**Dal Çakışması / Uzak Depo Uyuşmazlığı / Kirli Kaynak Engeli:** {{main}} dışı dalda veya proje+static-site dal çakışmasında (**Dal Çakışması**), yerel {{origin}} ile farklı {{remoteUrl}} tanımında (**Uzak Depo Uyuşmazlığı**) ya da {{publish}} kapsamında commit edilmemiş sürüm-dışı kod değişikliğinde (**Kirli Kaynak Engeli**) işlem veri kaybını önlemek için durdurulur.',
               '**GitHub Çakışma (conflict):** Uzak GitHub deposunda yerel geçmişle ayrışan başka bir commit vardır. Veri kaybını önlemek için asla {{--force}} yapılmaz; önce uzak depo geçmişini inceleyin.',
               '**Güvenlik Engeli (secret_blocked):** Sızıntı kapısı takip edilen {{otomasyon-ayarlari.json}} içinde dolu bir hassas alan, aktif bir belirteç sızıntısı, {{.env}}/özel anahtar veya {{son-hal/}} içinde Zero-JS ihlali saptadığında gönderimi kesin olarak durdurur.',
               '**Değişiklik yok (noop):** Dosyalarda gerçek bir değişiklik yoksa gereksiz boş commit üretilmez ve sürüm numarası boşa artırılmaz.'
@@ -384,17 +408,17 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: true,
             items: [
-              '**Arşiv Kodu ve Kalıcı Slug:** Her dosyaya sıradaki kodu verin (örn. {{KPM-05}}). **URL Kökü (Slug)** alanı Türkçe karakterlerden arındırılmış kalıcı adres üretir (örn. {{karapurcek-icme-suyu-hatti.html}}). Yayına aldıktan sonra dışarıda paylaşılan bağlantıların kırılmaması için slug’ı değiştirmeyin.',
-              '**Tek Kelimelik Kategori ve Durum Tonu:** Kategori tek kelime olmalıdır ({{Ulaşım}}, {{Demografi}}, {{Sağlık}}, {{Altyapı}}, {{Çevre}}, {{İmar}}, {{Eğitim}}, {{Güvenlik}}, {{Sosyal}}, {{Genel}}). Durum etiketiyle birlikte uygun renk tonunu seçin: acil/iptal için **Uyarı (alert)**, gecikme için **Gecikme (warning)**, resmî istatistik için **Resmî Veri (official)**, aktif süreç için **Aktif (active)**, arşivlenen/kapanan dosya için **Arşiv (neutral)**.',
+              '**Dahili Arşiv Kodu ve Kalıcı Slug:** Her dosyaya editör içi takip için sıradaki kodu verin (örn. {{KPM-05}}); bu kod yalnızca editör içi düzenlemede kullanılır ve ziyaretçilere gösterilmez (ziyaretçi listelerinde baştan sona sıralı numaralar basılır). **URL Kökü (Slug)** alanı Türkçe karakterlerden arındırılmış kalıcı adres üretir (örn. {{karapurcek-icme-suyu-hatti.html}}). Yayına aldıktan sonra dışarıda paylaşılan bağlantıların kırılmaması için slug’ı değiştirmeyin.',
+              '**Tek Kelimelik Kategori ve Durum Tonu:** Kategori tek kelime olmalıdır ({{Ulaşım}}, {{Demografi}}, {{Sağlık}}, {{Altyapı}}, {{Çevre}}, {{İmar}}, {{Eğitim}}, {{Güvenlik}}, {{Sosyal}}, {{Genel}}). Durum etiketiyle birlikte **Rozet Semantik Tonu** alanından uygun rengi seçin: **Kritik / İptal (alert)**, **Uyarı / Gecikme / Çağrı (warning)**, **Resmî Veri / Kayıt (official)**, **Takipte / İlerleme (active)** veya **Arşiv / Bilgilendirme (neutral)**.',
               '**Sorumlu Kurum ve Doğrulanabilir Kanıt:** Yalnızca doğrulanabilir verilere yer verin. Sorumlu kamu kurumunu (örn. *T.C. Ulaştırma ve Altyapı Bakanlığı*, *EGO Genel Müdürlüğü*, *Altındağ Belediyesi*) ve mümkünse kamuya açık resmî {{https://...}} kaynak/kanıt bağlantısını mutlaka ekleyin.',
               '**Çözüm Önerisi ve İlerleme Durumu:** Sorunu yalnızca şikâyet etmekle kalmayın; **Çözüm Önerisi** alanına yapıcı ve ölçülebilir hedefler ({{- }} maddeli liste veya {{## }} alt başlıklarla), **İlerleme Durumu** alanına ise mevcut fiili aşamayı yazın.',
-              '**Veri Vurgu Kutuları (keyMetrics) ve Süreç Kronolojisi (timeline):** Önemli sayıları (örn. *85.305 nüfus*, *10 km metro hattı*) gösterge olarak ekleyin. Her yeni gelişmeyi (resmî açıklama, TBMM soru önergesi, muhtarlık dilekçesi, ihale/açılış tarihi) tarihli olarak **Kronolojik Güncelleme Günlüğü**ne kaydedin; her kayıt kendi kalıcı {{#kayit-<id>}} çapasıyla sıralanır.'
+              '**Veri Vurgu Kutuları (keyMetrics) ve Süreç Kronolojisi (timeline):** Önemli sayıları (örn. *85.305 nüfus*, *10 km metro hattı*) gösterge olarak ekleyin. Resmî açıklama, TBMM soru önergesi veya muhtarlık dilekçesi gibi gelişmeleri **isteğe bağlı** olarak **Kronolojik Güncelleme Günlüğü**ne kaydedebilirsiniz; geçerli kayıt girilmezse bu bölüm ziyaretçi sayfasında tamamen gizlenir, kayıt girildiğinde ise her kayıt kendi kalıcı {{#kayit-<id>}} çapasıyla sıralanır.'
             ]
           },
           {
             type: 'note',
             tone: 'warn',
-            text: '**Arşivleme ve Açık Kayıt Özeti kuralı:** Çözüme kavuşan veya kapanan bir kent sorununu silmeyin; kamusal hafızayı ve paylaşılan URL’yi korumak için durum etiketini *Tamamlandı / Arşivlendi* ({{neutral}}) yapıp kronolojiye kapanış kaydı ekleyin. Ana sayfadaki **Açık Kayıt Özeti** sayıları (dosya, kronoloji kaydı, aktivite ve son güncelleme tarihi) yalnızca **Dosyalar** ve **Etkinlikler** verilerinden otomatik hesaplanır.'
+            text: '**Arşivleme, Askıya Alma ve Sıralama kuralı:** Çözüme kavuşan veya kapanan bir kent sorununu silmeyin; kamusal hafızayı ve paylaşılan URL’yi korumak için durum etiketini *Tamamlandı / Arşivlendi* ({{neutral}}) yapıp kronolojiye kapanış kaydı ekleyin. Henüz doğrulanmamış veya geçici olarak yayında olmaması gereken kayıtları ise silmeden **Askıya Al** düğmesiyle yayından gizleyebilir, dilediğinizde **Etkinleştir** ile verilerini kaybetmeden geri açabilirsiniz. Sürükle-bırak tutamacı (veya ↑ / ↓) ile yaptığınız sıralama editördeki sıra numaralarıyla birlikte statik site çıktısına (ziyaretçi yüzünde `1`, `2`… yalın doğal sayı sıra numaralarıyla; Kamusal Dosyalar sayfasında eşik aşımında otomatik çok sütunlu dikey akışla) birebir yansır; dahili arşiv kodları (`KPM-01`…) yalnızca editör katmanında korunur. Ana sayfadaki **Açık Kayıt Özeti** sayıları yalnızca aktif (askıda olmayan) **Dosyalar** ve **Etkinlikler** verilerinden otomatik hesaplanır.'
           }
         ]
       },
@@ -414,7 +438,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: false,
             items: [
-              '**Otobüs Saha Gözlemleri ({{otobus-saha-gozlemleri.html}}):** Kapalı üçüncü taraf form/bulut gözetimi olmadan tamamen **çevrimdışı, açık kaynak CSV / TSV dosya yükleme veya metin yapıştırma** ile çalışır. İçe aktarma sırasında e-posta, telefon, 11 haneli T.C. kimlik numarası ve adres sütunları/metinleri **otomatik olarak filtrelenir ve maskelenir**; yalnızca anonimleştirilmiş hat/durak/saat/gözlem kayıtları statik HTML’ye gömülür.',
+              '**Otobüs Saha Gözlemleri ({{otobus-saha-gozlemleri.html}}):** Kapalı üçüncü taraf form/bulut gözetimi olmadan tamamen **çevrimdışı, açık kaynak CSV / TSV dosya yükleme (en fazla 5 MB) veya metin yapıştırma** ile çalışır. İçe aktarma sırasında e-posta, telefon, 11 haneli T.C. kimlik numarası ve adres sütunları/metinleri **otomatik olarak filtrelenir ve maskelenir**; yalnızca anonimleştirilmiş hat/durak/saat/gözlem kayıtları statik HTML’ye gömülür (gerekirse tekil gözlem veya tüm liste silinebilir).',
               '**Ortak Dilekçe Başvurusu ({{ortak-dilekce-basvurusu.html}}):** Yurttaşların tek tıkla seçip kopyalayabileceği Zero-JS taslak dilekçe metnini, resmî kurum başvuru kanallarını (CİMER, Başkent 153 / Mavi Masa, EGO, Altındağ Belediyesi) ve çoklu bireysel başvurunun idari etkisini düzenleyebilirsiniz.',
               '**Standart Yurttaş Aktiviteleri:** Mahalle ölçeğinde yeni açık katılım çağrıları oluşturup ilgili kalıcı kent dosyasına ({{KPM-01}}…{{KPM-04}}) bağlayabilirsiniz.'
             ]
@@ -429,7 +453,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             items: [
               '**300 Karakter Önizleme Özeti:** {{haberler.html}} akışındaki kartlarda özet metni {{...}} ile kesilmeden tam gösterilir. Bu nedenle editör canlı karakter sayacı sunar ve **300 karakteri aşan** bir özet varsa yayınlamayı durdurup ilgili alana odaklanır.',
               '**Görsel Optimizasyonu ve Erişilebilir alt Metni:** Önizleme görseli ve galeri görselleri için en fazla **3 MB** (tercihen WebP/JPEG, 200–400 KB altı optimize edilmiş), videolar için en fazla **5 MB** (MP4/WebM) dosya ekleyin. Her görselin **Alternatif Metin (alt)** alanına Karapürçek bağlamlı betimleyici açıklama yazın (örn. *"Karapürçek Caddesi sabah 08.15 otobüs durağında bekleyen yolcular"*); asla *"fotoğraf1"* veya boş bırakmayın.',
-              '**Doğrulanabilir Kaynak ve Dosya Bağı:** Haber detayında kaynak kuruluşu, doğrulanabilir {{https://}} kaynağını ve ilgili kalıcı kent dosyasını seçerek güçlü iç bağlantı (internal linking) oluşturun.'
+              '**Doğrulanabilir Kaynak ve Dosya Bağı:** Haber detayında kaynak kuruluşu, doğrulanabilir {{https://}} kaynağını ve ilgili kalıcı kent dosyasını seçerek güçlü iç bağlantı (internal linking) oluşturun. Hem **Etkinlikler** hem **Haberler** kayıtlarını da sürükle-bırak ile sıralayabilir, **Askıya Al / Etkinleştir** ile veri kaybı olmadan yayından gizleyip açabilirsiniz.'
             ]
           },
           {
@@ -440,10 +464,10 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: false,
             items: [
-              '**Hakkında ({{hakkinda.html}}):** Platform tanıtımını, açık kaynak GitHub depo adresini ({{' + repoUrl + '}}) ve isteğe bağlı **Bağlantılı Ekosistem** anahtarını yönetir.',
-              '**İletişim ({{iletisim.html}}):** İzleyicisiz ve Zero-JS olarak WhatsApp, Telegram, Signal bağlantıları ile doğrudan e-posta ({{mailto:}}) adresini ve yurttaş rehber ilkelerini düzenler.',
+              '**Hakkında ({{hakkinda.html}}):** Platform tanıtımını, açık kaynak GitHub depo adresini ({{' + repoUrl + '}}) ve varsayılan olarak devre dışı başlayan isteğe bağlı **Bağlantılı Ekosistem** anahtarını yönetir.',
+              '**İletişim ({{iletisim.html}}):** Doğrudan e-posta ({{mailto:}}) adresini, kapsam notunu, yurttaş rehber ilkelerini ve varsayılan olarak devre dışı başlayan isteğe bağlı **Telefon & Mesajlaşma Kanalları** (WhatsApp, Telegram, Signal) anahtarını yönetir.',
               '**Görünüm:** Dışa aktarılan tek aydınlık (Açık Matbaa, Dark Reader uyumlu) statik site için 4 WCAG AA/AAA vurgu paletinden birini ve okuma boyutunu (16px / 18px) seçmenizi sağlar.',
-              '**Kayıt & Yedek:** {{kayıtlar/}} klasöründeki zaman damgalı geçmiş kayıtları geri yükleyebilir, taşınabilir {{karapurcek_mahallesi_yedek.json}} yedeği alıp başka bilgisayara aktarabilirsiniz.'
+              '**Kayıt & Yedek:** {{kayıtlar/}} klasöründeki zaman damgalı geçmiş kayıtları (**Geçmiş Kayıtlar**) geri yükleyebilir, taşınabilir {{karapurcek_mahallesi_yedek.json}} yedeği indirip (yüklemede en fazla **50 MB**) başka bilgisayara aktarabilirsiniz.'
             ]
           }
         ]
@@ -686,23 +710,30 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               '    root ' + webRoot + ';',
               '    index index.html;',
               '    charset utf-8;',
+              '    charset_types text/css text/plain text/xml application/xml image/svg+xml;',
               '    server_tokens off;',
+              '    etag on;',
               '    access_log /var/log/nginx/' + logPrefix + '.access.log;',
               '    error_log  /var/log/nginx/' + logPrefix + '.error.log warn;',
+              '    add_header Content-Security-Policy "default-src \'none\'; script-src \'none\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\' data:; base-uri \'self\'; form-action \'none\'; frame-ancestors \'none\'; object-src \'none\';" always;',
+              '    add_header X-Content-Type-Options "nosniff" always;',
+              '    add_header Referrer-Policy "no-referrer" always;',
               '    location ~ /\\. { deny all; }',
               '    location / { try_files $uri $uri/ =404; }',
-              '    location ~* \\.html$ {',
+              '    location ~* \\.(?:html|xml|txt)$ {',
               '        try_files $uri =404;',
-              '        add_header Cache-Control "no-cache" always;',
+              '        add_header Cache-Control "public, max-age=300" always;',
+              '        add_header Content-Security-Policy "default-src \'none\'; script-src \'none\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\' data:; base-uri \'self\'; form-action \'none\'; frame-ancestors \'none\'; object-src \'none\';" always;',
               '        add_header X-Content-Type-Options "nosniff" always;',
-              '        add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
-              '        add_header X-Frame-Options "SAMEORIGIN" always;',
+              '        add_header Referrer-Policy "no-referrer" always;',
               '    }',
-              '    location ~* \\.(?:css|svg|ico|png|jpe?g|webp|gif|avif|woff2|mp4|webm)$ {',
+              '    location ^~ /assets/ {',
               '        try_files $uri =404;',
               '        access_log off;',
-              '        add_header Cache-Control "public, max-age=86400" always;',
+              '        add_header Cache-Control "public, max-age=86400, immutable" always;',
+              '        add_header Content-Security-Policy "default-src \'none\'; script-src \'none\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\' data:; base-uri \'self\'; form-action \'none\'; frame-ancestors \'none\'; object-src \'none\';" always;',
               '        add_header X-Content-Type-Options "nosniff" always;',
+              '        add_header Referrer-Policy "no-referrer" always;',
               '    }',
               '}'
             ].join('\n')
@@ -813,7 +844,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
               '**Cache Rules → Create rule:** {{All incoming requests}} için **Cache eligibility: Eligible for cache** seçin.',
               '**Edge TTL:** {{Ignore cache-control header and use this TTL}} seçeneğini **1 day** veya **1 week** yapın; **Browser TTL** ayarını {{Respect origin TTL}} bırakıp **Deploy** deyin.',
               '**En az ayrıcalıklı API Token:** Cloudflare profilinizde yalnızca **Zone → Cache Purge → Purge** izni taşıyan ve sadece {{' + domain + '}} bölgesine sınırlı bir API Token oluşturup editörün **Hassas Bilgiler** sayfasından {{otomasyon-ayarlari.yerel.json}} dosyanıza enjekte edin ({{sensitive.cloudflare.zoneId}} + {{sensitive.cloudflare.apiToken}}).',
-              '**Otomatik temizleme:** Artık editörde **Yayınla** veya **Son Hal Test** bastığınızda (ve {{./yayinla.sh}} çalıştırdığınızda) **Purge Everything** otomatik çalışır.'
+              '**Otomatik temizleme:** Artık editörde **Yayınla** veya {{./yayinla.sh}} çalıştırdığınızda (ya da **Çıktı & Yayın → Önbelleği Şimdi Temizle** düğmesine bastığınızda) **Purge Everything** otomatik çalışır. **Son Hal Test** ise varsayılan olarak ({{autoPurgeOnExport: false}}) yalnızca yerel test üretir; canlı Cloudflare önbelleğine dokunmaz.'
             ]
           },
           {
@@ -867,7 +898,7 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
           {
             type: 'note',
             tone: 'info',
-            text: '**Şeffaflık ve güvenlik garantisi:** {{automation_config.py}}, {{github_sync.py}}, {{publish_pipeline.py}}, {{changelog_manager.py}}, {{github_repo_bridge.py}} ve {{sync_security.py}} birlikte çalışır. Yerel geliştirmede ({{project}} modu) çift {{.git}} çatışmasını önleyen tek kaynak kök {{.git}} stratejisi, otomatik {{vX.Y.Z}} semantik etiketleme ve taşınabilir {{.githooks/}} ({{python3 github_repo_bridge.py --install-hooks}}) kullanılır; Debian 13 sunucudaki {{static-site}} modunda ise izole çalışma deposu korunur. {{otomasyon-ayarlari.yerel.json}}, {{.env}}, API anahtarları, SSH özel anahtarları, çerez/oturum dosyaları ve parolalar çok katmanlı güvenlik kapısıyla ({{.gitignore}} + {{.githooks/pre-commit}} + {{.githooks/pre-push}} + çalışma zamanı sır parmak izi tarayıcı) kesin olarak dışlanır.'
+            text: '**Şeffaflık ve güvenlik garantisi:** {{automation_config.py}}, {{github_sync.py}}, {{publish_pipeline.py}}, {{changelog_manager.py}}, {{github_repo_bridge.py}} ve {{sync_security.py}} birlikte çalışır. Yerel geliştirmede ({{project}} modu, {{main}} dalı) çift {{.git}} çatışmasını önleyen tek kaynak kök {{.git}} stratejisi, otomatik {{vX.Y.Z}} semantik etiketleme ve taşınabilir {{.githooks/}} ({{python3 github_repo_bridge.py --install-hooks}}) kullanılır; Debian 13 sunucudaki {{static-site}} modunda ise izole çalışma deposu ({{site-github-sync@.path}} hem {{html/}} hem {{html/assets/}} dizinlerini izler) ve Tek Yazıcı Kuralı gereği ayrı {{static-site}} dalı korunur. {{otomasyon-ayarlari.yerel.json}}, {{.env}}, API anahtarları, SSH özel anahtarları, çerez/oturum dosyaları ve parolalar çok katmanlı güvenlik kapısıyla ({{.gitignore}} + {{.githooks/{pre-commit,commit-msg,pre-push}}} + çalışma zamanı sır parmak izi tarayıcı) kesin olarak dışlanır.'
           },
           {
             type: 'step',
@@ -886,8 +917,8 @@ window.KarapurcekStudio.registerModule('guides/publish-guide-content', function 
             type: 'list',
             ordered: true,
             items: [
-              'GitHub deponuzda **Settings → Deploy keys → Add deploy key** yolunu açın, {{github_deploy_ed25519.pub}} açık anahtarını yapıştırıp **Allow write access** kutucuğunu işaretleyin.',
-              'Sunucuda {{/etc/static-sites/' + domain + '/github-sync.env}} dosyasında {{GITHUB_SYNC_ENABLED=true}}, {{GITHUB_SYNC_REMOTE_URL=git@github.com:anonym-human/' + domain + '.git}} ve {{GITHUB_PUBLIC_REPO_URL=' + repoUrl + '}} değerlerini kaydedin.',
+              'GitHub deponuzda **Settings → Deploy keys → Add deploy key** yolunu açın, {{github_deploy_ed25519.pub}} açık anahtarını yapıştırıp **Allow write access** kutucuğunu işaretleyin ({{kurulum-github-sync.sh}} resmi GitHub SHA256 parmak izlerini fail-closed doğrular ve alan adına özel {{override.conf}} drop-in oluşturur).',
+              'Sunucuda {{/etc/static-sites/' + domain + '/github-sync.env}} dosyasında {{GITHUB_SYNC_ENABLED=true}}, {{GITHUB_SYNC_BRANCH=static-site}} (yerel editörün {{main}} dalıyla çakışmayı önlemek için ayrı dal), {{GITHUB_SYNC_REMOTE_URL=git@github.com:anonym-human/' + domain + '.git}} ve {{GITHUB_PUBLIC_REPO_URL=' + repoUrl + '}} değerlerini kaydedin.',
               'Aşağıdaki komutlarla güvenlik denetimini ve senkron durumunu doğrulayın:'
             ]
           },

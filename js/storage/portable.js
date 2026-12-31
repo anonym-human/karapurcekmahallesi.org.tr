@@ -46,6 +46,9 @@ window.KarapurcekStudio.registerModule('storage/portable', function (KS) {
    * @returns {Object} Derlenen site paket nesnesi
    */
   function downloadBuiltSiteZip() {
+    if (typeof KS.api.flushPendingPersist === 'function') {
+      KS.api.flushPendingPersist();
+    }
     if (typeof KS.api.ensureValidNewsSummariesForOutput === 'function' && !KS.api.ensureValidNewsSummariesForOutput()) {
       return null;
     }
@@ -77,6 +80,9 @@ window.KarapurcekStudio.registerModule('storage/portable', function (KS) {
    * (b) Uygulanan Çözüm: Dışa aktarım `cloneStateWithoutSecrets` ile temizlendi ve içe aktarımda 50 MB dosya boyutu sınırı eklendi.
    */
   function exportJsonBackup() {
+    if (typeof KS.api.flushPendingPersist === 'function') {
+      KS.api.flushPendingPersist();
+    }
     if (typeof KS.api.normalizeAllDossierSlugs === 'function') {
       KS.api.normalizeAllDossierSlugs();
     }
@@ -133,6 +139,9 @@ window.KarapurcekStudio.registerModule('storage/portable', function (KS) {
             KS.api.deepMerge(JSON.parse(JSON.stringify(KS.assets.DEFAULT_STATE)), copy)
           );
           KS.api.persistState(true);
+          if (typeof KS.api.resetPreviewScroll === 'function') {
+            KS.api.resetPreviewScroll();
+          }
           KS.api.renderTabContent();
           KS.api.updateLivePreview();
         }
@@ -182,6 +191,9 @@ window.KarapurcekStudio.registerModule('storage/portable', function (KS) {
         defaultTabBtn.setAttribute('aria-selected', 'true');
       }
       KS.api.persistState(true);
+      if (typeof KS.api.resetPreviewScroll === 'function') {
+        KS.api.resetPreviewScroll();
+      }
       KS.api.renderTabContent();
       KS.api.updateLivePreview();
       showToast('Varsayılan Karapürçek verilerine dönüldü.');

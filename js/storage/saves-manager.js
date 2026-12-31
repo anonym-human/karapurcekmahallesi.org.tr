@@ -121,8 +121,11 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
     const savedAt = Number(meta.savedAt) || Date.now();
     const savedDate = new Date(savedAt);
     const dossiers = Array.isArray(KS.state.dossiers) ? KS.state.dossiers : [];
+    const countValidTl = (KS.utils && typeof KS.utils.getValidTimelineEntries === 'function')
+      ? (list => KS.utils.getValidTimelineEntries(list).length)
+      : (list => Array.isArray(list) ? list.length : 0);
     const timelineCount = dossiers.reduce(
-      (sum, d) => sum + (d && Array.isArray(d.timeline) ? d.timeline.length : 0),
+      (sum, d) => sum + (d ? countValidTl(d.timeline) : 0),
       0
     );
     const cleanState = (typeof KS.api.cloneStateWithoutSecrets === 'function')
@@ -165,8 +168,11 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
       const version = String(parsed.version || meta.version || '-');
       const dossiers = Array.isArray(rawState.dossiers) ? rawState.dossiers : [];
       const dossiersCount = Number(parsed.dossiersCount) || dossiers.length;
+      const countValidTl = (KS.utils && typeof KS.utils.getValidTimelineEntries === 'function')
+        ? (list => KS.utils.getValidTimelineEntries(list).length)
+        : (list => Array.isArray(list) ? list.length : 0);
       const timelineCount = Number(parsed.timelineCount) || dossiers.reduce(
-        (sum, d) => sum + (d && Array.isArray(d.timeline) ? d.timeline.length : 0),
+        (sum, d) => sum + (d ? countValidTl(d.timeline) : 0),
         0
       );
       const byteLen = Number(sizeBytes) || new Blob([rawText]).size;
@@ -407,6 +413,9 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
     }
     KS.api.persistLocalOnly();
     KS.persistence.hasUnsavedFileChanges = false;
+    if (typeof KS.api.resetPreviewScroll === 'function') {
+      KS.api.resetPreviewScroll();
+    }
     KS.api.renderTabContent();
     KS.api.updateLivePreview();
     KS.api.updateAutoSaveUI('saved');
@@ -632,17 +641,27 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
   }
 
   /**
-   * "Editörü Kaydet" (ve Ctrl+S) tıklandığında yalnızca güncel editör verisini
-   * zaman damgalı hafif JSON formatında `kayıtlar/` klasörüne (veya desteklemeyen
-   * tarayıcılarda IndexedDB geçmişine + hafif JSON dosyasına) kaydeder.
+   * "Editörü Kaydet" (ve Ctrl+S) tıklandığında veya başarılı tek-tık yayın sonrasında
+   * güncel editör verisini zaman damgalı hafif JSON formatında `kayıtlar/` klasörüne
+   * (veya desteklemeyen tarayıcılarda IndexedDB geçmişine) kaydeder.
    *
    * [TESPİT EDİLEN SÜRÜM: V1.0.2] -> [DÜZELTİLEN SÜRÜM: V1.0.3]
    * (a) Hata ve Gerçek Hayat Etkisi: Hızlı art arda `Ctrl+S` basıldığında eşzamanlı asenkron kayıt çağrıları dosya yazım yarışına giriyor ve aynı saniye içindeki kayıtlar aynı dosya adıyla birbirinin üzerine yazarak veri kaybına yol açıyordu; ayrıca tarayıcı içi indirmede `URL.revokeObjectURL` eşzamanlı çağrılıyordu.
    * (b) Uygulanan Çözüm: `isSavingSnapshot` eşzamanlılık kilidi, `normalizeAllDossierSlugs` çağrısı, `buildUniqueSaveFilename` ile aynı saniye çakışma koruması (`_2`, `_3`...), önbellek eşitlemesi ve ertelenmiş `URL.revokeObjectURL` eklendi.
+   * [TESPİT EDİLEN SÜRÜM: V9.11.0] -> [DÜZELTİLEN SÜRÜM: V9.12.0]
+   * [HATA NEDENİ] Başarılı yayın sonrasında `saveEditorSnapshot` otomatik çağrılmadığından `kayıtlar/` anlık yedeği alınmıyor ve `hasUnsavedFileChanges` bayrağı temizlenmiyordu.
+   * [ÇÖZÜM VE ÖNLEM] `saveEditorSnapshot({ silent, skipDownloadFallback })` seçenekleri eklendi; yayın sonrası sessiz anlık yedekleme tarayıcı indirme/izin penceresi açmadan `kayıtlar/` yedekler ve kirli durumu temizler.
+   * @param {Object} [options] - `{ silent?: boolean, skipDownloadFallback?: boolean }`
    * @returns {Promise<boolean>} Başarılıysa true
    */
-  async function saveEditorSnapshot() {
+  async function saveEditorSnapshot(options) {
     if (isSavingSnapshot) return false;
+    if (typeof KS.api.flushPendingPersist === 'function') {
+      KS.api.flushPendingPersist();
+    }
+    const opts = (options && typeof options === 'object') ? options : {};
+    const silent = Boolean(opts.silent);
+    const skipDownloadFallback = Boolean(opts.skipDownloadFallback);
     isSavingSnapshot = true;
     try {
       const p = KS.persistence;
@@ -650,7 +669,7 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
         await detectServerSavesEndpoint();
       }
 
-      if (!p.serverSavesAvailable && KS.config.supportsDirectoryPicker) {
+      if (!silent && !p.serverSavesAvailable && KS.config.supportsDirectoryPicker) {
         if (!p.savesDirHandle || !p.savesDirPermissionGranted) {
           await linkSavesDirectory(false, { skipAutoLoad: true });
         }
@@ -689,11 +708,11 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
           }
           KS.api.updateAutoSaveUI('saved');
           if (isHistoryModalOpen()) refreshSavesHistoryList();
-          showToast('"' + filename + '" kayıtlar/ klasörüne kaydedildi!');
+          if (!silent) showToast('"' + filename + '" kayıtlar/ klasörüne kaydedildi!');
           return true;
         } catch (err) {
           KS.api.updateAutoSaveUI('error');
-          showToast('Sunucuya kaydedilemedi: ' + (err && err.message ? err.message : err));
+          if (!silent) showToast('Sunucuya kaydedilemedi: ' + (err && err.message ? err.message : err));
           return false;
         }
       }
@@ -716,7 +735,7 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
           }
           KS.api.updateAutoSaveUI('saved');
           if (isHistoryModalOpen()) refreshSavesHistoryList();
-          showToast('"' + filename + '" kayıtlar/ klasörüne kaydedildi!');
+          if (!silent) showToast('"' + filename + '" kayıtlar/ klasörüne kaydedildi!');
           return true;
         } catch (err) {
           if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
@@ -725,7 +744,7 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
           } else {
             KS.api.updateAutoSaveUI('error');
           }
-          showToast('Klasöre yazılamadı: ' + (err && err.message ? err.message : err));
+          if (!silent) showToast('Klasöre yazılamadı: ' + (err && err.message ? err.message : err));
           return false;
         }
       }
@@ -738,21 +757,23 @@ window.KarapurcekStudio.registerModule('storage/saves-manager', function (KS) {
         );
       }
 
-      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      if (!skipDownloadFallback) {
+        const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      }
       p.hasUnsavedFileChanges = false;
       p.lastJsonSaveTime = new Date(payload.savedAt);
       p.lastJsonSaveName = filename;
       KS.api.updateAutoSaveUI('saved');
       if (isHistoryModalOpen()) refreshSavesHistoryList();
-      showToast('Geçmişe kaydedildi ve hafif JSON (' + filename + ') indirildi!');
+      if (!silent) showToast('Geçmişe kaydedildi ve hafif JSON (' + filename + ') indirildi!');
       return true;
     } finally {
       isSavingSnapshot = false;

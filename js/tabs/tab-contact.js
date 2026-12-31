@@ -17,6 +17,27 @@ window.KarapurcekStudio.registerModule('tabs/tab-contact', function (KS) {
   }
 
   /**
+   * `iletisim.html` sayfasındaki telefon ve mesajlaşma kanallarını (WhatsApp, Telegram,
+   * Signal ve `itemprop="telephone"` Microdata) tek bir anahtarla etkinleştirip devre dışı
+   * bırakır; kayıtlı telefon numarasını kaybetmeden canlı önizlemeyi ve statik çıktıyı günceller.
+   */
+  function toggleContactPhoneSection() {
+    const contact = ensureContactState();
+    const nextEnabled = contact.phoneEnabled !== true;
+    contact.phoneEnabled = nextEnabled;
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    if (KS.utils && typeof KS.utils.showToast === 'function') {
+      KS.utils.showToast(
+        nextEnabled
+          ? 'Telefon ve mesajlaşma kanalları etkinleştirildi.'
+          : 'Telefon ve mesajlaşma kanalları devre dışı bırakıldı.'
+      );
+    }
+  }
+
+  /**
    * İletişim telefon numarasını günceller, standart `wa.me` / `t.me` / `signal.me` önizleme
    * bilgisini senkronize eder ve canlı önizlemeyi yeniler.
    * @param {string} rawPhone - Kullanıcının girdiği telefon metni
@@ -34,7 +55,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-contact', function (KS) {
     if (errEl) {
       errEl.textContent = (!cleaned || isValid)
         ? ''
-        : 'Uluslararası biçimde en az 10 haneli bir numara girin (ör. +90 551 491 27 45); geçersiz değerde varsayılan numara korunur.';
+        : 'Uluslararası biçimde en az 10 haneli bir numara girin (ör. +90 500 000 00 00); geçersiz değerde varsayılan numara korunur.';
     }
     if (previewEl) {
       previewEl.textContent = `${resolved.whatsappHref}  ·  ${resolved.telegramHref}  ·  ${resolved.signalHref}`;
@@ -93,6 +114,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-contact', function (KS) {
       ? KS.state.contact
       : defContact;
 
+    const phoneEnabled = contact.phoneEnabled === true;
     const rawPhone = String(contact.phoneDisplay || '').trim();
     const phoneDigits = rawPhone.replace(/\D+/g, '');
     const phoneValid = !rawPhone || (phoneDigits.length >= 10 && phoneDigits.length <= 15);
@@ -107,7 +129,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-contact', function (KS) {
     return `
       <div class="section-title">İletişim Sayfası &amp; Doğrudan Kanallar</div>
       <div class="hint-box">
-        Bu içerik bağımsız <code>iletisim.html</code> sayfasında <strong>%100 Zero-JS</strong> olarak üretilir. WhatsApp, Telegram, Signal ve doğrudan e-posta (<code>mailto:</code>) bağlantıları izleyici veya üçüncü taraf form betiği olmadan çalışır.
+        Bu içerik bağımsız <code>iletisim.html</code> sayfasında <strong>%100 Zero-JS</strong> olarak üretilir. Doğrudan e-posta (<code>mailto:</code>) ile isteğe bağlı telefon/mesajlaşma kanalları izleyici veya üçüncü taraf form betiği olmadan çalışır.
       </div>
 
       <div class="form-group">
@@ -119,19 +141,34 @@ window.KarapurcekStudio.registerModule('tabs/tab-contact', function (KS) {
         <textarea id="contactLeadInput" class="form-textarea" oninput="updateState('contact.lead', this.value)">${escapeHtml(contact.lead || '')}</textarea>
       </div>
 
+      <div class="card-box ecosystem-toggle-card">
+        <div class="ecosystem-toggle-row">
+          <div class="ecosystem-toggle-copy">
+            <strong id="contactPhoneToggleLabel">Telefon &amp; Mesajlaşma Kanalları (WhatsApp, Telegram, Signal)</strong>
+            <span>${phoneEnabled ? 'Etkin — iletisim.html sayfasında WhatsApp, Telegram, Signal kartları ve telephone Microdata yer alır.' : 'Devre dışı — iletisim.html çıktısından ve Microdata’dan telefonla ilgili tüm öğeler tamamen hariç tutulur; kayıtlı numaranız korunur.'}</span>
+          </div>
+          <button type="button" role="switch" aria-checked="${phoneEnabled ? 'true' : 'false'}" aria-labelledby="contactPhoneToggleLabel" id="contactPhoneToggleBtn" class="studio-switch-btn${phoneEnabled ? ' is-on' : ''}" onclick="toggleContactPhoneSection()">
+            <span class="studio-switch-track" aria-hidden="true"><span class="studio-switch-thumb"></span></span>
+            <span class="studio-switch-text">${phoneEnabled ? 'Etkin' : 'Devre Dışı'}</span>
+          </button>
+        </div>
+      </div>
+
+      <fieldset class="ecosystem-fieldset${phoneEnabled ? '' : ' is-disabled'}"${phoneEnabled ? '' : ' disabled'}>
       <div class="card-box">
         <div class="card-box-header">
           <span>WhatsApp, Telegram &amp; Signal Hattı</span>
         </div>
         <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="contactPhoneInput">Mesajlaşma Numarası (WhatsApp, Telegram, Signal)</label>
-          <input type="tel" id="contactPhoneInput" class="form-input studio-mono" placeholder="+90 551 491 27 45" value="${escapeHtml(contact.phoneDisplay || '')}" oninput="updateContactPhone(this.value)">
-          <div id="contactPhoneErr" class="studio-field-error">${phoneValid ? '' : 'Uluslararası biçimde en az 10 haneli bir numara girin (ör. +90 551 491 27 45); geçersiz değerde varsayılan numara korunur.'}</div>
+          <input type="tel" id="contactPhoneInput" class="form-input studio-mono" placeholder="+90 500 000 00 00" value="${escapeHtml(contact.phoneDisplay || '')}" oninput="updateContactPhone(this.value)">
+          <div id="contactPhoneErr" class="studio-field-error">${phoneValid ? '' : 'Uluslararası biçimde en az 10 haneli bir numara girin (ör. +90 500 000 00 00); geçersiz değerde varsayılan numara korunur.'}</div>
           <div id="contactPhoneLinksPreview" class="studio-mono" style="font-size:11px; color:var(--studio-muted); margin-top:5px; line-height:1.45; overflow-wrap:anywhere;">
             ${escapeHtml(`${resolvedPhone.whatsappHref}  ·  ${resolvedPhone.telegramHref}  ·  ${resolvedPhone.signalHref}`)}
           </div>
         </div>
       </div>
+      </fieldset>
 
       <div class="card-box">
         <div class="card-box-header">
@@ -177,5 +214,5 @@ window.KarapurcekStudio.registerModule('tabs/tab-contact', function (KS) {
   }
 
   KS.tabs['tab-contact'] = renderContactTab;
-  KS.exportGlobals({ updateContactPhone, updateContactEmail, updateContactListField });
+  KS.exportGlobals({ toggleContactPhoneSection, updateContactPhone, updateContactEmail, updateContactListField });
 });

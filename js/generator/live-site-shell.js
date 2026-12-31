@@ -12,7 +12,7 @@
 window.KarapurcekStudio.registerModule('generator/live-site-shell', function (KS) {
   'use strict';
 
-  const { escapeHtml } = KS.utils;
+  const { escapeHtml, getActiveItems } = KS.utils;
 
   /* [TESPİT EDİLEN SÜRÜM: V1.0.4] -> [DÜZELTİLEN SÜRÜM: V2.0.0]
    * (a) Hata ve Gerçek Hayat Etkisi: Eski tasarım sistemindeki cam bulanıklığı (`backdrop-filter: blur`), yaygın `999px` hap rozetler, 3 katmanlı iç içe kutular, dekoratif UI emojileri ve zayıf tipografik ayrım platformu jenerik şablon görünümüne itiyor; ayrıca tek-sayfa `<head>` ve `<header>` tüm sayfalar için aynı `<title>`, `canonical` ve sabit `#ana-sayfa` çapa bağlantılarını üreterek ayrı sayfa kimliğini engelliyordu.
@@ -146,31 +146,57 @@ window.KarapurcekStudio.registerModule('generator/live-site-shell', function (KS
    * @param {Object} st - Güncel editör durum nesnesi
    * @returns {string} CSS stil metni
    */
+  const DOSSIER_COLUMN_ITEM_THRESHOLD = 5;
+
+  /**
+   * Kamusal dosyalar arşivinde görünür öğe sayısına göre dikey öncelikli çoklu sütun
+   * tavanlarını belirler: eşik (`<= 5`) altındaki listeler yatay dağıtılmak yerine
+   * 1 sütunda yukarıdan aşağıya akar; eşik aşıldığında kontrollü biçimde 2 ve 3 sütuna geçer.
+   * @param {number} visibleCount - Görünür kamusal dosya sayısı
+   * @returns {{ mdCols: number, lgCols: number }}
+   */
+  function resolveDossierColumnCounts(visibleCount) {
+    const count = Math.max(0, Number(visibleCount) || 0);
+    if (count <= DOSSIER_COLUMN_ITEM_THRESHOLD) {
+      return { mdCols: 1, lgCols: 1 };
+    }
+    if (count <= DOSSIER_COLUMN_ITEM_THRESHOLD * 2) {
+      return { mdCols: 2, lgCols: 2 };
+    }
+    return { mdCols: 2, lgCols: 3 };
+  }
+
   /**
    * `kamusal-dosyalar.html` arşivi için sıfır-JS CSS3 `:has()` kategori ve durum tonu
-   * filtreleme/sayaç/boş-durum kurallarını deterministik olarak üretir.
+   * filtreleme/sayaç/boş-durum ile eşikli dikey çoklu sütun kurallarını deterministik olarak üretir.
    * @param {Object} filterModel - `buildDossierFilterModel` çıktısı
-   * @returns {string} Dinamik CSS3 filtre kuralları
+   * @returns {string} Dinamik CSS3 filtre ve sütun eşiği kuralları
    */
   function buildDossierFilterCss(filterModel) {
     const total = filterModel.total || 0;
     const categories = filterModel.categories || [];
     const tones = filterModel.tones || [];
     const pairCounts = filterModel.pairCounts || new Map();
+    const defaultCols = resolveDossierColumnCounts(total);
     const rules = [
+      `.dossiers-workspace { --dossier-cols-md: ${defaultCols.mdCols}; --dossier-cols-lg: ${defaultCols.lgCols}; }`,
       `.result-counter::before { content: "${total} / ${total}"; }`,
       `.dossiers-workspace:has(#tone-filter-all:checked) .tone-active-label[data-for-tone="all"] { display: inline; }`
     ];
 
     categories.forEach(cat => {
+      const catCols = resolveDossierColumnCounts(cat.count);
       rules.push(
+        `.dossiers-workspace:has(#cat-filter-${cat.id}:checked) { --dossier-cols-md: ${catCols.mdCols}; --dossier-cols-lg: ${catCols.lgCols}; }`,
         `.dossiers-workspace:has(#cat-filter-${cat.id}:checked) .dossier-article:not([data-cat-id="${cat.id}"]) { display: none; }`,
         `.dossiers-workspace:has(#cat-filter-${cat.id}:checked) .result-counter::before { content: "${cat.count} / ${total}"; }`
       );
     });
 
     tones.forEach(t => {
+      const toneCols = resolveDossierColumnCounts(t.count);
       rules.push(
+        `.dossiers-workspace:has(#tone-filter-${t.tone}:checked) { --dossier-cols-md: ${toneCols.mdCols}; --dossier-cols-lg: ${toneCols.lgCols}; }`,
         `.dossiers-workspace:has(#tone-filter-${t.tone}:checked) .tone-active-label[data-for-tone="${t.tone}"] { display: inline; }`,
         `.dossiers-workspace:has(#tone-filter-${t.tone}:checked) .dossier-article:not([data-tone="${t.tone}"]) { display: none; }`,
         `.dossiers-workspace:has(#tone-filter-${t.tone}:checked) .result-counter::before { content: "${t.count} / ${total}"; }`
@@ -181,7 +207,9 @@ window.KarapurcekStudio.registerModule('generator/live-site-shell', function (KS
       categories.forEach(cat => {
         tones.forEach(t => {
           const count = pairCounts.get(cat.id + '|' + t.tone) || 0;
+          const pairCols = resolveDossierColumnCounts(count);
           rules.push(
+            `.dossiers-workspace:has(#cat-filter-${cat.id}:checked):has(#tone-filter-${t.tone}:checked) { --dossier-cols-md: ${pairCols.mdCols}; --dossier-cols-lg: ${pairCols.lgCols}; }`,
             `.dossiers-workspace:has(#cat-filter-${cat.id}:checked):has(#tone-filter-${t.tone}:checked) .result-counter::before { content: "${count} / ${total}"; }`
           );
           if (count === 0) {
@@ -207,7 +235,10 @@ window.KarapurcekStudio.registerModule('generator/live-site-shell', function (KS
     const theme = (st && st.theme) || {};
     const { palette, baseSize } = resolveActivePalette(theme);
     const freedomPalette = ACCENT_PALETTES['freedom-blue'];
-    const filterModel = KS.generator.buildDossierFilterModel((st && st.dossiers) || []);
+    const activeDossiers = typeof getActiveItems === 'function'
+      ? getActiveItems(st && st.dossiers)
+      : (Array.isArray(st && st.dossiers) ? st.dossiers.filter(d => d && d.suspended !== true) : []);
+    const filterModel = KS.generator.buildDossierFilterModel(activeDossiers);
     const filterCss = buildDossierFilterCss(filterModel);
 
     const rawCss = `:root {
@@ -360,13 +391,18 @@ main#ana-icerik:focus:not(:focus-visible) { outline: none; }
 .dossier-article,
 #kurumsal-bilgi,
 #cozum-ve-ilerleme,
+#ilgili-baglantilar,
+#belgeler,
 #kronoloji,
 #kaynak-kodu,
 #eylem-adimlari,
 #saha-gozlemleri,
-#taslak-dilekce,
+#hazir-dilekceler,
+#hazir-dilekce-metni,
 #kurum-kanallari,
 #toplu-basvuru-etkisi,
+#ilgili-sayfa-baglantisi,
+.pdf-doc-card,
 .timeline-entry,
 .activity-card-link,
 .observation-card {
@@ -1285,6 +1321,8 @@ ${filterCss}
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--accent-primary-ink);
+  min-width: 2ch;
+  text-align: right;
   flex-shrink: 0;
 }
 
@@ -1374,37 +1412,156 @@ ${filterCss}
   text-decoration: underline;
 }
 .dossier-title-list {
-  gap: 14px;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  column-count: 1;
+  column-gap: 18px;
+  column-fill: balance;
+  padding: 4px 2px 8px;
 }
+@media (min-width: 640px) {
+  .dossier-title-list {
+    column-count: var(--dossier-cols-md, 1);
+    column-gap: 16px;
+  }
+}
+@media (min-width: 960px) {
+  .dossier-title-list {
+    column-count: var(--dossier-cols-lg, 1);
+    column-gap: 18px;
+  }
+}
+.dossier-title-list > .empty-view-note,
+.dossier-title-list > .empty-filter-box {
+  column-span: all;
+  width: 100%;
+}
+@keyframes kpmDossierDeskSettle {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translate3d(0, 18px, -72px) scale(0.91);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 0) scale(1);
+  }
+}
+/* [V9.16.0 -> V9.18.0] Kamusal Dosyalar listelemesi dikey öncelikli çoklu sütun akışına
+ * (column-count: var(--dossier-cols-*), eşik <=5: 1 sütun, 6..10: 2 sütun, 11+: 3 sütun;
+ * break-inside: avoid, column-fill: balance) ve yalın doğal sayı (1, 2...) sıra rozetine geçirildi. */
 .dossier-title-item {
-  padding: 20px 26px;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--accent-primary-border);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  animation: kpmDossierDeskSettle 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.2s ease;
 }
-.dossier-title-item:hover {
+.dossier-title-list > .dossier-title-item:nth-of-type(1) { animation-delay: 0ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(2) { animation-delay: 55ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(3) { animation-delay: 110ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(4) { animation-delay: 165ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(5) { animation-delay: 220ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(6) { animation-delay: 275ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(7) { animation-delay: 330ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(8) { animation-delay: 385ms; }
+.dossier-title-list > .dossier-title-item:nth-of-type(n+9) { animation-delay: 420ms; }
+.dossier-title-item:hover,
+.dossier-title-item:focus-within {
+  background: var(--bg-surface-hover);
   border-color: var(--accent-primary-border);
-  box-shadow: var(--shadow-card-hover);
+  border-left-color: var(--accent-primary);
+  box-shadow: 0 3px 10px rgba(28, 25, 23, 0.06);
 }
 .dossier-title-item .dossier-title {
   margin: 0;
   max-width: none;
-  font-size: clamp(1.18rem, 2vw, 1.45rem);
-  line-height: 1.3;
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--text-secondary);
+}
+.dossier-title-item:hover .dossier-title,
+.dossier-title-item:focus-within .dossier-title {
+  color: var(--text-primary);
 }
 .dossier-title-item .dossier-title-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-xs);
+}
+.dossier-title-item .dossier-title-link:hover {
+  color: var(--accent-primary-ink);
+  text-decoration: none;
+}
+.dossier-title-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.dossier-title-main > span[itemprop="name"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dossier-order-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 5px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  color: var(--accent-primary-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.22s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dossier-title-item:hover .dossier-order-badge,
+.dossier-title-item:focus-within .dossier-order-badge,
+.dossier-title-link:hover .dossier-order-badge,
+.dossier-title-link:focus-visible .dossier-order-badge {
+  background: var(--accent-primary-hover);
+  border-color: var(--accent-primary-hover);
+  color: var(--btn-primary-text);
+  box-shadow: 0 0 0 3px var(--accent-primary-ring), 0 0 14px var(--accent-primary-ring);
+  transform: scale(1.05);
 }
 .dossier-title-arrow {
-  font-size: 1.05rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--accent-primary-ink);
+  opacity: 0.72;
   flex-shrink: 0;
-  transition: transform 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 .dossier-title-item:hover .dossier-title-arrow,
 .dossier-title-item:focus-within .dossier-title-arrow {
-  transform: translateX(4px);
+  opacity: 1;
+  transform: translateX(3px);
 }
 .dossier-pager {
   display: grid;
@@ -1888,6 +2045,8 @@ ${filterCss}
   font-size: 0.74rem;
   font-weight: 700;
   text-decoration: none;
+  -webkit-user-select: none;
+  user-select: none;
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 .permalink-anchor:hover {
@@ -1927,6 +2086,7 @@ ${filterCss}
 }
 @media (min-width: 720px) {
   .dossier-accountability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dossier-accountability-grid.is-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .accountability-cell {
   display: flex;
@@ -1953,7 +2113,8 @@ ${filterCss}
   gap: 8px;
 }
 .evidence-ext-link,
-.timeline-source-link {
+.timeline-source-link,
+.inline-internal-link {
   color: var(--accent-primary-ink);
   font-weight: 700;
   text-decoration: underline;
@@ -1961,8 +2122,14 @@ ${filterCss}
   overflow-wrap: anywhere;
 }
 .evidence-ext-link:hover,
-.timeline-source-link:hover {
+.timeline-source-link:hover,
+.inline-internal-link:hover {
   color: var(--accent-primary-hover);
+}
+.inline-internal-link:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 .solution-progress-box {
   margin: 0 0 34px;
@@ -1973,12 +2140,22 @@ ${filterCss}
   border-left: 4px solid var(--accent-primary);
 }
 .solution-progress-box:target,
+.solution-hub:target,
+.related-refs-box:target,
+.pdf-archive-box:target,
+.pdf-doc-card:target,
 .timeline-entry:target,
 .activity-card-link:target,
 .observation-card:target,
-.petition-impact-box:target {
+.petition-anchors-section:target,
+.petition-impact-box:target,
+.petition-related-page-section:target {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px var(--accent-primary-ring);
+}
+.related-refs-box:target {
+  border-color: var(--tyrant-red);
+  box-shadow: 0 0 0 4px var(--tyrant-red-ring), 0 12px 30px rgba(184, 20, 34, 0.22);
 }
 .solution-progress-head {
   display: flex;
@@ -2010,6 +2187,620 @@ ${filterCss}
   font-weight: 600;
   line-height: 1.55;
   color: var(--text-primary);
+}
+
+/* Yeniden Tasarlanan Zero-JS Cozum Onerileri ve Iyilestirme Hedefi Odak Bileseni */
+.solution-hub {
+  margin: 0 0 36px;
+  padding: 26px 26px 24px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--accent-primary-soft) 0%, var(--bg-surface) 38%, var(--bg-page) 100%);
+  border: 1px solid var(--accent-primary-border);
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.05);
+}
+.solution-hub-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--accent-primary-border);
+}
+.solution-hub-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.solution-hub-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary-border);
+  color: var(--accent-primary-ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.solution-hub-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.42rem;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+.solution-hub-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.solution-steps-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  color: var(--btn-primary-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.solution-flow-strip {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: stretch;
+  margin-bottom: 22px;
+}
+@media (min-width: 720px) {
+  .solution-flow-strip {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+.solution-flow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.solution-flow-card.is-target {
+  border-color: var(--accent-primary-border);
+  background: var(--bg-surface);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+.solution-flow-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.solution-flow-card.is-target .solution-flow-label {
+  color: var(--accent-primary-ink);
+}
+.solution-flow-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.solution-flow-dot.is-now { background: var(--tone-warning-text); }
+.solution-flow-dot.is-goal { background: var(--accent-primary); }
+.solution-flow-copy {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.solution-flow-meta {
+  margin-top: auto;
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.solution-flow-arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--accent-primary-ink);
+  padding: 0 2px;
+}
+@media (min-width: 720px) {
+  .solution-flow-arrow { display: flex; }
+}
+.solution-group-block + .solution-group-block {
+  margin-top: 20px;
+}
+.solution-group-heading {
+  margin: 0 0 12px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.solution-prose-lead {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+.solution-steps-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 760px) {
+  .solution-steps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.solution-step-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px 16px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  min-width: 0;
+}
+.solution-step-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-primary-border);
+  box-shadow: 0 8px 20px rgba(28, 25, 23, 0.06);
+}
+.solution-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  color: var(--accent-primary-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.solution-step-card:hover .solution-step-badge {
+  background: var(--accent-primary);
+  color: var(--btn-primary-text);
+}
+.solution-step-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding-top: 2px;
+  min-width: 0;
+}
+.solution-step-text {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.58;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.solution-action-disclosure {
+  margin-top: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+.solution-action-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent-primary-ink);
+}
+.solution-action-summary::-webkit-details-marker { display: none; }
+.solution-action-summary:hover {
+  background: var(--accent-primary-soft);
+}
+.solution-action-disclosure[open] .solution-action-chevron {
+  transform: rotate(180deg);
+}
+.solution-action-chevron {
+  transition: transform 0.18s ease;
+}
+.solution-action-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.solution-action-body p {
+  margin: 0 0 12px;
+}
+.solution-action-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Harekete Gecelim! — Yuksek Enerjili Diktator-Deviren Kirmizi Eylem Adacigi */
+.related-refs-box {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 36px;
+  padding: 24px 26px 26px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, #FFF7F7 0%, #FDE8EA 62%, #FBDCE0 100%);
+  border: 2px solid var(--tyrant-red);
+  box-shadow: 0 12px 30px rgba(184, 20, 34, 0.16), 0 2px 6px rgba(28, 25, 23, 0.06);
+}
+.related-refs-box::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: linear-gradient(90deg, #940E1A 0%, #B81422 52%, #D4202F 100%);
+}
+.related-refs-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.related-refs-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.related-refs-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--tyrant-red);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.related-refs-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: #7D0B16;
+}
+.related-refs-box .permalink-anchor {
+  border-color: rgba(184, 20, 34, 0.34);
+  color: #7D0B16;
+  background: rgba(255, 255, 255, 0.82);
+}
+.related-refs-box .permalink-anchor:hover,
+.related-refs-box .permalink-anchor:focus-visible {
+  background: var(--tyrant-red);
+  border-color: var(--tyrant-red);
+  color: #FFFFFF;
+}
+.related-refs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 680px) {
+  .related-refs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .related-refs-grid.is-single {
+    grid-template-columns: 1fr;
+  }
+}
+.related-ref-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  border: 1.5px solid rgba(184, 20, 34, 0.34);
+  border-left: 5px solid var(--tyrant-red);
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 0 4px 14px rgba(125, 11, 22, 0.09);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  min-width: 0;
+}
+.related-ref-card:hover,
+.related-ref-card:focus-visible {
+  border-color: var(--tyrant-red);
+  background: #FFFDFD;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(184, 20, 34, 0.22), 0 3px 8px rgba(28, 25, 23, 0.06);
+  text-decoration: none;
+}
+.related-ref-card:focus-visible {
+  outline: 3px solid var(--tyrant-red);
+  outline-offset: 2px;
+}
+.related-ref-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.related-ref-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9A101D;
+}
+.related-ref-title {
+  font-size: 1.04rem;
+  font-weight: 800;
+  line-height: 1.32;
+  color: #1C1917;
+  overflow-wrap: anywhere;
+}
+.related-ref-note {
+  font-size: 0.87rem;
+  line-height: 1.52;
+  color: #332F2B;
+  overflow-wrap: anywhere;
+}
+.related-ref-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: var(--radius-xs);
+  background: var(--tyrant-red);
+  color: #FFFFFF;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+.related-ref-card:hover .related-ref-cta-pill,
+.related-ref-card:focus-visible .related-ref-cta-pill {
+  background: var(--tyrant-red-hover);
+}
+.related-ref-arrow {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: inherit;
+  transition: transform 0.18s ease;
+}
+.related-ref-card:hover .related-ref-arrow {
+  transform: translateX(2px);
+}
+
+/* Resmi Belgeler ve PDF Kaynakca Arsivi */
+.pdf-archive-box {
+  margin: 0 0 36px;
+  padding: 22px 24px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+}
+.pdf-archive-lead {
+  margin: 6px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.pdf-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pdf-doc-card {
+  padding: 18px 18px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pdf-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.pdf-doc-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pdf-doc-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.pdf-doc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+.pdf-doc-badge.is-dilekce {
+  background: #E8F2FC;
+  color: #0E4D92;
+  border-color: rgba(14, 77, 146, 0.28);
+}
+.pdf-doc-badge.is-cevap {
+  background: #E7F6EC;
+  color: #126133;
+  border-color: rgba(18, 97, 51, 0.28);
+}
+.pdf-doc-badge.is-tutanak {
+  background: #FEF3E1;
+  color: #854D0E;
+  border-color: rgba(133, 77, 14, 0.28);
+}
+.pdf-doc-badge.is-rapor,
+.pdf-doc-badge.is-ek {
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+.pdf-doc-number,
+.pdf-doc-size {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.pdf-doc-date {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.pdf-doc-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.pdf-doc-institution {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.pdf-doc-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.58;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.pdf-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.pdf-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--radius-xs);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.pdf-action-btn.is-open {
+  background: var(--accent-primary);
+  border: 1px solid var(--accent-primary);
+  color: var(--btn-primary-text);
+}
+.pdf-action-btn.is-open:hover {
+  background: var(--accent-primary-hover);
+  border-color: var(--accent-primary-hover);
+  text-decoration: none;
+}
+.pdf-action-btn.is-download {
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.pdf-action-btn.is-download:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  text-decoration: none;
+}
+.pdf-preview-note,
+.pdf-missing-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.pdf-doc-details {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 8px;
+}
+.pdf-doc-details-trigger {
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-primary-ink);
+}
+.pdf-doc-details-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
 }
 .timeline-date-col {
   display: flex;
@@ -2257,10 +3048,282 @@ ${filterCss}
 }
 .observations-section,
 .petition-section,
+.petition-anchors-section,
 .petition-channels-section {
   margin: 0 0 32px;
   padding-top: 24px;
   border-top: 1px solid var(--border-hairline);
+}
+.petition-anchors-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 680px) {
+  .petition-anchors-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.petition-anchor-item {
+  display: flex;
+  min-width: 0;
+}
+.petition-anchor-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 20px 20px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1.5px solid var(--accent-primary-border);
+  border-top: 4px solid var(--accent-primary);
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.petition-anchor-card:hover,
+.petition-anchor-card:focus-visible {
+  background: #FFFFFF;
+  border-color: var(--accent-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  text-decoration: none;
+}
+.petition-anchor-card:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.petition-anchor-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.petition-anchor-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.petition-anchor-badge {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-primary-ink);
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.petition-anchor-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.34;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.petition-anchor-summary {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.56;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.petition-anchor-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.petition-anchor-inst {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.petition-anchor-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--accent-primary-ink);
+  white-space: nowrap;
+}
+.petition-anchor-card:hover .petition-anchor-cta {
+  color: var(--accent-primary-hover);
+}
+.petition-related-page-section {
+  margin: 0 0 34px;
+  padding: 24px 26px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 2px solid var(--freedom-blue-border);
+  box-shadow: var(--shadow-card);
+}
+.petition-related-page-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 800;
+  line-height: 1.24;
+  color: var(--freedom-blue-ink);
+}
+.petition-related-page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.petition-related-page-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 22px;
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  border: 1.5px solid var(--freedom-blue-border);
+  border-left: 5px solid var(--freedom-blue);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  min-width: 0;
+}
+.petition-related-page-card:hover,
+.petition-related-page-card:focus-visible {
+  border-color: var(--freedom-blue);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 95, 166, 0.16), 0 2px 6px rgba(28, 25, 23, 0.05);
+  text-decoration: none;
+}
+.petition-related-page-card:focus-visible {
+  outline: 3px solid var(--freedom-blue);
+  outline-offset: 2px;
+}
+.petition-related-page-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.petition-related-page-kicker {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--freedom-blue-ink);
+}
+.petition-related-page-title {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.petition-related-page-note {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.petition-related-page-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border-radius: var(--radius-xs);
+  background: var(--freedom-blue);
+  color: #FFFFFF;
+  font-size: 0.86rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease;
+}
+.petition-related-page-card:hover .petition-related-page-cta,
+.petition-related-page-card:focus-visible .petition-related-page-cta {
+  background: var(--freedom-blue-hover);
+}
+.petition-subpage-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+.petition-subpage-inst-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  color: var(--accent-primary-ink);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.petition-subpage-dossier-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--freedom-blue-soft);
+  border: 1px solid var(--freedom-blue-border);
+  color: var(--freedom-blue-ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.petition-subpage-dossier-link:hover,
+.petition-subpage-dossier-link:focus-visible {
+  background: var(--freedom-blue);
+  color: #FFFFFF;
+  text-decoration: none;
+}
+.toc-back-links {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toc-back-link {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--accent-primary-ink);
+  text-decoration: none;
+}
+.toc-back-link:hover,
+.toc-back-link:focus-visible {
+  text-decoration: underline;
 }
 .observation-list {
   list-style: none;
@@ -2311,11 +3374,97 @@ ${filterCss}
   font-size: 0.75rem;
   color: var(--text-muted);
 }
-.petition-copy-hint {
+.petition-copy-workspace {
+  position: relative;
+}
+.petition-copy-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.petition-copy-toolbar-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.petition-copy-mode-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+.petition-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.petition-mode-pill:hover {
+  border-color: var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-ink);
+}
+.petition-mode-radio--all:checked ~ .petition-copy-toolbar .petition-mode-pill--all,
+.petition-mode-radio--section:checked ~ .petition-copy-toolbar .petition-mode-pill--section,
+.petition-mode-radio--free:checked ~ .petition-copy-toolbar .petition-mode-pill--free {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--btn-primary-text);
+  font-weight: 700;
+}
+.petition-mode-radio--all:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--all,
+.petition-mode-radio--section:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--section,
+.petition-mode-radio--free:focus-visible ~ .petition-copy-toolbar .petition-mode-pill--free {
+  outline: 3px solid var(--accent-primary-ink);
+  outline-offset: 2px;
+}
+/* [TESPİT EDİLEN SÜRÜM: V9.27.0] -> [DÜZELTİLEN SÜRÜM: V9.27.1]
+ * [HATA NEDENİ] .petition-copy-guides ve .petition-copy-hint üzerindeki user-select: none kuralı, hazır dilekçe sayfalarında Seçim kipi altındaki Tamamını Seç / Bölüm-Paragraf Seç / Serbest Kısmi Seçim açıklamalarının ziyaretçiler tarafından fare veya dokunuşla serbestçe seçilmesini engelliyordu.
+ * [ÇÖZÜM VE ÖNLEM] Açıklama bloğu ve ipucu paragrafları user-select: text ve cursor: text ile serbest metin seçimine açıldı; kip düğmeleri (.petition-mode-pill) ve dilekçe kutusu seçim kipleri (.petition-draft-box) korundu. */
+.petition-copy-guides {
   margin: 0 0 12px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.petition-copy-hint {
+  display: none;
+  margin: 0;
   font-size: 0.9rem;
   line-height: 1.58;
   color: var(--text-secondary);
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.petition-copy-hint strong {
+  color: var(--text-primary);
+}
+.petition-mode-radio--all:checked ~ .petition-copy-guides .petition-copy-hint--all,
+.petition-mode-radio--section:checked ~ .petition-copy-guides .petition-copy-hint--section,
+.petition-mode-radio--free:checked ~ .petition-copy-guides .petition-copy-hint--free {
+  display: block;
 }
 .petition-draft-box {
   margin: 0;
@@ -2331,12 +3480,81 @@ ${filterCss}
   white-space: pre-wrap;
   word-break: break-word;
   overflow-wrap: anywhere;
-  user-select: all;
+  -webkit-user-select: text;
+  user-select: text;
   cursor: text;
+}
+.petition-draft-block {
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+.petition-mode-radio--all:checked ~ .petition-draft-box {
+  -webkit-user-select: all;
+  user-select: all;
+  cursor: pointer;
+}
+.petition-mode-radio--all:checked ~ .petition-draft-box .petition-draft-block {
+  pointer-events: none;
+}
+.petition-mode-radio--section:checked ~ .petition-draft-box {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: default;
+}
+.petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block {
+  -webkit-user-select: all;
+  user-select: all;
+  cursor: pointer;
+}
+.petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block strong {
+  pointer-events: none;
+}
+/* [V9.28.0] Tamamını Seç kipinde kutu üzerine gelindiğinde (:hover) veya klavye ile odaklanıldığında (:focus-visible)
+ * Bölüm / Paragraf Seç kipindekiyle birebir aynı açık kırmızı kaplama (--accent-primary-soft) tüm dilekçe metni
+ * bloklarına uygulanır; kaplama yalnız .petition-draft-block üzerinde çalıştığı için çift katmanlı opaklık oluşmaz. */
+.petition-mode-radio--all:checked ~ .petition-draft-box:hover .petition-draft-block,
+.petition-mode-radio--all:checked ~ .petition-draft-box:focus-visible .petition-draft-block,
+.petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block:hover {
+  background: var(--accent-primary-soft);
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
+}
+.petition-mode-radio--free:checked ~ .petition-draft-box,
+.petition-mode-radio--free:checked ~ .petition-draft-box .petition-draft-block {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.petition-draft-box strong {
+  font-weight: 700;
+  color: var(--text-primary);
 }
 .petition-draft-box:focus-visible {
   outline: 3px solid var(--accent-primary);
   outline-offset: 2px;
+}
+.petition-char-meta {
+  margin: 10px 0 0;
+  padding: 0 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.petition-char-meta-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.petition-char-count-value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-primary);
 }
 .petition-channels-grid {
   display: grid;
@@ -2345,6 +3563,7 @@ ${filterCss}
 }
 @media (min-width: 680px) {
   .petition-channels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .petition-channels-grid.is-single { grid-template-columns: minmax(0, 1fr); }
 }
 .petition-channel-card {
   background: var(--bg-page);
@@ -2736,6 +3955,197 @@ ${filterCss}
   line-height: 1.55;
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+/* Dosya Kapsamı Görselleri (Zero-JS Responsive Grid + CSS3 :target Lightbox) */
+.scope-media-standalone {
+  margin-top: 28px;
+}
+.scope-media-block {
+  margin: 18px 0 26px;
+}
+.scope-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+.scope-media-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.scope-media-figure {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border-hairline);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scope-media-figure.is-inline {
+  margin: 20px 0 24px;
+  max-width: 100%;
+}
+.scope-media-zoom-link {
+  position: relative;
+  display: block;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-surface-muted);
+  text-decoration: none;
+  cursor: zoom-in;
+}
+.scope-media-zoom-link:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.scope-media-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+  transition: transform 0.2s ease;
+}
+.scope-media-zoom-link:hover .scope-media-img {
+  transform: scale(1.015);
+}
+.scope-media-zoom-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: rgba(28, 25, 23, 0.82);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.scope-media-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.scope-media-note {
+  color: var(--text-secondary);
+}
+.scope-media-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.scope-media-meta time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.scope-lightbox {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.scope-lightbox:target {
+  display: flex;
+}
+.scope-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 23, 0.84);
+  cursor: zoom-out;
+}
+.scope-lightbox-dialog {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  max-width: min(94vw, 1080px);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scope-lightbox-close {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-page);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 1.35rem;
+  line-height: 1;
+  text-decoration: none;
+}
+.scope-lightbox-close:hover,
+.scope-lightbox-close:focus-visible {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.scope-lightbox-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 74vh;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+}
+.scope-lightbox-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.not-found-section {
+  padding: 58px 0 72px;
+}
+.not-found-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  padding: 36px 34px;
+  box-shadow: var(--shadow-card);
+  max-width: 780px;
+}
+.not-found-card .view-page-lead {
+  max-width: var(--measure);
+  margin-bottom: 24px;
+}
+@media (max-width: 600px) {
+  .not-found-section { padding: 34px 0 48px; }
+  .not-found-card { padding: 24px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scope-media-img { transition: none; }
+  .scope-media-zoom-link:hover .scope-media-img { transform: none; }
 }
 
 .archival-figure {
@@ -3331,7 +4741,8 @@ ${filterCss}
   .contact-guidance-card { padding: 20px 18px; }
   .directory-open-cue { min-height: 36px; }
   .dossier-article { padding: 24px 20px; }
-  .dossier-title-item { padding: 16px 18px; }
+  .dossier-title-item { padding: 12px 14px; }
+  .dossier-title-item .dossier-title-link { min-height: 44px; }
   .overview-hero { padding: 40px 0 38px; }
   .directory-section { padding: 42px 0 46px; }
   .monograph-opening { padding: 34px 0 40px; }
@@ -3339,16 +4750,73 @@ ${filterCss}
   .container { padding: 0 18px; }
 }
 @media (max-width: 600px) {
+  /* [TESPİT EDİLEN SÜRÜM: V9.28.2] -> [DÜZELTİLEN SÜRÜM: V9.29.0]
+   * [HATA NEDENİ] Dar mobil görünümde üst başlık iki satıra çıktığı halde etkinlik ve ortak dilekçe
+   * bölüm çapaları scroll-margin-top 126px kuralından eksik bırakılmıştı.
+   * [ÇÖZÜM VE ÖNLEM] Tüm etkinlik ve hazır dilekçe bölüm çapaları 126px mobil kaydırma payına eklendi. */
   #ana-icerik,
   .dossier-article,
   #kurumsal-bilgi,
   #cozum-ve-ilerleme,
+  #ilgili-baglantilar,
+  #belgeler,
   #kronoloji,
   #kaynak-kodu,
+  #eylem-adimlari,
+  #saha-gozlemleri,
+  #hazir-dilekceler,
+  #hazir-dilekce-metni,
+  #kurum-kanallari,
+  #toplu-basvuru-etkisi,
+  #ilgili-sayfa-baglantisi,
+  .pdf-doc-card,
   .timeline-entry,
   .activity-card-link,
   .observation-card {
     scroll-margin-top: 126px;
+  }
+  .solution-hub { padding: 18px 16px; }
+  .solution-hub-head { flex-direction: column; align-items: stretch; }
+  .solution-hub-title { font-size: 1.24rem; }
+  .pdf-archive-box { padding: 16px 14px; }
+  .pdf-doc-card { padding: 14px 14px 12px; }
+  .related-refs-box { padding: 18px 16px 20px; }
+  .related-refs-heading { font-size: 1.3rem; }
+  .related-ref-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .related-ref-cta-pill {
+    width: 100%;
+    justify-content: center;
+  }
+  .petition-related-page-section { padding: 18px 16px; }
+  .petition-related-page-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+  }
+  .petition-related-page-cta {
+    width: 100%;
+    justify-content: center;
+  }
+  .petition-copy-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+  }
+  .petition-copy-mode-list {
+    width: 100%;
+  }
+  .petition-mode-pill {
+    flex: 1 1 auto;
+    min-height: 40px;
+    text-align: center;
+  }
+  .petition-draft-box {
+    padding: 16px 15px;
+    font-size: 0.92rem;
   }
   .news-media-figure,
   .news-video-figure { padding: 10px; }
@@ -3377,11 +4845,69 @@ ${filterCss}
   .status-filter-panel { left: 0; right: 0; min-width: 0; }
   .timeline-body { padding-left: 12px; }
 }
+.not-found-section {
+  padding: 58px 0 72px;
+}
+.not-found-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  padding: 36px 34px;
+  box-shadow: var(--shadow-card);
+  max-width: 780px;
+}
+.not-found-card .view-page-lead {
+  max-width: var(--measure);
+  margin-bottom: 24px;
+}
+@media (max-width: 600px) {
+  .not-found-section { padding: 34px 0 48px; }
+  .not-found-card { padding: 24px 18px; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .dossier-title-list > .dossier-title-item {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+@media print {
+  .skip-link,
+  .site-header,
+  .dossiers-header-band,
+  .toc-rail,
+  .dossier-pager,
+  .permalink-anchor,
+  .petition-copy-toolbar,
+  .petition-copy-guides {
+    display: none !important;
+  }
+  .reading-room-layout {
+    display: block !important;
+  }
+  .dossier-article {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .petition-draft-box {
+    background: #ffffff !important;
+    border: 1px solid #c7c3bd !important;
+    border-left: 3px solid #1c1917 !important;
+    color: #000000 !important;
+    padding: 14px 16px !important;
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
+  .petition-draft-block {
+    background: transparent !important;
+    box-shadow: none !important;
   }
 }`;
     return rawCss + '\n';
@@ -3564,12 +5090,35 @@ ${filterCss}
 `;
   }
 
+  /* [TESPİT EDİLEN SÜRÜM: V9.27.0] -> [DÜZELTİLEN SÜRÜM: V9.27.1]
+   * [HATA NEDENİ] Yerel HTTP sunucusu (baslat.py) üzerinden açılan editör önizlemesinde (`about:srcdoc`)
+   * satır içi `<style>` bloğu kullanıldığında Firefox DevTools stil sayfası temel adresini `about:srcdoc`
+   * ve `sourceMapURL` değerini boş dize (`""`) olarak değerlendirip `new URL("", "about:srcdoc")`
+   * çağrısında `Source map error: Error: URL constructor:  is not a valid URL.` hatası üretiyordu.
+   * [ÇÖZÜM VE ÖNLEM] Yalnızca editör önizleme modunda (`isPreview: true`) doğrulanmış yerel geri döngü
+   * HTTP stil adresi (`previewCssUrl`: `/api/preview/site.css?v=...`) verildiğinde `<style>` yerine
+   * `<link rel="stylesheet">` ve ilgili kökenle sınırlandırılmış önizleme CSP'si kullanılır; çevrimdışı
+   * `file://` kipinde satır içi `<style>` geri dönüşü ve dışa aktarılan Zero-JS sitede `assets/site.css`
+   * davranışı korunur. */
+  function resolveValidatedPreviewCss(rawUrl) {
+    if (typeof rawUrl !== 'string') return null;
+    const cleaned = rawUrl.trim();
+    const match = cleaned.match(/^(https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?)\/api\/preview\/site\.css\?v=[a-f0-9]{16,64}$/i);
+    if (!match) return null;
+    return {
+      url: cleaned,
+      origin: match[1]
+    };
+  }
+
   function buildLiveSiteHead(st, seoMeta, seoHeadHtml, options) {
     const opts = (options && typeof options === 'object') ? options : {};
     const isPreview = Boolean(opts.isPreview);
     const inlineAssets = Boolean(opts.inlineAssets);
+    const previewCss = isPreview ? resolveValidatedPreviewCss(opts.previewCssUrl) : null;
+    const previewStyleSrc = previewCss ? `${previewCss.origin} 'unsafe-inline'` : "'unsafe-inline'";
     const cspContent = isPreview
-      ? "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; base-uri 'self'; form-action 'none'; object-src 'none';"
+      ? `default-src 'none'; script-src 'unsafe-inline'; style-src ${previewStyleSrc}; img-src 'self' data:; media-src 'self' data:; base-uri 'self'; form-action 'none'; object-src 'none';`
       : "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self' data:; base-uri 'self'; form-action 'none'; object-src 'none';";
 
     const previewFavUri = (KS.assets && KS.assets.FAVICON_PNG_DATA_URI) ? KS.assets.FAVICON_PNG_DATA_URI : '';
@@ -3581,9 +5130,11 @@ ${filterCss}
   <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">`;
 
-    const styleSection = inlineAssets
-      ? `  <style>\n${buildSiteCss(st)}\n  </style>`
-      : `  <link rel="stylesheet" href="assets/site.css">`;
+    const styleSection = previewCss
+      ? `  <link rel="stylesheet" href="${escapeHtml(previewCss.url)}">`
+      : (inlineAssets
+        ? `  <style>\n${buildSiteCss(st)}\n  </style>`
+        : `  <link rel="stylesheet" href="assets/site.css">`);
 
     return `<head>
   <meta charset="UTF-8">

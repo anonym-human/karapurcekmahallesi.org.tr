@@ -20,20 +20,26 @@ import argparse
 import base64
 import binascii
 from datetime import datetime, timezone
+import hashlib
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import queue
 import re
+import secrets
 import shutil
 import sys
+import tempfile
 import threading
 import time
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 import webbrowser
 
 from automation_config import (
+    DEFAULT_EDITOR_REQUEST_MB,
     LOCAL_CONFIG_FILENAME,
+    MAX_EDITOR_REQUEST_MB_CAP,
     PUBLIC_CONFIG_FILENAME,
     collect_runtime_secret_values,
     ensure_local_config_file,
@@ -42,12 +48,14 @@ from automation_config import (
     load_effective_automation_config,
     redact_secrets,
     sync_public_config_from_local,
+    update_public_automation_config,
 )
 from cloudflare_purge import (
     get_cloudflare_status,
     load_cloudflare_config,
     purge_everything as cf_purge_everything,
 )
+from github_repo_bridge import sync_github_repo_protection
 from github_sync import (
     detect_project_version,
     get_github_sync_status,
@@ -55,6 +63,7 @@ from github_sync import (
     sync_to_github,
 )
 from publish_pipeline import (
+    _PUBLISH_EXEC_LOCK,
     get_publish_pipeline_status,
     run_full_publish_pipeline,
 )
@@ -63,9 +72,11 @@ from sync_security import (
     SON_HAL_ALLOWED_EXTS,
     SON_HAL_BINARY_EXTS,
     SON_HAL_FILE_SEG_RE,
+    audit_workspace_security,
     audit_zero_js_content,
     resolve_safe_son_hal_relpath,
     scan_text_for_secrets,
+    validate_binary_magic,
     validate_son_hal_bundle,
 )
 
@@ -78,20 +89,28 @@ MAX_PORT_ATTEMPTS = 21
 
 
 def _resolve_max_request_bytes():
-    """512 MB RAM hedefli ortamlarda POST gövde sınırını EDITOR_MAX_REQUEST_MB veya otomasyon-ayarlari.json ile belirler (1..50 MB)."""
+    """512 MB RAM hedefli ortamlarda POST gövde sınırını EDITOR_MAX_REQUEST_MB veya otomasyon-ayarlari.json ile dinamik belirler (1..100 MB, varsayılan 32 MB)."""
     raw = (os.environ.get('EDITOR_MAX_REQUEST_MB', '') or '').strip()
     if not raw:
         try:
             eff = load_effective_automation_config(root_dir=ROOT_DIR)
-            raw = str(((eff.get('public') or {}).get('site') or {}).get('editorMaxRequestMb') or 10)
+            raw = str(((eff.get('public') or {}).get('site') or {}).get('editorMaxRequestMb') or DEFAULT_EDITOR_REQUEST_MB)
         except Exception:
-            raw = '10'
+            raw = str(DEFAULT_EDITOR_REQUEST_MB)
     try:
-        mb = int(raw) if raw else 10
+        mb = int(raw) if raw else DEFAULT_EDITOR_REQUEST_MB
     except ValueError:
-        mb = 10
-    mb = max(1, min(50, mb))
+        mb = DEFAULT_EDITOR_REQUEST_MB
+    mb = max(1, min(MAX_EDITOR_REQUEST_MB_CAP, mb))
     return mb * 1024 * 1024
+
+
+def get_max_request_bytes():
+    """Dinamik POST gövde üst sınırını döndürür ve `MAX_REQUEST_BYTES` değerini güncel tutar."""
+    global MAX_REQUEST_BYTES
+    limit = _resolve_max_request_bytes()
+    MAX_REQUEST_BYTES = limit
+    return limit
 
 
 def _resolve_default_site_domain():
@@ -114,6 +133,18 @@ MAX_CONCURRENT_REQUESTS = 4
 _REQUEST_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
 DEFAULT_SITE_DOMAIN = _resolve_default_site_domain()
 SAVE_NAME_RE = re.compile(r'^[A-Za-z0-9._-]+\.json$')
+STAGED_SESSION_ID_RE = re.compile(r'^[a-f0-9]{16,64}$')
+MAX_STAGED_SESSIONS = 3
+STAGED_SESSION_TTL_SECONDS = 600
+MAX_SINGLE_STAGED_ASSET_BYTES = 16 * 1024 * 1024
+_STAGED_SESSIONS = {}
+_STAGED_SESSIONS_LOCK = threading.Lock()
+MAX_PREVIEW_CSS_BYTES = 512 * 1024
+PREVIEW_CSS_VER_RE = re.compile(r'^[a-f0-9]{16,64}$')
+_PREVIEW_CSS_LOCK = threading.Lock()
+_PREVIEW_CSS_STATE = {'version': '', 'bytes': b''}
+_ACTIVE_PUBLISH_JOB = None
+_ACTIVE_JOB_LOCK = threading.Lock()
 SON_HAL_MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -128,6 +159,7 @@ SON_HAL_MIME_TYPES = {
     '.gif': 'image/gif',
     '.mp4': 'video/mp4',
     '.webm': 'video/webm',
+    '.pdf': 'application/pdf',
 }
 _SON_HAL_WRITE_LOCK = threading.Lock()
 _LAST_CLOUDFLARE_PURGE = None
@@ -156,10 +188,126 @@ def _get_last_github_sync():
 def _set_last_github_sync(result):
     global _LAST_GITHUB_SYNC
     if isinstance(result, dict) and result.get('status') in (
-        'synced', 'noop', 'error', 'auth_required', 'conflict', 'secret_blocked', 'lock_timeout'
+        'synced', 'noop', 'partial', 'error', 'auth_required', 'conflict', 'secret_blocked', 'lock_timeout'
     ):
         with _LAST_GITHUB_SYNC_LOCK:
             _LAST_GITHUB_SYNC = dict(result)
+
+
+def _get_active_publish_job():
+    with _ACTIVE_JOB_LOCK:
+        return dict(_ACTIVE_PUBLISH_JOB) if isinstance(_ACTIVE_PUBLISH_JOB, dict) else None
+
+
+def _set_active_publish_job(job_state):
+    global _ACTIVE_PUBLISH_JOB
+    with _ACTIVE_JOB_LOCK:
+        _ACTIVE_PUBLISH_JOB = dict(job_state) if isinstance(job_state, dict) else None
+
+
+def _prune_expired_staged_sessions_unlocked():
+    now_t = time.monotonic()
+    expired = [
+        sid for sid, meta in _STAGED_SESSIONS.items()
+        if (now_t - float(meta.get('updatedAt') or 0)) > STAGED_SESSION_TTL_SECONDS
+    ]
+    for sid in expired:
+        meta = _STAGED_SESSIONS.pop(sid, None)
+        if meta and meta.get('dir') and os.path.isdir(meta['dir']):
+            shutil.rmtree(meta['dir'], ignore_errors=True)
+
+
+def stage_son_hal_binary_asset(session_id, raw_path, b64_content):
+    """Büyük medya dosyalarını (512 MB RAM dostu biçimde) tekil HTTP isteğiyle geçici oturum dizinine doğrular ve yazar."""
+    rel = resolve_safe_son_hal_relpath(raw_path)
+    if not rel:
+        raise ValueError('Geçersiz medya dosya yolu.')
+    _, ext = os.path.splitext(rel)
+    ext_low = ext.lower()
+    if ext_low not in SON_HAL_BINARY_EXTS:
+        raise ValueError('Parçalı aktarım yalnızca onaylı görsel/video dosyaları içindir.')
+    if not isinstance(b64_content, str) or not b64_content:
+        raise ValueError('Medya içeriği base64 metin olmalıdır.')
+    try:
+        raw_bytes = base64.b64decode(b64_content.encode('ascii'), validate=True)
+    except (UnicodeEncodeError, binascii.Error, ValueError):
+        raise ValueError('Geçersiz base64 medya verisi.')
+    if len(raw_bytes) > MAX_SINGLE_STAGED_ASSET_BYTES:
+        raise ValueError(f'Tek medya dosyası {MAX_SINGLE_STAGED_ASSET_BYTES // (1024 * 1024)} MB sınırını aşamaz.')
+    if not validate_binary_magic(ext_low, raw_bytes):
+        raise ValueError('Medya dosya başlığı uzantısıyla uyuşmuyor.')
+
+    with _STAGED_SESSIONS_LOCK:
+        _prune_expired_staged_sessions_unlocked()
+        sid = str(session_id or '').strip().lower()
+        if sid:
+            if not STAGED_SESSION_ID_RE.match(sid) or sid not in _STAGED_SESSIONS:
+                raise ValueError('Geçersiz veya süresi dolmuş aktarım oturumu.')
+            sess = _STAGED_SESSIONS[sid]
+        else:
+            while len(_STAGED_SESSIONS) >= MAX_STAGED_SESSIONS:
+                oldest_sid = min(_STAGED_SESSIONS.items(), key=lambda kv: kv[1]['updatedAt'])[0]
+                old_meta = _STAGED_SESSIONS.pop(oldest_sid, None)
+                if old_meta and old_meta.get('dir') and os.path.isdir(old_meta['dir']):
+                    shutil.rmtree(old_meta['dir'], ignore_errors=True)
+            sid = secrets.token_hex(16)
+            sess_dir = tempfile.mkdtemp(prefix='kpm-stage-')
+            sess = {'dir': sess_dir, 'files': {}, 'updatedAt': time.monotonic()}
+            _STAGED_SESSIONS[sid] = sess
+
+        if len(sess['files']) >= MAX_SON_HAL_FILES and rel not in sess['files']:
+            raise ValueError('Aktarım oturumu dosya sınırını aştı.')
+
+        dst_p = os.path.join(sess['dir'], *rel.split('/'))
+        os.makedirs(os.path.dirname(dst_p), exist_ok=True)
+        with open(dst_p, 'wb') as f:
+            f.write(raw_bytes)
+        sess['files'][rel] = dst_p
+        sess['updatedAt'] = time.monotonic()
+
+    return {
+        'ok': True,
+        'sessionId': sid,
+        'path': rel,
+        'sizeBytes': len(raw_bytes),
+    }
+
+
+def merge_staged_session_files(files_list, session_id):
+    """Parçalı yüklenen ikili medya dosyalarını `files_list` ile birleştirir (diskten okuyup oturumu korur)."""
+    if not session_id:
+        return files_list
+    sid = str(session_id).strip().lower()
+    if not STAGED_SESSION_ID_RE.match(sid):
+        raise ValueError('Geçersiz aktarım oturumu kimliği.')
+    with _STAGED_SESSIONS_LOCK:
+        _prune_expired_staged_sessions_unlocked()
+        sess = _STAGED_SESSIONS.get(sid)
+        if not sess:
+            raise ValueError('Parçalı aktarım oturumu bulunamadı veya süresi doldu; lütfen yeniden deneyin.')
+        staged_map = dict(sess.get('files') or {})
+        sess['updatedAt'] = time.monotonic()
+
+    base_files = list(files_list) if isinstance(files_list, list) else []
+    existing_paths = {item.get('path') for item in base_files if isinstance(item, dict)}
+    for rel, disk_path in sorted(staged_map.items()):
+        if rel in existing_paths:
+            continue
+        with open(disk_path, 'rb') as f:
+            b64 = base64.b64encode(f.read()).decode('ascii')
+        base_files.append({'path': rel, 'content': b64, 'encoding': 'base64'})
+    return base_files
+
+
+def cleanup_staged_session(session_id):
+    """Parçalı medya aktarım oturumunu ve geçici disk klasörünü temizler."""
+    if not session_id:
+        return
+    sid = str(session_id).strip().lower()
+    with _STAGED_SESSIONS_LOCK:
+        meta = _STAGED_SESSIONS.pop(sid, None)
+    if meta and meta.get('dir') and os.path.isdir(meta['dir']):
+        shutil.rmtree(meta['dir'], ignore_errors=True)
 
 
 def ensure_saves_dir():
@@ -182,15 +330,18 @@ def ensure_son_hal_dir():
 audit_html_zero_js = audit_zero_js_content
 
 
-def write_son_hal_bundle(files_list):
+def write_son_hal_bundle(files_list, prevalidated=None):
     """Üretilen Zero-JS statik site dosyalarını doğrular, atomik biçimde `son-hal/` içine yazar
     ve önceki aktarımdan kalan eski/yetim dosyaları temizler."""
-    runtime_secrets = collect_runtime_secret_values(root_dir=ROOT_DIR)
-    validated = validate_son_hal_bundle(
-        files_list,
-        runtime_secrets=runtime_secrets,
-        max_files=MAX_SON_HAL_FILES,
-    )
+    if prevalidated is not None:
+        validated = prevalidated
+    else:
+        runtime_secrets = collect_runtime_secret_values(root_dir=ROOT_DIR)
+        validated = validate_son_hal_bundle(
+            files_list,
+            runtime_secrets=runtime_secrets,
+            max_files=MAX_SON_HAL_FILES,
+        )
     seen_paths = {rel for rel, _ in validated}
 
     with _SON_HAL_WRITE_LOCK:
@@ -510,12 +661,19 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
         self.send_header('X-Frame-Options', 'SAMEORIGIN')
         self.send_header('Referrer-Policy', 'no-referrer')
         if is_son_hal:
-            self.send_header(
-                'Content-Security-Policy',
-                "default-src 'none'; script-src 'none'; style-src 'self'; "
-                "img-src 'self' data:; media-src 'self' data:; frame-ancestors 'self'; base-uri 'self'; "
-                "form-action 'none'; object-src 'none';"
-            )
+            if req_path.lower().endswith('.pdf'):
+                self.send_header(
+                    'Content-Security-Policy',
+                    "default-src 'self'; script-src 'none'; object-src 'self'; "
+                    "frame-ancestors 'self'; base-uri 'self'; form-action 'none';"
+                )
+            else:
+                self.send_header(
+                    'Content-Security-Policy',
+                    "default-src 'none'; script-src 'none'; style-src 'self'; "
+                    "img-src 'self' data:; media-src 'self' data:; frame-ancestors 'self'; base-uri 'self'; "
+                    "form-action 'none'; object-src 'none';"
+                )
         else:
             self.send_header(
                 'Content-Security-Policy',
@@ -582,6 +740,18 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         if send_body:
             self.wfile.write(body)
+
+    def _send_sse_event(self, event_name, payload, runtime_secrets=()):
+        """Server-Sent Events (SSE) çerçevesini çalışma zamanı sır maskelemesiyle istemciye aktarır."""
+        serialized = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+        try:
+            secrets_to_mask = runtime_secrets or collect_runtime_secret_values(root_dir=ROOT_DIR)
+            serialized = redact_secrets(serialized, secrets_to_mask)
+        except Exception:
+            pass
+        frame = f'event: {event_name}\ndata: {serialized}\n\n'.encode('utf-8')
+        self.wfile.write(frame)
+        self.wfile.flush()
 
     def _send_resolved_static_file(self, target_real, mime, send_body=True, cacheable_asset=False):
         if not target_real:
@@ -658,6 +828,25 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
 
     def _send_static_son_hal_file(self, req_path, send_body=True):
         target_real, mime = resolve_safe_son_hal_static_path(req_path)
+        if not target_real:
+            # /son-hal/ altında bulunmayan sayfa rotalarında özel Zero-JS 404.html varsa HTTP 404 ile sun
+            if not req_path.startswith('/son-hal/assets/'):
+                nf_real, nf_mime = resolve_safe_son_hal_static_path('/son-hal/404.html')
+                if nf_real and nf_mime:
+                    try:
+                        with open(nf_real, 'rb') as f:
+                            body = f.read()
+                        self.send_response(404)
+                        self.send_header('Content-Type', nf_mime)
+                        self.send_header('Content-Length', str(len(body)))
+                        self.end_headers()
+                        if send_body:
+                            self.wfile.write(body)
+                        return
+                    except OSError:
+                        pass
+            self._send_json(404, {'ok': False, 'error': 'Kaynak bulunamadı.'}, send_body=send_body)
+            return
         is_binary = bool(target_real) and os.path.splitext(target_real)[1].lower() in SON_HAL_BINARY_EXTS
         self._send_resolved_static_file(target_real, mime, send_body=send_body, cacheable_asset=is_binary)
 
@@ -673,8 +862,27 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {'ok': False, 'error': 'Geçersiz Content-Length başlığı.'})
             return None
 
-        if content_len <= 0 or content_len > MAX_REQUEST_BYTES:
-            self._send_json(400, {'ok': False, 'error': 'İstek boyutu geçersiz veya sınırı aşıyor.'})
+        max_bytes = get_max_request_bytes()
+        if content_len <= 0:
+            self._send_json(400, {'ok': False, 'error': 'İstek gövdesi boş veya geçersiz.'})
+            return None
+        if content_len > max_bytes:
+            actual_mb = content_len / (1024 * 1024)
+            limit_mb = max_bytes / (1024 * 1024)
+            self._send_json(
+                413,
+                {
+                    'ok': False,
+                    'errorCode': 'payload_too_large',
+                    'actualMb': round(actual_mb, 2),
+                    'limitMb': int(limit_mb),
+                    'error': (
+                        f'Gönderilen paket boyutu ({actual_mb:.1f} MB) yerel sunucu üst sınırını ({limit_mb:.0f} MB) aşıyor. '
+                        'Çıktı & Yayın -> Kamusal Otomasyon Ayarları içinden "Maksimum İstek Boyutu (MB)" değerini '
+                        'yükseltebilir (en fazla 100 MB) veya büyük görsel/videoları küçültebilirsiniz.'
+                    ),
+                },
+            )
             return None
 
         try:
@@ -725,6 +933,39 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             self._send_static_son_hal_file(req_path, send_body=send_body)
             return
 
+        if req_path == '/api/preview/site.css':
+            # [TESPİT EDİLEN SÜRÜM: V9.27.0] -> [DÜZELTİLEN SÜRÜM: V9.27.1]
+            # [HATA NEDENİ] Editör önizleme `iframe.srcdoc` içinde satır içi `<style>` kullanıldığında
+            # Firefox DevTools stil sayfasının `sourceMapBaseURL` değerini `about:srcdoc` olarak okuyup
+            # `Source map error: Error: URL constructor:  is not a valid URL.` hatası üretiyordu.
+            # [ÇÖZÜM VE ÖNLEM] Yalnızca yerel editör önizlemesi için bellek içi tek yuvalı (<=512 KB)
+            # `/api/preview/site.css` uç noktası eklendi; statik çıktı ve `file://` uyumu korundu.
+            query_ver = (parse_qs(urlparse(self.path).query).get('v') or [''])[0].strip().lower()
+            with _PREVIEW_CSS_LOCK:
+                active_ver = _PREVIEW_CSS_STATE['version']
+                css_bytes = _PREVIEW_CSS_STATE['bytes']
+            if query_ver and active_ver and query_ver == active_ver and css_bytes:
+                payload = css_bytes
+            elif css_bytes and not query_ver:
+                payload = css_bytes
+            else:
+                fallback_css = os.path.join(SON_HAL_DIR, 'assets', 'site.css')
+                if os.path.isfile(fallback_css):
+                    try:
+                        with open(fallback_css, 'rb') as f:
+                            payload = f.read(MAX_PREVIEW_CSS_BYTES)
+                    except OSError:
+                        payload = b''
+                else:
+                    payload = b''
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/css; charset=utf-8')
+            self.send_header('Content-Length', str(len(payload)))
+            self.end_headers()
+            if send_body and payload:
+                self.wfile.write(payload)
+            return
+
         if req_path in ('/api/cloudflare/status', '/api/cloudflare/status/'):
             if not self._is_allowed_api_origin():
                 self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'}, send_body=send_body)
@@ -762,6 +1003,8 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             pub_payload = get_publish_pipeline_status(root_dir=ROOT_DIR)
             pub_payload['lastPurge'] = _get_last_cloudflare_purge()
             pub_payload['lastSync'] = _get_last_github_sync()
+            pub_payload['activeJob'] = _get_active_publish_job()
+            pub_payload['maxRequestMb'] = int(get_max_request_bytes() // (1024 * 1024))
             self._send_json(200, pub_payload, send_body=send_body)
             return
 
@@ -833,6 +1076,32 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             return
 
         req_path = urlparse(self.path).path
+        if req_path == '/api/preview/site.css':
+            if not self._is_allowed_api_origin():
+                self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
+                return
+            body = self._read_json_post_body()
+            if body is None:
+                return
+            raw_css = body.get('css')
+            if not isinstance(raw_css, str):
+                self._send_json(400, {'ok': False, 'error': 'Geçersiz önizleme CSS içeriği.'})
+                return
+            css_bytes = raw_css.encode('utf-8')
+            if len(css_bytes) > MAX_PREVIEW_CSS_BYTES:
+                self._send_json(413, {'ok': False, 'error': 'Önizleme CSS boyutu üst sınırı (512 KB) aşıyor.'})
+                return
+            css_ver = hashlib.sha256(css_bytes).hexdigest()[:24]
+            with _PREVIEW_CSS_LOCK:
+                _PREVIEW_CSS_STATE['version'] = css_ver
+                _PREVIEW_CSS_STATE['bytes'] = css_bytes
+            self._send_json(200, {
+                'ok': True,
+                'version': css_ver,
+                'url': f'/api/preview/site.css?v={css_ver}',
+            })
+            return
+
         if req_path in ('/api/cloudflare/purge', '/api/cloudflare/purge/'):
             if not self._is_allowed_api_origin():
                 self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
@@ -905,6 +1174,228 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             self._send_json(http_out, inject_res)
             return
 
+        if req_path in ('/api/automation-config/public', '/api/automation-config/public/'):
+            if not self._is_allowed_api_origin():
+                self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
+                return
+            if urlparse(self.path).query:
+                self._send_json(400, {'ok': False, 'error': 'Otomasyon ayarları URL sorgu parametresiyle gönderilemez.'})
+                return
+            body = self._read_json_post_body()
+            if body is None:
+                return
+            updates_obj = body.get('public') if isinstance(body.get('public'), dict) else body
+            try:
+                pub_cfg_res = update_public_automation_config(root_dir=ROOT_DIR, updates=updates_obj)
+            except OSError:
+                pub_cfg_res = {
+                    'ok': False,
+                    'status': 'error',
+                    'message': f'{PUBLIC_CONFIG_FILENAME} dosyasına güvenli yazım yapılamadı.',
+                    'fieldErrors': [],
+                }
+            get_max_request_bytes()
+            http_out = 500 if pub_cfg_res.get('status') == 'error' else 200
+            self._send_json(http_out, pub_cfg_res)
+            return
+
+        if req_path in ('/api/github-sync/repo-protection', '/api/github-sync/repo-protection/'):
+            if not self._is_allowed_api_origin():
+                self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
+                return
+            body = self._read_json_post_body()
+            if body is None:
+                return
+            branch_req = str(body.get('branch') or '').strip() or None
+            try:
+                prot_res = sync_github_repo_protection(
+                    root_dir=ROOT_DIR,
+                    branch=branch_req,
+                    dry_run=bool(body.get('dryRun')),
+                )
+            except Exception as exc:
+                prot_res = {
+                    'ok': False,
+                    'status': 'error',
+                    'message': f'GitHub depo koruma denetimi başarısız oldu: {type(exc).__name__}',
+                }
+            self._send_json(200, prot_res)
+            return
+
+        if req_path in ('/api/son-hal/stage', '/api/son-hal/stage/'):
+            if not self._is_allowed_api_origin():
+                self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
+                return
+            body = self._read_json_post_body()
+            if body is None:
+                return
+            try:
+                staged = stage_son_hal_binary_asset(
+                    body.get('sessionId'),
+                    body.get('path'),
+                    body.get('content'),
+                )
+                self._send_json(200, staged)
+            except ValueError as exc:
+                self._send_json(400, {'ok': False, 'error': str(exc)})
+            except OSError:
+                self._send_json(500, {'ok': False, 'error': 'Parçalı medya dosyası geçici klasöre yazılamadı.'})
+            return
+
+        if req_path in ('/api/publish/stream', '/api/publish/stream/'):
+            if not self._is_allowed_api_origin():
+                self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
+                return
+            body = self._read_json_post_body()
+            if body is None:
+                return
+            staged_sid = str(body.get('stagedSessionId') or '').strip()
+            try:
+                eff_files = merge_staged_session_files(body.get('files'), staged_sid)
+            except ValueError as exc:
+                self._send_json(400, {'ok': False, 'error': str(exc)})
+                return
+            finally:
+                if staged_sid:
+                    cleanup_staged_session(staged_sid)
+
+            if _PUBLISH_EXEC_LOCK.locked():
+                self._send_json(409, {
+                    'ok': False,
+                    'busy': True,
+                    'overallStatus': 'busy',
+                    'message': 'Başka bir yayın veya senkron işlemi zaten sürüyor. Lütfen tamamlanmasını bekleyin.',
+                })
+                return
+
+            raw_note = body.get('publishNote')
+            clean_note = str(raw_note or '').strip()[:160]
+            raw_override = body.get('deployOverride')
+            deploy_override = raw_override if isinstance(raw_override, dict) else None
+            is_dry_run = bool(body.get('dryRun'))
+            raw_scope = str(body.get('syncScope') or 'all').strip().lower()
+            eff_scope = raw_scope if raw_scope in ('publish', 'all') else 'all'
+            raw_mode = str(body.get('publishMode') or 'release').strip().lower()
+            eff_mode = raw_mode if raw_mode in ('release', 'content_only') else 'release'
+
+            event_q = queue.Queue(maxsize=64)
+            runtime_secrets = collect_runtime_secret_values(root_dir=ROOT_DIR)
+            job_id = secrets.token_hex(8)
+            started_at = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            _set_active_publish_job({
+                'jobId': job_id,
+                'startedAt': started_at,
+                'publishMode': eff_mode,
+                'syncScope': eff_scope,
+                'dryRun': is_dry_run,
+                'currentStage': 'preflight',
+                'message': 'Yayın hattı başlatılıyor...',
+                'stages': {},
+            })
+
+            def _on_progress(ev):
+                if not isinstance(ev, dict):
+                    return
+                cur_job = _get_active_publish_job() or {'jobId': job_id, 'startedAt': started_at, 'stages': {}}
+                stages_map = dict(cur_job.get('stages') or {})
+                st_key = str(ev.get('stage') or '').strip()
+                if st_key:
+                    stages_map[st_key] = {
+                        'status': ev.get('status') or 'running',
+                        'ok': bool(ev.get('ok')),
+                        'message': str(ev.get('message') or ''),
+                    }
+                cur_job['currentStage'] = st_key or cur_job.get('currentStage', '')
+                cur_job['message'] = str(ev.get('message') or '')
+                cur_job['stages'] = stages_map
+                _set_active_publish_job(cur_job)
+                try:
+                    event_q.put_nowait(('stage', ev))
+                except queue.Full:
+                    pass
+
+            def _worker():
+                try:
+                    res = run_full_publish_pipeline(
+                        root_dir=ROOT_DIR,
+                        son_hal_dir=SON_HAL_DIR,
+                        files_list=eff_files,
+                        write_son_hal_fn=write_son_hal_bundle,
+                        publish_note=clean_note,
+                        deploy_override=deploy_override,
+                        skip_server_deploy=bool(body.get('skipServerDeploy')),
+                        skip_cloudflare_purge=bool(body.get('skipCloudflarePurge')),
+                        skip_github_sync=bool(body.get('skipGithubSync')),
+                        dry_run=is_dry_run,
+                        no_tag=bool(body.get('noTag')),
+                        sync_scope=eff_scope,
+                        publish_mode=eff_mode,
+                        progress_callback=_on_progress,
+                    )
+                except Exception as exc:
+                    res = {
+                        'ok': False,
+                        'overallStatus': 'error',
+                        'dryRun': is_dry_run,
+                        'publishMode': eff_mode,
+                        'syncScope': eff_scope,
+                        'message': f'Yayın hattında beklenmeyen hata oluştu: {type(exc).__name__}',
+                        'stages': {},
+                    }
+                finally:
+                    _set_active_publish_job(None)
+                stages = res.get('stages') or {}
+                if not is_dry_run:
+                    if isinstance(stages.get('cloudflare'), dict):
+                        _set_last_cloudflare_purge(stages['cloudflare'])
+                    if isinstance(stages.get('github'), dict):
+                        _set_last_github_sync(stages['github'])
+                while True:
+                    try:
+                        event_q.put(('done', res), timeout=2.0)
+                        break
+                    except queue.Full:
+                        try:
+                            event_q.get_nowait()
+                        except queue.Empty:
+                            pass
+
+            worker_t = threading.Thread(target=_worker, name=f'kpm-publish-{job_id}', daemon=True)
+            worker_t.start()
+
+            self._custom_cache_control = True
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
+            self.send_header('X-Accel-Buffering', 'no')
+            self.end_headers()
+
+            try:
+                self._send_sse_event('start', {
+                    'jobId': job_id,
+                    'startedAt': started_at,
+                    'publishMode': eff_mode,
+                    'syncScope': eff_scope,
+                    'dryRun': is_dry_run,
+                }, runtime_secrets=runtime_secrets)
+                while True:
+                    try:
+                        ev_name, ev_payload = event_q.get(timeout=4.0)
+                    except queue.Empty:
+                        self.wfile.write(b': heartbeat\n\n')
+                        self.wfile.flush()
+                        if not worker_t.is_alive() and event_q.empty():
+                            break
+                        continue
+                    self._send_sse_event(ev_name, ev_payload, runtime_secrets=runtime_secrets)
+                    if ev_name == 'done':
+                        break
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                # İstemci bağlantıyı kapatsa bile iş parçacığı temiz biçimde bitirip kilitleri serbest bırakır.
+                pass
+            return
+
         if req_path in ('/api/publish', '/api/publish/'):
             if not self._is_allowed_api_origin():
                 self._send_json(403, {'ok': False, 'error': 'Köken doğrulaması reddedildi.'})
@@ -912,24 +1403,47 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             body = self._read_json_post_body()
             if body is None:
                 return
+            staged_sid = str(body.get('stagedSessionId') or '').strip()
+            try:
+                eff_files = merge_staged_session_files(body.get('files'), staged_sid)
+            except ValueError as exc:
+                self._send_json(400, {'ok': False, 'error': str(exc)})
+                return
+            finally:
+                if staged_sid:
+                    cleanup_staged_session(staged_sid)
             raw_note = body.get('publishNote')
             clean_note = str(raw_note or '').strip()[:160]
             raw_override = body.get('deployOverride')
             deploy_override = raw_override if isinstance(raw_override, dict) else None
             is_dry_run = bool(body.get('dryRun'))
-            pub_result = run_full_publish_pipeline(
-                root_dir=ROOT_DIR,
-                son_hal_dir=SON_HAL_DIR,
-                files_list=body.get('files'),
-                write_son_hal_fn=write_son_hal_bundle,
-                publish_note=clean_note,
-                deploy_override=deploy_override,
-                skip_server_deploy=bool(body.get('skipServerDeploy')),
-                skip_cloudflare_purge=bool(body.get('skipCloudflarePurge')),
-                skip_github_sync=bool(body.get('skipGithubSync')),
-                dry_run=is_dry_run,
-                no_tag=bool(body.get('noTag')),
-            )
+            raw_scope = str(body.get('syncScope') or 'all').strip().lower()
+            eff_scope = raw_scope if raw_scope in ('publish', 'all') else 'all'
+            raw_mode = str(body.get('publishMode') or 'release').strip().lower()
+            eff_mode = raw_mode if raw_mode in ('release', 'content_only') else 'release'
+            try:
+                pub_result = run_full_publish_pipeline(
+                    root_dir=ROOT_DIR,
+                    son_hal_dir=SON_HAL_DIR,
+                    files_list=eff_files,
+                    write_son_hal_fn=write_son_hal_bundle,
+                    publish_note=clean_note,
+                    deploy_override=deploy_override,
+                    skip_server_deploy=bool(body.get('skipServerDeploy')),
+                    skip_cloudflare_purge=bool(body.get('skipCloudflarePurge')),
+                    skip_github_sync=bool(body.get('skipGithubSync')),
+                    dry_run=is_dry_run,
+                    no_tag=bool(body.get('noTag')),
+                    sync_scope=eff_scope,
+                    publish_mode=eff_mode,
+                )
+            except Exception as exc:
+                self._send_json(500, {
+                    'ok': False,
+                    'overallStatus': 'error',
+                    'message': f'Yayın hattında beklenmeyen hata oluştu: {type(exc).__name__}',
+                })
+                return
             stages = pub_result.get('stages') or {}
             if not is_dry_run:
                 if isinstance(stages.get('cloudflare'), dict):
@@ -951,11 +1465,35 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             body = self._read_json_post_body()
             if body is None:
                 return
-            gh_result = sync_to_github(no_tag=bool(body.get('noTag')))
-            _set_last_github_sync(gh_result)
-            st_val = gh_result.get('status')
-            http_out = 400 if st_val == 'secret_blocked' else (502 if st_val in ('error', 'lock_timeout') else 200)
-            self._send_json(http_out, gh_result)
+            if not _PUBLISH_EXEC_LOCK.acquire(blocking=False):
+                self._send_json(409, {
+                    'ok': False,
+                    'busy': True,
+                    'status': 'busy',
+                    'message': 'Başka bir yayın veya GitHub senkron işlemi sürüyor. Lütfen bekleyin.',
+                })
+                return
+            try:
+                ac_status = get_automation_config_status(root_dir=ROOT_DIR)
+                if not ac_status.get('secretGuardOk'):
+                    gh_result = {
+                        'ok': False,
+                        'status': 'secret_blocked',
+                        'message': (
+                            f'{PUBLIC_CONFIG_FILENAME} içinde gizli/yerel alan tespit edildi; '
+                            'GitHub senkronizasyonu güvenlik kapısı nedeniyle durduruldu.'
+                        ),
+                    }
+                else:
+                    raw_scope = str(body.get('syncScope') or 'all').strip().lower()
+                    eff_scope = raw_scope if raw_scope in ('publish', 'all') else 'all'
+                    gh_result = sync_to_github(no_tag=bool(body.get('noTag')), sync_scope=eff_scope)
+                _set_last_github_sync(gh_result)
+                st_val = gh_result.get('status')
+                http_out = 400 if st_val == 'secret_blocked' else (502 if st_val in ('error', 'lock_timeout', 'timeout') else 200)
+                self._send_json(http_out, gh_result)
+            finally:
+                _PUBLISH_EXEC_LOCK.release()
             return
 
         if req_path in ('/api/export-son-hal', '/api/export-son-hal/'):
@@ -965,74 +1503,113 @@ class EditorRequestHandler(SimpleHTTPRequestHandler):
             body = self._read_json_post_body()
             if body is None:
                 return
+            staged_sid = str(body.get('stagedSessionId') or '').strip()
             try:
-                written = write_son_hal_bundle(body.get('files'))
+                eff_files = merge_staged_session_files(body.get('files'), staged_sid)
+            except ValueError as exc:
+                self._send_json(400, {'ok': False, 'error': str(exc)})
+                return
+            finally:
+                if staged_sid:
+                    cleanup_staged_session(staged_sid)
+            try:
+                written = write_son_hal_bundle(eff_files)
                 cf_cfg = load_cloudflare_config()
-                skip_purge = bool(body.get('skipCloudflarePurge'))
-                if skip_purge:
-                    cf_result = {
-                        'ok': False,
-                        'status': 'skipped',
-                        'configured': cf_cfg['configured'],
-                        'httpStatus': None,
-                        'cfRay': '',
-                        'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                        'errors': [],
-                        'message': 'Bu aktarım için Cloudflare önbellek temizliği atlandı.',
-                    }
-                elif not cf_cfg['auto_purge_on_export']:
-                    cf_result = {
-                        'ok': False,
-                        'status': 'skipped',
-                        'configured': cf_cfg['configured'],
-                        'httpStatus': None,
-                        'cfRay': '',
-                        'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                        'errors': [],
-                        'message': 'CLOUDFLARE_AUTO_PURGE_ON_EXPORT=false nedeniyle Son Hal Test sonrasında otomatik temizleme atlandı.',
-                    }
-                else:
-                    cf_result = cf_purge_everything()
-                    _set_last_cloudflare_purge(cf_result)
-
                 gh_cfg = load_github_sync_config()
+                skip_purge = bool(body.get('skipCloudflarePurge'))
                 skip_gh = bool(body.get('skipGithubSync'))
-                if skip_gh:
+                will_run_cf = (not skip_purge) and bool(cf_cfg.get('auto_purge_on_export'))
+                will_run_gh = (not skip_gh) and bool(gh_cfg.get('enabled')) and bool(gh_cfg.get('auto_sync_on_export'))
+
+                ts_now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+                cf_result = None
+                gh_result = None
+
+                if not will_run_cf:
+                    cf_result = {
+                        'ok': False,
+                        'status': 'skipped',
+                        'configured': cf_cfg['configured'],
+                        'httpStatus': None,
+                        'cfRay': '',
+                        'timestamp': ts_now,
+                        'errors': [],
+                        'message': (
+                            'Bu yerel test aktarımı için Cloudflare önbellek temizliği atlandı.'
+                            if skip_purge
+                            else 'Son Hal Test yalnızca yerel önizleme üretir (autoPurgeOnExport=false).'
+                        ),
+                    }
+                if not will_run_gh:
                     gh_result = {
                         'ok': False,
                         'status': 'skipped',
                         'configured': gh_cfg['configured'],
                         'branch': gh_cfg['branch'],
-                        'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                        'timestamp': ts_now,
                         'commitHash': '',
                         'commitSubject': '',
-                        'message': 'Bu aktarım için GitHub senkronizasyonu atlandı.',
+                        'message': (
+                            'Bu yerel test aktarımı için GitHub senkronizasyonu atlandı.'
+                            if skip_gh
+                            else (
+                                'GitHub senkronizasyonu etkin değil.'
+                                if not gh_cfg['enabled']
+                                else 'Son Hal Test yalnızca yerel önizleme üretir (autoSyncOnExport=false).'
+                            )
+                        ),
                     }
-                elif not gh_cfg['enabled']:
-                    gh_result = {
-                        'ok': False,
-                        'status': 'skipped',
-                        'configured': gh_cfg['configured'],
-                        'branch': gh_cfg['branch'],
-                        'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                        'commitHash': '',
-                        'commitSubject': '',
-                        'message': 'GitHub senkronizasyonu etkin değil.',
-                    }
-                elif not gh_cfg['auto_sync_on_export']:
-                    gh_result = {
-                        'ok': False,
-                        'status': 'skipped',
-                        'configured': gh_cfg['configured'],
-                        'branch': gh_cfg['branch'],
-                        'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                        'commitHash': '',
-                        'commitSubject': '',
-                        'message': 'GITHUB_SYNC_AUTO_ON_EXPORT=false nedeniyle Son Hal Test sonrası senkron atlandı.',
-                    }
-                else:
-                    gh_result = sync_to_github(no_tag=bool(body.get('noTag')))
-                    _set_last_github_sync(gh_result)
+
+                if will_run_cf or will_run_gh:
+                    # [TESPİT EDİLEN SÜRÜM: V9.11.0] -> [DÜZELTİLEN SÜRÜM: V9.12.0]
+                    # [HATA NEDENİ] İsteğe bağlı export sonrası Cloudflare/GitHub yan etkileri `_PUBLISH_EXEC_LOCK` ve sızıntı kapısı olmadan çalışabiliyordu.
+                    # [ÇÖZÜM VE ÖNLEM] Canlı yan etkiler varsayılan olarak kapalıdır; açıkça etkinleştirilse bile `_PUBLISH_EXEC_LOCK` + fail-closed sızıntı kapısı zorunludur.
+                    if not _PUBLISH_EXEC_LOCK.acquire(blocking=False):
+                        busy_msg = 'Aktif bir yayın işlemi sürdüğü için dışa aktarım sonrası canlı senkron/önbellek adımı atlandı.'
+                        if will_run_cf:
+                            cf_result = {
+                                'ok': False, 'status': 'skipped', 'configured': cf_cfg['configured'],
+                                'httpStatus': None, 'cfRay': '', 'timestamp': ts_now, 'errors': [], 'message': busy_msg,
+                            }
+                        if will_run_gh:
+                            gh_result = {
+                                'ok': False, 'status': 'skipped', 'configured': gh_cfg['configured'],
+                                'branch': gh_cfg['branch'], 'timestamp': ts_now, 'commitHash': '',
+                                'commitSubject': '', 'message': busy_msg,
+                            }
+                    else:
+                        try:
+                            ac_status = get_automation_config_status(root_dir=ROOT_DIR)
+                            ws_audit = audit_workspace_security(
+                                ROOT_DIR,
+                                runtime_secrets=collect_runtime_secret_values(root_dir=ROOT_DIR),
+                            )
+                            if (not ac_status.get('secretGuardOk')) or (not ws_audit.get('ok')):
+                                sec_msg = (
+                                    'Güvenlik sızıntı kapısı ihlali tespit edildi; dışa aktarım sonrası canlı Cloudflare/GitHub işlemi engellendi.'
+                                )
+                                if will_run_cf:
+                                    cf_result = {
+                                        'ok': False, 'status': 'secret_blocked', 'configured': cf_cfg['configured'],
+                                        'httpStatus': None, 'cfRay': '', 'timestamp': ts_now, 'errors': [], 'message': sec_msg,
+                                    }
+                                if will_run_gh:
+                                    gh_result = {
+                                        'ok': False, 'status': 'secret_blocked', 'configured': gh_cfg['configured'],
+                                        'branch': gh_cfg['branch'], 'timestamp': ts_now, 'commitHash': '',
+                                        'commitSubject': '', 'message': sec_msg,
+                                    }
+                            else:
+                                if will_run_cf:
+                                    cf_result = cf_purge_everything()
+                                    _set_last_cloudflare_purge(cf_result)
+                                if will_run_gh:
+                                    raw_scope = str(body.get('syncScope') or 'all').strip().lower()
+                                    eff_scope = raw_scope if raw_scope in ('publish', 'all') else 'all'
+                                    gh_result = sync_to_github(no_tag=bool(body.get('noTag')), sync_scope=eff_scope)
+                                    _set_last_github_sync(gh_result)
+                        finally:
+                            _PUBLISH_EXEC_LOCK.release()
 
                 self._send_json(200, {
                     'ok': True,
@@ -1238,10 +1815,10 @@ def main():
     )
     app_ver = detect_project_version(ROOT_DIR)
     print(f'{site_domain} Editör Sunucusu ({app_ver} • 512 MB RAM profili) çalışıyor: {editor_url}')
-    print(f'Otomasyon Yapılandırması (/api/automation-config/status, /inject): {ac_label}')
+    print(f'Otomasyon Yapılandırması (/api/automation-config/status, /public, /inject): {ac_label}')
     print(f'Kayıt klasörü (/api/saves): {saves_real}')
-    print(f'Son Hal Test klasörü (/api/export-son-hal): {son_hal_real}')
-    print('Tek Tık Tam Otomatik Yayın (/api/publish): Aktif (Yapılandırma/Güvenlik -> Derleme -> Sunucu -> Cloudflare -> GitHub)')
+    print(f'Son Hal Test klasörü (/api/export-son-hal, /api/son-hal/stage): {son_hal_real}')
+    print('Tek Tık Tam Otomatik Yayın (/api/publish, /api/publish/stream): Aktif (Yapılandırma/Güvenlik -> Derleme -> Sunucu -> Cloudflare -> GitHub)')
     print(f'Cloudflare Purge Everything (/api/cloudflare/purge): {cf_label}')
     print(f'GitHub Otomatik Senkron (/api/github-sync/run): {gh_label}')
     print('Durdurmak için Ctrl+C tuşlarına basın.')

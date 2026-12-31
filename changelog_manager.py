@@ -701,11 +701,16 @@ def get_changelog_status(
     archive_dir=None,
     checkpoint_file=None,
     max_bytes=MAX_ACTIVE_CHANGELOG_BYTES,
+    checkpoint=None,
 ):
     """Editör, API ve CLI için sızıntısız değişiklik günlüğü özetini döndürür."""
     act_p = active_path or os.path.join(root_dir, DEFAULT_ACTIVE_FILENAME)
     arch_d = archive_dir or os.path.join(root_dir, DEFAULT_ARCHIVE_REL_DIR)
-    cp = load_checkpoint(checkpoint_file) if checkpoint_file else empty_checkpoint()
+    if isinstance(checkpoint, dict):
+        cp = dict(empty_checkpoint())
+        cp.update(checkpoint)
+    else:
+        cp = load_checkpoint(checkpoint_file) if checkpoint_file else empty_checkpoint()
     active_bytes = os.path.getsize(act_p) if (os.path.isfile(act_p) and not os.path.islink(act_p)) else 0
     collected = collect_unsynced_entries(act_p, arch_d, cp, root_dir=root_dir)
     highest_seq = get_highest_seq(act_p, arch_d, root_dir=root_dir)
@@ -721,6 +726,92 @@ def get_changelog_status(
         'lastSyncedId': cp['lastSyncedId'],
         'lastSyncedSeq': cp['lastSyncedSeq'],
         'latestId': format_entry_id(highest_seq) if highest_seq > 0 else '',
+    }
+
+
+def build_release_notes_for_tag(tag_name, active_path, archive_dir, root_dir=ROOT_DIR):
+    """Belirtilen semantik sürüm etiketi (`vX.Y.Z` / `VX.Y.Z`) için `DEGISIKLIKLER.md` ve arşivlerden GitHub Release notları üretir."""
+    raw_tag = _strip_single_line(tag_name)
+    core = raw_tag.lstrip('vV')
+    norm_version = f'V{core}' if core else raw_tag
+    norm_tag = f'v{core}' if core else raw_tag
+
+    matched = []
+    seen_ids = set()
+
+    # Önce aktif dosyayı, eşleşme yoksa (veya ek kayıtlar için) arşivleri kronolojik tara
+    for rec in list_archive_files(archive_dir, root_dir=root_dir):
+        for entry in parse_entries_from_file(rec['path'], root_dir=root_dir):
+            if str(entry.get('version') or '').strip().upper() == norm_version.upper():
+                if entry['id'] not in seen_ids:
+                    seen_ids.add(entry['id'])
+                    matched.append(entry)
+
+    for entry in parse_entries_from_file(active_path, root_dir=root_dir):
+        if str(entry.get('version') or '').strip().upper() == norm_version.upper():
+            if entry['id'] not in seen_ids:
+                seen_ids.add(entry['id'])
+                matched.append(entry)
+
+    matched.sort(key=lambda item: (item['seq'], item['id']))
+
+    if matched:
+        first_summary = matched[-1].get('summary') or f'{norm_version} sürüm yayını'
+        title = f'{norm_version} — {first_summary}'
+        lines = [
+            f'# Karapürçek Mahallesi — {norm_version} (`{norm_tag}`)',
+            '',
+            'Ankara ili, Altındağ ilçesi, **Karapürçek Mahallesi** açık kaynak (**GNU GPL v3.0**) Zero-JS statik site üretici editörü ve kamusal dosya arşivi sürüm notları.',
+            '',
+        ]
+        for entry in matched:
+            lines.append(f"## [{entry['id']}] {entry['summary']} ({entry['kind']})")
+            lines.append(f"- **Tarih (UTC):** `{entry.get('timestamp') or '-'}`")
+            lines.append(f"- **Yazar:** {entry.get('author') or 'Müstakil'}")
+            if entry.get('files'):
+                files_fmt = ', '.join(f'`{f}`' for f in entry['files'][:25])
+                if len(entry['files']) > 25:
+                    files_fmt += f' (+{len(entry["files"]) - 25} dosya)'
+                lines.append(f'- **Etkilenen Dosyalar:** {files_fmt}')
+            lines.append('')
+            if entry.get('description'):
+                lines.append(entry['description'].strip())
+                lines.append('')
+        lines.extend([
+            '---',
+            'Doğrulanabilir kaynak: `DEGISIKLIKLER.md` | Lisans: GNU GPL v3.0 | Üretilen statik site (`son-hal/`): %100 Zero-JS HTML5 + CSS3.',
+            '',
+        ])
+        return {
+            'ok': True,
+            'found': True,
+            'tag': norm_tag,
+            'version': norm_version,
+            'title': title,
+            'entryIds': [e['id'] for e in matched],
+            'notes': '\n'.join(lines),
+        }
+
+    # Güvenli fallback: ilgili sürüm kaydı DEGISIKLIKLER.md içinde henüz yoksa anlamlı Türkçe not üret
+    fallback_title = f'{norm_version} — Sürüm Yayını ({norm_tag})'
+    fallback_notes = '\n'.join([
+        f'# Karapürçek Mahallesi — {norm_version} (`{norm_tag}`)',
+        '',
+        f'`{norm_tag}` etiketi için `DEGISIKLIKLER.md` veya `Arşiv/Değişiklikler/` altında eşleşen yapılandırılmış kayıt bulunamadı.',
+        'Ayrıntılı değişiklik geçmişi için bu etikete ait doğrulanabilir Git commit geçmişini ve `DEGISIKLIKLER.md` dosyasını inceleyebilirsiniz.',
+        '',
+        '---',
+        'Lisans: GNU GPL v3.0 | Üretilen statik site (`son-hal/`): %100 Zero-JS HTML5 + CSS3.',
+        '',
+    ])
+    return {
+        'ok': True,
+        'found': False,
+        'tag': norm_tag,
+        'version': norm_version,
+        'title': fallback_title,
+        'entryIds': [],
+        'notes': fallback_notes,
     }
 
 
@@ -801,9 +892,29 @@ def main(argv=None):
         sp = sub.add_parser(sub_name, help=sub_help)
         sp.add_argument('--json', action='store_true', dest='sub_json', help='JSON çıktısı üretir.')
 
+    rel_p = sub.add_parser('release-notes', help='Belirtilen semantik etiket (vX.Y.Z) için DEGISIKLIKLER.md üzerinden GitHub Release notları çıkarır.')
+    rel_p.add_argument('--tag', required=True, help='Semantik sürüm etiketi (örn. v9.11.0).')
+    rel_p.add_argument('--output', default='', help='İsteğe bağlı Markdown çıktı dosya yolu.')
+    rel_p.add_argument('--json', action='store_true', dest='sub_json', help='JSON çıktısı üretir.')
+
     args = parser.parse_args(argv)
     args.json = bool(args.json or getattr(args, 'sub_json', False))
     cmd = args.command or 'status'
+
+    if cmd == 'release-notes':
+        rel_res = build_release_notes_for_tag(
+            args.tag,
+            args.active_file,
+            args.archive_dir,
+            root_dir=ROOT_DIR,
+        )
+        if getattr(args, 'output', ''):
+            _atomic_write_replace(args.output, rel_res['notes'])
+        if args.json:
+            print(json.dumps(rel_res, ensure_ascii=False, indent=2))
+        else:
+            print(rel_res['notes'], end='')
+        return 0
 
     if cmd == 'add':
         res = append_changelog_entry(

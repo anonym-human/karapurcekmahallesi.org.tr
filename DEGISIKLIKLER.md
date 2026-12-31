@@ -76,3 +76,300 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Geliştirme ortamındaki çift .git deposu çatışması giderilerek project modunda tek kaynak kök .git stratejisi (geçici indeksli dry-run, tahribatsız reset --mixed geri alma ve bekleyen yerel commit gönderimi) kuruldu; Debian 13 static-site izole çalışma dizini korundu. github_sync.py, publish_pipeline.py, baslat.py ve yayinla.sh içine push sonrası otomatik açıklamalı semantik Git etiketleme (vX.Y.Z, güvenli geri alma ve --no-tag) eklendi. Taşınabilir .githooks/ (git rev-parse --show-toplevel, core.hooksPath), .gitattributes, sıfır harici bağımlılıklı .github/workflows/ci.yml, hafif dal politikası ve tutarlı yerel yazar kimliği (Müstakil) yapılandırıldı; 2.0 MB kaynak amblem 52 KB değerliler/Karapürçek.webp olarak optimize edildi ve 4 SSoT çapası, README.md ile contract.md V9.10.0 sürümüyle eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000008" -->
+
+<!-- KPM-ENTRY-START id="CHG-000009" seq="9" version="V9.11.0" timestamp="2026-12-08T21:46:39Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000009] V9.11.0 — 2026-12-08T21:46:39Z (HYBRID)
+- **Özet:** Tam geçmiş güvenlik kancaları, cat-file --batch taraması, izole tek-tık yayın, SSH imzalama ve CI/Release yönetişimi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `sync_security.py`, `github_sync.py`, `github_repo_bridge.py`, `publish_pipeline.py`, `changelog_manager.py`, `baslat.py`, `.gitignore`, `.githooks/commit-msg`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/pull_request_template.md`, `SECURITY.md`, `CONTRIBUTING.md`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `js/tabs/tab-publish.js`, `js/storage/deploy.js`, `README.md`, `contract.md`
+- **Açıklama:**
+  pre-push kancasına stdin commit-aralığı (ara commit blob + mesaj) taraması ve manuel commit'ler için taşınabilir POSIX .githooks/commit-msg (--scan-commit-msg) eklendi. scan_staged_repo tek süreçli 512 MB RAM uyumlu git cat-file --batch akışına ve artımlı pre-commit içerik taramasına geçirildi. --status ile sync_to_github() ortak uzak-öncelikli efektif checkpoint çözümleyicisinde birleştirildi; push akışında tüm erişilebilir eksik açıklamalı vX.Y.Z semantik etiketlerin sıfır --force ile gönderimi sağlandı. Kök .git yayınında geçici GIT_INDEX_FILE (HEAD tabanlı) ve reset --soft ile kirli yerel geliştirme dosyaları ve önceden sahnelenen index tam korunur hale getirildi. kayıtlar/ yerel taslak dışlama politikası, 5 koruyucu yerel Git ayarı, zarif geri dönüşlü otomatik SSH commit/tag imzalama, SHA-sabitli CI + 4 SSoT sürüm çapası denetimi (--verify-versions), etiketten otomatik idempotent GitHub Release (release.yml + changelog_manager.py release-notes), non-blocking depo koruma yardımcısı (--sync-repo-protection) ile SECURITY.md, CONTRIBUTING.md, pull_request_template.md ve contract.md V9.11.0 senkronizasyonu tamamlandı.
+<!-- KPM-ENTRY-END id="CHG-000009" -->
+
+<!-- KPM-ENTRY-START id="CHG-000010" seq="10" version="V9.12.0" timestamp="2026-12-09T08:23:01Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000010] V9.12.0 — 2026-12-09T08:23:01Z (HYBRID)
+- **Özet:** Tek tıkla yayın hattı güvenilirlik, SSE canlı akış, kamusal ayarlar arayüzü ve unittest CI iyileştirmeleri
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `baslat.py`, `publish_pipeline.py`, `github_sync.py`, `github_repo_bridge.py`, `automation_config.py`, `sync_security.py`, `cloudflare_purge.py`, `otomasyon-ayarlari.json`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `js/storage/deploy.js`, `js/storage/saves-manager.js`, `js/storage/son-hal-export.js`, `js/storage/public-config-editor.js`, `js/tabs/tab-publish.js`, `css/components.css`, `yayinla.sh`, `deploy/debian13/*`, `tests/*`, `.github/workflows/ci.yml`, `contract.md`
+- **Açıklama:**
+  Git/SSH zaman aşımı ve kilit serbest bırakma, local_copy OSError/.tmp temizliği, changelog hatasında 4 SSoT geri alma, deployOverride disk okuma, autoBumpPatchIfNoChangelog bağlantısı, sunucu hatasında Cloudflare/GitHub fail-closed koruması, Debian 13 static-site tek-yazıcı kuralı, yan etkisiz Son Hal Test, yayın sonrası otomatik kayıtlar/ yedeği, tek geçişli hook + ayrıştırılmış depo koruma + SSE canlı akış, rsync --delay-updates + 32 MB/parçalı medya yükleme, kamusal ayarlar UI, içerik/sürüm yayın kipi, SSH host-key/passphrase Türkçe yönlendirmeleri ve saf Python stdlib unittest CI paketi eklendi.
+<!-- KPM-ENTRY-END id="CHG-000010" -->
+
+<!-- KPM-ENTRY-START id="CHG-000011" seq="11" version="V9.13.0" timestamp="2026-12-09T09:10:49Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000011] V9.13.0 — 2026-12-09T09:10:49Z (HYBRID)
+- **Özet:** Git senkronizasyon, tekil kilit/ön-kontrollü yayın hattı, en az ayrıcalık, Debian 13 şablonları ve 59 testlik stdlib otomatik test takımı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `sync_security.py`, `cloudflare_purge.py`, `github_repo_bridge.py`, `github_sync.py`, `publish_pipeline.py`, `baslat.py`, `.env.example`, `deploy/debian13/site-github-sync@.path`, `deploy/debian13/site-github-sync@.service`, `deploy/debian13/kurulum-github-sync.sh`, `.github/workflows/ci.yml`, `js/storage/deploy.js`, `js/tabs/tab-publish.js`, `js/storage/public-config-editor.js`, `js/storage/son-hal-export.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `SECURITY.md`, `tests/`
+- **Açıklama:**
+  Karapürçek Mahallesi modüler statik site editörünün Git senkronizasyon, tek tıkla yayın hattı, Debian 13 dağıtım şablonları, CI güvenlik taraması ve otomatik test altyapısındaki kritik/orta öncelikli kusurlar giderildi: (1) root_git modunda remoteUrl/origin uyuşmazlık ve protokol doğrulaması (remote_url_mismatch + hedef URL kimlik ortamı); (2) %100 salt-okunur --dry-run (sıfır .git/config, .githooks, HEAD, index, kilit mutasyonu) ve publish_pipeline süreçler arası tek dosya kilidi + canlı sunucu öncesi salt-okunur preflight_github_sync + paylaşılabilir verified_oids tekil tarama önbelleği; (3) 4 SSoT sürüm dosyasında sürüm satırı dışında kirli diff tespitinde fail-closed dirty_source_publish_blocked koruması ve content_only ayrımı; (4) is_placeholder_value() tam-eşleşme/dar regex düzeltmesi (xxx/< içeren gerçek sırlar artık yer tutucu sayılmaz); (5) isolated_worktree çökme sonrası bekleyen commit push kurtarması, çoklu makine/PR sonrası uzak ağaç diff doğrulamalı checkpoint ve fast-forward sonrası taze included_map yenilemesi; (6) tagOk=False durumunun partial / EXIT_PARTIAL (8) olarak API, CLI ve editör arayüzüne taşınması; (7) en az ayrıcalık ve gereksiz yan etki temizliği (GITHUB_SYNC_AUTH_TOKEN yalnız ağ komutlarına + host-kapsamlı credential.https://<host>.helper, Deploy Key auto-signing ve /status ssh-keygen kaldırımı, sync_github_repo_protection rutin yayından çıkarma + mevcut dal kurallarını koruma + ölü ruleset PUT düzeltmesi, baslat.py extra_secrets->runtime_secrets onarımı, cat-file stderr=DEVNULL, build_commit_message root_dir düzeltmesi); (8) Debian 13 şablonlarında assets/ izleme, sleep 2 yerine .~tmp~ yerleşme beklemesi, alan adına özel systemd drop-in ve resmi GitHub SHA256 parmak izi fail-closed doğrulaması; (9) CI yeni dal origin/main merge-base taraması ve 59 testlik sıfır-bağımlılıklı Python stdlib unittest paketi.
+<!-- KPM-ENTRY-END id="CHG-000011" -->
+
+<!-- KPM-ENTRY-START id="CHG-000012" seq="12" version="V9.14.0" timestamp="2026-12-09T10:44:01Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000012] V9.14.0 — 2026-12-09T10:44:01Z (FEATURE)
+- **Özet:** Çıktı & Yayın sekmesinde tek tıkla syncScope: 'all' otomatik yayınlama entegrasyonu
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `js/storage/public-config-editor.js`, `js/storage/deploy.js`, `js/storage/son-hal-export.js`, `js/tabs/tab-publish.js`, `js/guides/publish-guide-content.js`, `baslat.py`, `publish_pipeline.py`, `github_sync.py`, `tests/test_baslat_api.py`, `tests/test_publish_pipeline.py`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Çıktı & Yayın sekmesi ve üst çubuktaki tek tıkla Yayınla akışı varsayılan olarak syncScope: 'all' tam kapsamı ile çalıştırıldı; arayüze terminal gerektirmeyen Tam Kapsam (all) / Çıktı Paketi (publish) seçicisi ve gerçek zamanlı SSE kapsam/dosya geri bildirimi eklendi; baslat.py ve publish_pipeline.py varsayılanları syncScope: 'all' ile eşitlenip birim/entegrasyon testleri ve contract.md V9.14.0 ile senkronize edildi.
+<!-- KPM-ENTRY-END id="CHG-000012" -->
+
+<!-- KPM-ENTRY-START id="CHG-000013" seq="13" version="V9.14.0" timestamp="2026-12-09T11:09:48Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000013] V9.14.0 — 2026-12-09T11:09:48Z (BUGFIX)
+- **Özet:** syncScope: 'all' için gerçek .gitignore motoru, savunma derinliği ve fast-forward exclude_realpaths düzeltmesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `sync_security.py`, `github_sync.py`, `tests/test_sync_security.py`, `tests/test_github_sync.py`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  sync_security.py içinde collect_sync_source_files fonksiyonuna regex kullanmadan doğrudan git check-ignore --stdin -z (NUL/UTF-8, çıkış kodları 0/1/>1, iç içe .gitignore, ! negasyonu, .git/info/exclude ve global gitignore) motoru bağlandı; ikinci güvenlik katmanı (savunma derinliği) olarak check_sensitive_path ve is_runtime_artifact_relpath katmanları .gitignore eksik veya düşmanca negasyonlu olsa bile korunacak biçimde pekiştirildi. github_sync.py içinde fast-forward/checkout sonrası yeniden toplama çağrısına exclude_realpaths=exclude_reals parametresi eklendi; 3 yeni birim/entegrasyon testi ve contract.md güncellemesi tamamlandı.
+<!-- KPM-ENTRY-END id="CHG-000013" -->
+
+<!-- KPM-ENTRY-START id="CHG-000014" seq="14" version="V9.14.1" timestamp="2026-12-09T15:10:51Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000014] V9.14.1 — 2026-12-09T15:10:51Z (HYBRID)
+- **Özet:** Editör Kılavuzu ve Hassas Bilgiler Kılavuzunun doğrulanmış güncellemesi ve iyileştirilmesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `css/publish-guide.css`, `js/guides/publish-guide-content.js`, `js/guides/publish-guide-ui.js`, `js/guides/secrets-guide-content.js`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Sağ üstteki Editör Kılavuzu (17 bölüm) ile Hassas Bilgiler Kılavuzu (12 bölüm) contract.md ve kaynak kodla birebir doğrulandı: Yayın Kipi (release/content_only), Senkronizasyon Kapsamı (syncScope: all/publish), Kamusal Otomasyon Ayarları formu, SSE ve otomatik kayıtlar/ yedeği, Son Hal Test yerel varsayılanı (autoPurgeOnExport: false), güncel Nginx CSP şablonu ve Debian static-site Tek Yazıcı Kuralı eklendi. Hassas Bilgiler Kılavuzu içinde kamusal şeffaflık ile kişisel veri/mahremiyet/güvenlik dengesi ve editörün yerleşik denetim adımları netleştirildi; ortak kılavuz modalına aria-current=location aktif bölüm vurgusu eklendi ve 4 SSoT sürüm çapası V9.14.1 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000014" -->
+
+<!-- KPM-ENTRY-START id="CHG-000015" seq="15" version="V9.15.0" timestamp="2026-12-09T15:25:33Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000015] V9.15.0 — 2026-12-09T15:25:33Z (FEATURE)
+- **Özet:** Dosyalar, Etkinlikler ve Haberler için askıya alma ve sürükle-bırak sıralama (sayısı ile beraber)
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `DEGISIKLIKLER.md`, `css/components.css`, `js/core/namespace.js`, `js/core/utils.js`, `js/core/defaults.js`, `js/core/record-summary.js`, `js/core/state.js`, `js/generator/slug-resolver.js`, `js/generator/seo-builder.js`, `js/generator/live-site-shell.js`, `js/generator/live-site-pages.js`, `js/tabs/collection-controls.js`, `js/tabs/tab-dossiers.js`, `js/tabs/tab-activities.js`, `js/tabs/tab-news.js`, `js/tabs/tab-publish.js`, `js/guides/publish-guide-content.js`
+- **Açıklama:**
+  Dosyalar, Etkinlikler ve Haberler koleksiyonlarına veri kaybı olmadan devre dışı bırakma/yeniden etkinleştirme (suspended) ve paylaşılan js/tabs/collection-controls.js üzerinden kütüphanesiz saf HTML5 sürükle-bırak, dokunmatik pointer, klavye ok tuşu ve yukarı/aşağı sıralama mekanizması eklendi. Editörde sıra numaraları (#1..N), aktif yayın sırası (Yayında • Sıra X/Y), askıda görsel ayrımı (is-suspended) ve bölüm sayaçları güncellendi; Zero-JS statik site derleyicisi, Açık Kayıt Özeti, CSS3 arşiv süzgeci ve yerel SEO/Microdata çıktıları yalnızca aktif kayıtları yayın sırasıyla üretecek biçimde senkronize edildi ve 4 SSoT sürüm çapası V9.15.0 olarak eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000015" -->
+
+<!-- KPM-ENTRY-START id="CHG-000016" seq="16" version="V9.15.1" timestamp="2026-12-09T17:36:01Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000016] V9.15.1 — 2026-12-09T17:36:01Z (BUGFIX)
+- **Özet:** KPM-02 ve editör önizlemesinde düzenleme sırasında kaydırma konumunun korunması
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/compiler.js`, `js/app.js`, `js/storage/saves-manager.js`, `js/storage/portable.js`, `js/core/namespace.js`, `js/core/defaults.js`, `Editör.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  KPM-02 ve diğer kalıcı kent sorunu dosyalarında Ana Metin ve benzeri alanlar düzenlenirken updateLivePreview() çağrılarının iframe.srcdoc belgesini sıfırdan yüklemesi nedeniyle önizlemenin scrollTop=0 konumuna atması giderildi. Yalnız editör katmanında çalışan sandbox uyumlu kpm-preview-scroll postMessage takibi, render belirteci doğrulaması, kararlı öğe kimliği (getPreviewEntityKey) ve anlık (behavior: instant) geri yükleme eklendi; sayfa geçişleri, çapa hedefleme ve kayıt/yedek yüklemede kaydırma sıfırlanması korundu ve üretilen Zero-JS statik site çıktısına hiçbir JS sızdırılmadığı doğrulandı.
+<!-- KPM-ENTRY-END id="CHG-000016" -->
+
+<!-- KPM-ENTRY-START id="CHG-000017" seq="17" version="V9.15.2" timestamp="2026-12-09T17:43:13Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000017] V9.15.2 — 2026-12-09T17:43:13Z (HYBRID)
+- **Özet:** Dosya sayfalarındaki bağlam dışı #dosya-ust öğesi ve çapa referansı temizlendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`, `son-hal/*.html`
+- **Açıklama:**
+  Bağımsız dosya sayfalarında (#kurumsal-bilgi altında ve <article id="dosya-ust"> üzerinde) bağlamdan kopuk görünüm üreten #dosya-ust çapa bağlantısı ve kimlik niteliği kaldırıldı; Arşiv Kimliği etiketi ile KPM-* dosya kodu, tek <h1> hiyerarşisi ve Schema.org Report HTML5 Microdata bütünlüğü korundu. contract.md ve 4 SSoT sürüm çapası V9.15.2 olarak güncellendi.
+<!-- KPM-ENTRY-END id="CHG-000017" -->
+
+<!-- KPM-ENTRY-START id="CHG-000018" seq="18" version="V9.15.3" timestamp="2026-12-09T20:20:39Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000018] V9.15.3 — 2026-12-09T20:20:39Z (HYBRID)
+- **Özet:** Kamusal dosyalarda kronolojik güncelleme günlüğü zorunluluğu kaldırıldı ve boş durum tamamen gizlendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `DEGISIKLIKLER.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/core/utils.js`, `js/core/state.js`, `js/core/record-summary.js`, `js/storage/saves-manager.js`, `js/tabs/tab-dossiers.js`, `js/generator/live-site-pages.js`, `js/generator/seo-builder.js`, `js/guides/publish-guide-content.js`
+- **Açıklama:**
+  Kamusal dosyalarda ve site genelinde Kronolojik Güncelleme Günlüğü (timeline[]) zorunluluğu kaldırıldı; boş veya yalnızca boşluk karakterli taslak satırları eleyen tek doğruluk kaynaklı isValidTimelineEntry / getValidTimelineEntries yardımcıları eklendi ve normalizeSingleDossier, computeOpenRecordSummary ile yedek sayaçlarına bağlandı. Geçerli günlük kaydı 0 olduğunda ziyaretçi çıktısında ve editör önizlemesinde #kronoloji bölümü, başlığı, (0) sayacı, 'Henüz gelişme kaydı eklenmemiş.' boş durum metni, ana sayfa kartındaki '0 kayıt' etiketi ve özet kartındaki 'Günlük Kaydı: 00' hücresi tamamen gizlendi; >=1 geçerli kayıtta ise mevcut semantik HTML5, <time>, Microdata ve çapa yapısı korundu. 4 SSoT sürüm çapası ve contract.md V9.15.3 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000018" -->
+
+<!-- KPM-ENTRY-START id="CHG-000019" seq="19" version="V9.16.0" timestamp="2026-12-09T20:36:04Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000019] V9.16.0 — 2026-12-09T20:36:04Z (HYBRID)
+- **Özet:** Ziyaretçi yüzeylerinden Dosya Arşiv Kodu gizlendi ve hover iç dolgulu sıralı numaralandırma eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/guides/publish-guide-content.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`, `son-hal/*.html`, `son-hal/assets/site.css`
+- **Açıklama:**
+  Dosya Masası (index.html), Kamusal Dosyalar (kamusal-dosyalar.html), tekil dosya sayfaları (<dosya-slug>.html, Arşiv Kimliği hücresi ve Microdata reportNumber dâhil) ile etkinlik/haber çapraz bağlantılarından ziyaretçiye dönük Dosya Arşiv Kodu (KPM-*) gösterimi tamamen kaldırıldı; editör içi recordCode veri bütünlüğü korundu. Dosya Masası (.directory-num), Kamusal Dosyalar başlık solu (.dossier-order-badge) ve okuma odası (.toc-num) için sıfır-JS baştan sona sıralı numaralandırma (01, 02…) ile saf CSS :hover/:focus-within iç dolgu efekti eklendi; 4 SSoT sürüm çapası ve contract.md V9.16.0 olarak eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000019" -->
+
+<!-- KPM-ENTRY-START id="CHG-000020" seq="20" version="V9.17.0" timestamp="2026-12-09T20:46:40Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000020] V9.17.0 — 2026-12-09T20:46:40Z (FEATURE)
+- **Özet:** kamusal-dosyalar.html listelemesi Dosya Masası dikey çoklu sütun düzeni, sol numara parlaması ve saf CSS açılış yerleşim animasyonuyla yenilendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `js/core/namespace.js`, `js/core/defaults.js`, `Editör.html`, `contract.md`, `son-hal/assets/site.css`
+- **Açıklama:**
+  kamusal-dosyalar.html arşivi referans .toc-rail (Dosya Masası) görsel diline uyumlu 1/2/3 sütunlu column-first (break-inside: avoid, column-fill: balance) düzene geçirildi; sol .dossier-order-badge üzerinde WCAG uyumlu :hover/:focus-within parlama geçişi ve style-src 'self' CSP uyumlu :nth-of-type() gecikmeli GPU-dostu @keyframes kpmDossierDeskSettle (~0.50s-0.88s, prefers-reduced-motion uyumlu) eklendi.
+<!-- KPM-ENTRY-END id="CHG-000020" -->
+
+<!-- KPM-ENTRY-START id="CHG-000021" seq="21" version="V9.18.0" timestamp="2026-12-09T21:03:09Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000021] V9.18.0 — 2026-12-09T21:03:09Z (HYBRID)
+- **Özet:** Kamusal dosya numaralaması doğal sayılara (1, 2) çevrildi ve Kamusal Dosyalar sayfası eşikli çok sütunlu dikey akışa geçirildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/core/utils.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/guides/publish-guide-content.js`, `js/core/namespace.js`, `js/core/defaults.js`, `Editör.html`, `contract.md`, `DEGISIKLIKLER.md`, `son-hal/*.html`, `son-hal/assets/site.css`
+- **Açıklama:**
+  Tüm kamusal dosya yüzeylerinde (index.html .directory-num, kamusal-dosyalar.html .dossier-order-badge ve <dosya-slug>.html .toc-num) sıfır dolgulu (01, 02...) numaralama yerine formatDossierOrderNumber ile yalın doğal sayı (1, 2...) numaralamasına geçildi; dahili KPM-* arşiv kodları, permalink/slug ve veri şeması bütünlüğü korundu. kamusal-dosyalar.html arşivi resolveDossierColumnCounts (DOSSIER_COLUMN_ITEM_THRESHOLD=5) ve CSS3 :has() değişkenleriyle (--dossier-cols-md, --dossier-cols-lg) az sayıda veya dar süzülmüş dosyada yatay dağılımı önleyen 1 sütunlu dikey akışa, eşik aşımında otomatik 2/3 sütunlu column-first akışa (break-inside: avoid, column-fill: balance, overflow-x: clip) geçirildi. 4 SSoT sürüm çapası ve contract.md V9.18.0 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000021" -->
+
+<!-- KPM-ENTRY-START id="CHG-000022" seq="22" version="V9.19.0" timestamp="2026-12-10T08:43:45Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000022] V9.19.0 — 2026-12-10T08:43:45Z (HYBRID)
+- **Özet:** Ortam-bağımsız genel sayfa referansları, Cloudflare Cache uyumlu PDF kaynakça arşivi ve Zero-JS çözüm önerisi bileşeni eklendi.
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `baslat.py`, `sync_security.py`, `deploy/debian13/nginx-site.conf.template`, `css/components.css`, `js/core/namespace.js`, `js/core/utils.js`, `js/core/defaults.js`, `js/core/state.js`, `js/generator/page-ref-resolver.js`, `js/generator/slug-resolver.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/generator/compiler.js`, `js/tabs/page-ref-picker.js`, `js/tabs/tab-dossiers.js`, `js/tabs/tab-activities.js`, `js/tabs/tab-news.js`, `tests/test_sync_security.py`, `tests/test_baslat_api.py`
+- **Açıklama:**
+  Tüm editör sayfaları ve çapa hedefleri için yerel veya alan adı öneklerinden arındırılmış göreceli referans çözümleyicisi (page-ref-resolver.js + page-ref-picker.js) eklendi. Kamusal Dosyalara dilekçe ve resmî kurum cevapları için içerik-hash sürümlü assets PDF kaynakça arşivi (DigitalDocument Microdata, Cloudflare Cache uyumlu immutable başlıklar ve güvenli binary PDF akışı) eklendi. Çözüm Önerileri ve İyileştirme Hedefi bölümü tamamen Zero-JS HTML5+CSS3 tasarımına dönüştürüldü ve contract.md V9.19.0 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000022" -->
+
+<!-- KPM-ENTRY-START id="CHG-000023" seq="23" version="V9.20.0" timestamp="2026-12-30T18:31:31Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000023] V9.20.0 — 2026-12-30T18:31:31Z (HYBRID)
+- **Özet:** Kamusal Dosyalar açıklaması, çözüm hedefi etiketi temizliği, varsayılan kapalı ekosistem ve telefon devre dışı/+90 500 000 00 00 güncellemesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/core/utils.js`, `js/core/state.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/generator/seo-builder.js`, `js/tabs/tab-about.js`, `js/tabs/tab-contact.js`, `js/guides/publish-guide-content.js`, `son-hal/`
+- **Açıklama:**
+  son-hal/kamusal-dosyalar.html ve şablon giriş metni 'Doğrulanabilir veri göstergeleri, açık gerekçeler ve tarihli gelişme günlükleriyle Karapürçek Mahallesi dosyaları' olarak güncellendi. Çözüm Önerileri ve İyileştirme Hedefi kartlarındaki 'İyileştirme Hedefi N' etiketleri ve ölü .solution-step-kicker CSS seçicisi kaldırılarak yalnızca sol rakam rozeti korundu. Hakkında bölümündeki Bağlantılı Ekosistem varsayılan olarak devre dışı (ecosystemEnabled: false) ayarlandı. İletişim modülüne varsayılan kapalı contact.phoneEnabled anahtarı eklendi, iletisim.html çıktısında ve ContactPoint Microdata içinde telefon/mesajlaşma öğeleri varsayılan olarak devre dışı bırakıldı ve proje genelindeki kayıtlı/varsayılan telefon numarası +90 500 000 00 00 olarak eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000023" -->
+
+<!-- KPM-ENTRY-START id="CHG-000024" seq="24" version="V9.21.0" timestamp="2026-12-30T18:51:19Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000024] V9.21.0 — 2026-12-30T18:51:19Z (FEATURE)
+- **Özet:** Kamusal Dosyalar Dosya Kapsamı bölümüne çoklu görsel ekleme, içerik-hash'li dışa aktarım ve Zero-JS CSS3 görüntüleme eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `css/components.css`, `js/core/namespace.js`, `js/core/defaults.js`, `js/core/state.js`, `js/tabs/dossier-scope-media.js`, `js/tabs/tab-dossiers.js`, `js/generator/slug-resolver.js`, `js/generator/compiler.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`
+- **Açıklama:**
+  Her kamusal dosyanın Dosya Kapsamı bölümüne isteğe bağlı, geriye dönük uyumlu scopeImages[] görsel alanı ve izole editör modülü (js/tabs/dossier-scope-media.js) eklendi. Çoklu yerel görsel seçimi (PNG/JPEG/WebP/GIF, en fazla 3 MB), bozuk dosya reddi, doğal piksel boyutu (width/height) algılama, alt/caption/takenAt/source düzenleme, sıralama ve silme sağlandı. Dışa aktarımda görseller HTML içine gömülmeden CRC-32 içerik-hash'li assets/<slug>-kapsam-<n>-<hash8>.<ext> ikili dosyaları olarak paketlenir; üretilen statik sitede Zero-JS responsive <figure>/<figcaption> ızgarası, saf CSS3 :target büyütme incelemesi ve schema.org/ImageObject Microdata üretilir.
+<!-- KPM-ENTRY-END id="CHG-000024" -->
+
+<!-- KPM-ENTRY-START id="CHG-000025" seq="25" version="V9.21.1" timestamp="2026-12-30T18:59:03Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000025] V9.21.1 — 2026-12-30T18:59:03Z (BUGFIX)
+- **Özet:** Editör önizlemesinde Dosya Kapsamı görseline tıklanınca editör içinde editör açılması hatası düzeltildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/compiler.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`
+- **Açıklama:**
+  srcdoc tabanlı #livePreviewFrame içinde #kapsam-buyut-* ve #kapsam-kart-* bağlantılarında ev.preventDefault() atlandığı için tarayıcının fragmanı üst Editör.html adresine çözümleyerek ikinci bir editör yüklemesi giderildi. Önizleme köprüsünde tüm fragman tıklamalarında ev.preventDefault() zorunlu kılındı ve lightbox açma/kapama (Escape dahil) yalnızca önizleme katmanında yönetildi; üretilen Zero-JS statik sitede saf CSS3 :target davranışı korundu.
+<!-- KPM-ENTRY-END id="CHG-000025" -->
+
+<!-- KPM-ENTRY-START id="CHG-000026" seq="26" version="V9.22.0" timestamp="2026-12-30T19:26:04Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000026] V9.22.0 — 2026-12-30T19:26:04Z (FEATURE)
+- **Özet:** Kamusal dosyalarda isimlendirilmiş görsel yükleme ve #görsel-ismi# metin içi yerleştirme
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/inline-image-resolver.js`, `js/core/state.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/tabs/dossier-scope-media.js`, `js/tabs/tab-dossiers.js`, `css/components.css`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`
+- **Açıklama:**
+  Kamusal dosya scopeImages[] öğelerine Türkçe slug normalizasyonlu ve çakışma önlemeli benzersiz name alanı eklendi. Editör görsel kartında #<görsel-ismi># gösterimi, çakışma kontrollü yeniden adlandırma (metindeki referansları otomatik eşitleme), tek tık kopyala/metne ekle ve kullanım durumu rozeti sunuldu. İzole js/generator/inline-image-resolver.js modülü ile body ve solutionProposal içindeki #görsel-ismi# belirteçleri hem önizlemede hem Zero-JS statik çıktıda <p>/<li>/<ul>/<ol> dışına bölünerek geçerli HTML5 <figure> + CSS3 :target lightbox + ImageObject Microdata olarak yerleştirilir; çağrılan görseller eski sabit galeride mükerrer gösterilmez, çağrılmayanlar geriye dönük uyumlu korunur ve eşleşmeyen belirteçler kırık <img> üretmeden düz metin bırakılır.
+<!-- KPM-ENTRY-END id="CHG-000026" -->
+
+<!-- KPM-ENTRY-START id="CHG-000027" seq="27" version="V9.22.1" timestamp="2026-12-30T19:59:28Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000027] V9.22.1 — 2026-12-30T19:59:28Z (BUGFIX)
+- **Özet:** Görselli kamusal dosyada yönetici özeti metin düzenleme hantallığı giderildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/storage/autosave.js`, `js/core/record-summary.js`, `js/generator/compiler.js`, `js/generator/inline-image-resolver.js`, `js/tabs/tab-dossiers.js`, `js/tabs/tab-router.js`, `js/app.js`, `js/storage/saves-manager.js`, `js/storage/portable.js`, `js/storage/son-hal-export.js`, `js/storage/deploy.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`
+- **Açıklama:**
+  Görselli kamusal dosyalarda yönetici özeti (summary) düzenlenirken her tuşta tam state derin klonlaması + senkron localStorage yazımı ve 60 ms sonunda 3+ MB iframe.srcdoc yeniden derlemesi/görsel decode kaynaklı gecikme giderildi: sıfır-klon güvenli JSON serileştirme, 400 ms debounce + yaşam döngüsü/kayıt/dışa aktarım/yayın flush garantisi, özet kartı DOM imza önbelleği, tek escapeHtml(src) geçişi ve yalnız editör önizleme köprüsüne izole kpm-preview-patch (textContent/attribute) hızlı yolu eklendi; Zero-JS statik site çıktısı ve SEO/Microdata kuralları korundu.
+<!-- KPM-ENTRY-END id="CHG-000027" -->
+
+<!-- KPM-ENTRY-START id="CHG-000028" seq="28" version="V9.23.0" timestamp="2026-12-30T20:12:40Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000028] V9.23.0 — 2026-12-30T20:12:40Z (FEATURE)
+- **Özet:** Kamusal dosyalarda Çözüm Önerileri ve İyileştirme Hedefi bölümünün editörden isteğe bağlı devre dışı bırakılabilmesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `css/components.css`, `js/core/namespace.js`, `js/core/defaults.js`, `js/core/state.js`, `js/tabs/tab-dossiers.js`, `js/tabs/dossier-scope-media.js`, `js/generator/live-site-pages.js`, `js/generator/inline-image-resolver.js`, `js/generator/page-ref-resolver.js`, `contract.md`
+- **Açıklama:**
+  dossiers[].solutionSectionEnabled boolean alanı (varsayılan ve geriye dönük uyumlu undefined -> true), erişilebilir role='switch' anahtarı (toggleDossierSolutionSection), <fieldset disabled> ile yıkıcı olmayan veri koruma, liste özetinde 'Çözüm Bölümü Kapalı' rozeti, renderSolutionHubHtml üzerinde #cozum-ve-ilerleme bloğunun sıfır kalıntıyla dışlanması ve inline-image-resolver/page-ref-resolver/dossier-scope-media tutarlılık kontrolleri eklendi. Sürüm V9.23.0 olarak 4 SSoT çapasında ve contract.md içinde eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000028" -->
+
+<!-- KPM-ENTRY-START id="CHG-000029" seq="29" version="V9.23.1" timestamp="2026-12-30T20:24:09Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000029] V9.23.1 — 2026-12-30T20:24:09Z (FEATURE)
+- **Özet:** Anasayfa dizin başlığı 'Mahalle Dosyaları Dizini' olarak güncellendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `js/generator/page-ref-resolver.js`, `son-hal/index.html`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`
+- **Açıklama:**
+  Anasayfa (index.html) dizin bölümü başlığı (#dosya-dizini-baslik) ve iç sayfa referans seçicisindeki çapa etiketi 'Kalıcı Kent Dosyaları Dizini' yerine vatandaş odaklı 'Mahalle Dosyaları Dizini' olarak güncellendi; son-hal/index.html çıktısı, 4 SSoT sürüm çapası (V9.23.1) ve contract.md eşitlendi. Kalıcı kent sorunu dosyası mimarisi, permalink/çapalar, Microdata, yerel SEO ve Zero-JS kuralı korundu.
+<!-- KPM-ENTRY-END id="CHG-000029" -->
+
+<!-- KPM-ENTRY-START id="CHG-000030" seq="30" version="V9.24.0" timestamp="2026-12-31T09:19:54Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000030] V9.24.0 — 2026-12-31T09:19:54Z (HYBRID)
+- **Özet:** Harekete Geçelim kırmızı CTA, büyük Eylem Adımları kutusu, yıldızlı kalın metin ve 4 hazır dilekçe alt sayfa altyapısı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `css/components.css`, `js/core/namespace.js`, `js/core/utils.js`, `js/core/defaults.js`, `js/core/state.js`, `js/generator/slug-resolver.js`, `js/generator/page-ref-resolver.js`, `js/generator/seo-builder.js`, `js/generator/live-site-shell.js`, `js/generator/live-site-pages.js`, `js/generator/compiler.js`, `js/tabs/tab-activities.js`, `contract.md`, `son-hal/`
+- **Açıklama:**
+  Kamusal dosyalarda Harekete Geçelim kırmızı CTA adacığı varsayılanlaştırıldı; Etkinlikler Eylem Adımları kutusu büyütüldü; yıldızlı metin (**...**/*...*) güvenli <strong> biçimlendirmesi eklendi; ortak dilekçe başvuruları için 4 hazır dilekçe çapası ve bağımsız Zero-JS hazir-dilekce-*.html alt sayfaları oluşturuldu; İlgili Kurumlardan Gönderim Yönlendirmesi alt sayfaların en altına taşındı; İlgili Sayfa Bağlantısı büyütüldü ve Yerel Kapsam/Katılım İlkeleri/Bağlı Kalıcı Kent Dosyası adacığı ortak dilekçe şablonundan tamamen kaldırıldı.
+<!-- KPM-ENTRY-END id="CHG-000030" -->
+
+<!-- KPM-ENTRY-START id="CHG-000031" seq="31" version="V9.25.0" timestamp="2026-12-31T09:43:40Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000031] V9.25.0 — 2026-12-31T09:43:40Z (HYBRID)
+- **Özet:** Ortak dilekçe başlığı 'Önemli Noktalar', açıklama temizliği ve *metin* kalın/yıldızsız kopyalama
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/generator/page-ref-resolver.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/tabs/tab-activities.js`, `son-hal/`
+- **Açıklama:**
+  Ortak dilekçe ve etkinlik sayfalarındaki 'Nasıl Katılabilirsiniz? — Eylem Adımları' başlığı, çapa etiketi ve editör alan etiketi 'Önemli Noktalar' olarak güncellendi. '#hazir-dilekceler' altındaki gereksiz '.petition-anchors-lead' giriş açıklaması, yetim '<div>' kapsayıcısı ve kullanılmayan CSS kuralı tüm katmanlardan temizlendi. Hazır dilekçe taslaklarında ('hazir-dilekce-*.html') editörde '*metin*' biçimiyle yazılan bölümlerin 'formatPetitionDraftHtml' üzerinden XSS-güvenli Zero-JS '<strong>' olarak kalın gösterilmesi ve panoya yıldızsız, satır sonları korunmuş düz metin olarak kopyalanması sağlandı; 'son-hal/', 4 SSoT sürüm çapası (V9.25.0) ve 'contract.md' eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000031" -->
+
+<!-- KPM-ENTRY-START id="CHG-000032" seq="32" version="V9.26.0" timestamp="2026-12-31T10:15:05Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000032] V9.26.0 — 2026-12-31T10:15:05Z (FEATURE)
+- **Özet:** Hazır dilekçelerde adacık dışı karakter sayacı ve 3000 karakter eşiğinde CİMER filtrelemesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/generator/page-ref-resolver.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/tabs/tab-activities.js`, `son-hal/`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarında (hazir-dilekce-*.html) dilekçe metni adacığının (<pre class='petition-draft-box'>) dışına ve hemen altına, yıldızsız kopyalanabilir gerçek metin üzerinden tek doğruluk kaynağıyla (countPetitionDraftCharacters) hesaplanan Zero-JS karakter sayacı (.petition-char-meta) eklendi; editörde canlı sayaç ve durum rozeti kuruldu. Dilekçe metni 3000 karakter ve üzerindeyken (PETITION_CIMER_CHAR_LIMIT = 3000) 'İlgili Kurumlardan Gönderim Yönlendirmesi' (#kurum-kanallari) bölümünden CİMER seçeneği derleme anında HTML çıktısından tamamen çıkarılır (CSS gizleme/JS yok); editörde kaynak channels[] verisi korunarak metin 2999 ve altına indiğinde CİMER otomatik geri döner. Tek kalan kanal için .is-single ızgarası ve CİMER tek kanalsa boş kapsayıcı önleme sağlandı; 4 SSoT sürüm çapası (V9.26.0) ve contract.md eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000032" -->
+
+<!-- KPM-ENTRY-START id="CHG-000033" seq="33" version="V9.26.1" timestamp="2026-12-31T10:21:26Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000033] V9.26.1 — 2026-12-31T10:21:26Z (BUGFIX)
+- **Özet:** CİMER karakter eşiği 3000 dâhil kabul (> 3000 / 3001+ hariç) olarak düzeltildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/generator/page-ref-resolver.js`, `js/generator/live-site-pages.js`, `js/tabs/tab-activities.js`
+- **Açıklama:**
+  CİMER 3000 karakterlik başvuruları kabul edip yalnızca 3000 karakter üstünü (3001+) reddettiği için shouldExcludeCimerChannel eşik koşulu count >= 3000 yerine count > 3000 olarak düzeltildi. 0-3000 karakter (3000 dâhil) aralığında CİMER yönlendirmesi görünür kalır; 3001 ve üzeri karakterlerde derleme anında HTML çıktısından çıkarılır. Editör sayaç mesajları, statik sayfa açıklama notu, 4 SSoT sürüm çapası (V9.26.1) ve contract.md eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000033" -->
+
+<!-- KPM-ENTRY-START id="CHG-000034" seq="34" version="V9.26.2" timestamp="2026-12-31T10:29:34Z" kind="CONTENT" author="Yapay Zeka Ajanı" -->
+## [CHG-000034] V9.26.2 — 2026-12-31T10:29:34Z (CONTENT)
+- **Özet:** 3000 karakter üstü hazır dilekçe CİMER ziyaretçi bilgi metni güncellendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/generator/live-site-pages.js`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarında 3000 karakter sınırını aşan (3001+) dilekçelerde dilekçe adacığının hemen altında gösterilen .petition-char-meta-note metni 'CİMER sistemi maksimum 3000 karakter uzunluğundaki başvurulara izin verdiği için bu başvuru CİMER'\''den gönderilemez.' olarak güncellendi; 4 SSoT sürüm çapası (V9.26.2) ve contract.md eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000034" -->
+
+<!-- KPM-ENTRY-START id="CHG-000035" seq="35" version="V9.26.3" timestamp="2026-12-31T10:33:40Z" kind="CONTENT" author="Yapay Zeka Ajanı" -->
+## [CHG-000035] V9.26.3 — 2026-12-31T10:33:40Z (CONTENT)
+- **Özet:** Ziyaretçi CİMER uyarı notu kaldırıldı, yalnızca 'Dilekçe uzunluğu: X karakter' bırakıldı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki ziyaretçiye gösterilen .petition-char-meta-note CİMER uyarı metni ve artık kullanılmayan .is-cimer-limit/.petition-char-meta-note CSS kuralları tamamen kaldırıldı; dilekçe adacığının dışında ve hemen altında yalnızca 'Dilekçe uzunluğu: X karakter' bilgisi bırakıldı (> 3000 karakterde CİMER kanalının derleme anında çıkarılması ve editör canlı sayacı korundu). 4 SSoT sürüm çapası (V9.26.3) ve contract.md eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000035" -->
+
+<!-- KPM-ENTRY-START id="CHG-000036" seq="36" version="V9.27.0" timestamp="2026-12-31T11:12:35Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000036] V9.27.0 — 2026-12-31T11:12:35Z (FEATURE)
+- **Özet:** Hazır dilekçe sayfalarında Zero-JS tam, bölüm/paragraf ve serbest kısmi kopyalama
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/page-ref-resolver.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/tabs/tab-activities.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarına (hazir-dilekce-*.html) tekil semantik <pre itemprop='articleBody'> üzerinde içerik tekrarı üretmeden çalışan saf HTML5 <input type='radio'> + CSS3 :checked ~ tabanlı Tamamını Seç, Bölüm / Paragraf Seç (formatPetitionDraftBlocksHtml) ve Serbest Kısmi Seçim kipleri eklendi. Mod çubuğu, kipe özel Türkçe yönlendirmeler, karakter sayacı ve kalıcı bağlantı # işaretleri user-select: none ile kopyadan izole edildi; @media print ile baskı/PDF çıktılarında kopyalama kontrolleri gizlendi. Editör açıklamaları, 4 SSoT sürüm çapası (V9.27.0) ve contract.md güncellendi.
+<!-- KPM-ENTRY-END id="CHG-000036" -->
+
+<!-- KPM-ENTRY-START id="CHG-000037" seq="37" version="V9.27.1" timestamp="2026-12-31T11:45:37Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000037] V9.27.1 — 2026-12-31T11:45:37Z (HYBRID)
+- **Özet:** Dilekçe kip açıklamaları serbest seçime açılıp sadeleştirildi ve önizleme CSS kaynak haritası hatası giderildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `js/generator/live-site-pages.js`, `js/generator/compiler.js`, `js/app.js`, `baslat.py`, `tests/test_baslat_api.py`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`, `son-hal/`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki .petition-copy-guides ve .petition-copy-hint açıklamaları user-select: text ile serbest metin seçimine açıldı; Tamamını Seç açıklaması 'Dilekçe kutusuna tek tık veya dokunuşla metnin tamamını seçin', Bölüm / Paragraf Seç açıklaması 'Almak istediğiniz paragrafa tek tıkla dokunup metni seçin.' olarak birebir sadeleştirildi. Yerel HTTP sunucusu (baslat.py) üzerinde editör önizlemesinin (about:srcdoc) satır içi <style> kaynaklı Firefox DevTools boş source map URL hatasını kök nedeninden gidermek için bellek içi /api/preview/site.css uç noktası ve <link rel='stylesheet'> desteği eklendi (file:// geri dönüşü ve Zero-JS dışa aktarım korundu). 4 SSoT sürüm çapası (V9.27.1), birim testleri, son-hal/ çıktıları ve contract.md eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000037" -->
+
+<!-- KPM-ENTRY-START id="CHG-000038" seq="38" version="V9.28.0" timestamp="2026-12-31T11:54:12Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000038] V9.28.0 — 2026-12-31T11:54:12Z (FEATURE)
+- **Özet:** Hazır dilekçe Tamamını Seç kipine tüm metin açık kırmızı kaplama efekti eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `son-hal/assets/site.css`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarında (hazir-dilekce-*.html) Tamamını Seç kipi aktifken dilekçe kutusu üzerine gelindiğinde (:hover) veya klavye ile odaklanıldığında (:focus-visible), Bölüm / Paragraf Seç kipindekiyle birebir aynı saf CSS3 açık kırmızı kaplama efektinin (background: var(--accent-primary-soft); box-shadow: 0 0 0 2px var(--accent-primary-soft)) tüm .petition-draft-block metin bloklarına uygulanması sağlandı. Kaplama yalnızca .petition-draft-block üzerinde tanımlanarak çift katmanlı opaklık, düzen kayması ve kontrast kaybı önlendi; Zero-JS, yerel SEO/Microdata, @media print temizliği, son-hal/assets/site.css, 4 SSoT sürüm çapası (V9.28.0) ve contract.md eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000038" -->
+
+<!-- KPM-ENTRY-START id="CHG-000039" seq="39" version="V9.28.1" timestamp="2026-12-31T12:09:32Z" kind="CONTENT" author="Yapay Zeka Ajanı" -->
+## [CHG-000039] V9.28.1 — 2026-12-31T12:09:32Z (CONTENT)
+- **Özet:** Serbest Kısmi Seçim yönlendirme metnindeki tekrarlı ön ek kaldırıldı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `son-hal/hazir-dilekce-308-baslangic-duragi-31339-degisikligi.html`, `son-hal/hazir-dilekce-308-klon-yeni-ring-hatlari.html`, `son-hal/hazir-dilekce-308-sefer-sayilarinin-arttirilmasi.html`, `son-hal/hazir-dilekce-mamak-tren-istasyonu-ring-hatti.html`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki Serbest Kısmi Seçim yönlendirme paragrafından (.petition-copy-hint--free) 'Serbest Kısmi Seçim:' kalın ön eki kaldırılarak diğer iki kip açıklamasıyla yalın Türkçe biçimde eşitlendi; 4 statik son-hal/hazir-dilekce-*.html çıktısı, 4 SSoT sürüm çapası (V9.28.1) ve contract.md senkronize edildi.
+<!-- KPM-ENTRY-END id="CHG-000039" -->
+
+<!-- KPM-ENTRY-START id="CHG-000040" seq="40" version="V9.28.2" timestamp="2026-12-31T12:13:54Z" kind="CONTENT" author="Yapay Zeka Ajanı" -->
+## [CHG-000040] V9.28.2 — 2026-12-31T12:13:54Z (CONTENT)
+- **Özet:** Serbest Kısmi Seçim yönlendirme metni 'istediğiniz bölgeyi' olarak sadeleştirildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-pages.js`, `son-hal/hazir-dilekce-308-baslangic-duragi-31339-degisikligi.html`, `son-hal/hazir-dilekce-308-klon-yeni-ring-hatlari.html`, `son-hal/hazir-dilekce-308-sefer-sayilarinin-arttirilmasi.html`, `son-hal/hazir-dilekce-mamak-tren-istasyonu-ring-hatti.html`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki Serbest Kısmi Seçim yönlendirme metni (.petition-copy-hint--free) 'Dilekçe metni içinde istediğiniz bölgeyi fareyle sürükleyerek ya da mobilde basılı tutup kaydırarak serbestçe seçip kopyalayın.' olarak sadeleştirildi; 4 statik son-hal/hazir-dilekce-*.html çıktısı, 4 SSoT sürüm çapası (V9.28.2) ve contract.md senkronize edildi.
+<!-- KPM-ENTRY-END id="CHG-000040" -->
+
+<!-- KPM-ENTRY-START id="CHG-000041" seq="41" version="V9.29.0" timestamp="2026-12-31T15:40:43Z" kind="HYBRID" author="Yapay Zeka Ajanı" -->
+## [CHG-000041] V9.29.0 — 2026-12-31T15:40:43Z (HYBRID)
+- **Özet:** Ortak dilekçe özet kartı CİMER kurum kanalı sayım SSoT düzeltmesi ve halka açılış öncesi güvenlik/SEO/404 sertleştirmesi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/page-ref-resolver.js`, `js/generator/live-site-pages.js`, `js/generator/seo-builder.js`, `js/generator/live-site-shell.js`, `js/generator/slug-resolver.js`, `js/generator/compiler.js`, `js/core/state.js`, `js/tabs/tab-activities.js`, `js/storage/secrets-injector.js`, `baslat.py`, `deploy/debian13/nginx-site.conf.template`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `contract.md`, `tests/test_baslat_api.py`, `tests/test_debian13_and_ci.py`
+- **Açıklama:**
+  Hazır dilekçelerin tamamında CİMER (>3000 krk) gizliyken ortak dilekçe özet kartı ve editör rozetlerinin CİMER'i kurum kanalı sayısından hariç tutması, en az bir dilekçede görünürse tekrarsız eklemesi ve boş/gizli listelerde tutarsız metin/NaN üretmemesi için summarizeEffectivePetitionChannels SSoT eklendi. Halka açılış öncesi denetimde saptanan Türkçe sıra sayısı noktası (397. Cadde) ve ebeveyn özet kaynaklı meta description kırılmaları, eski buluşma takvimi SEO göçü, kelime ortası kart özeti kırpması, mobil scroll-margin-top eksikliği, özel Zero-JS 404.html ve Nginx error_page 404 desteği, editör CSS seçici enjeksiyonu, kanal URL doğrulaması ve secrets-injector yer tutucu yanlış pozitifleri giderildi.
+<!-- KPM-ENTRY-END id="CHG-000041" -->

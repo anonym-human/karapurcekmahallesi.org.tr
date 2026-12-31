@@ -20,21 +20,22 @@ Bu açık kaynak depo; **Ankara ili, Altındağ ilçesi, Karapürçek Mahallesi*
 - `baslat.py`: Yalnızca Python standart kütüphanesiyle çalışan yerel editör sunucusu (`/api/saves`, `/api/export-son-hal`, `/api/automation-config/*` [`/status`, `/init`, `/sync`, `/inject`], `/api/publish`, `/api/cloudflare/*`, `/api/github-sync/*`).
 - `publish_pipeline.py`: Editördeki tek tık **Yayınla** düğmesi ve CLI (`--dry-run` destekli) için Yapılandırma/Sızıntı Kapısı → Zero-JS derleme → otomatik sunucu dağıtımı → Cloudflare Purge → otomatik sürüm numaralı (`VX.Y.Z — <özet>`) GitHub gönderim hattı.
 - `yayinla.sh`: Tek komutla yapılandırma güvenlik kapısı → Zero-JS doğrulama → sunucu `rsync` aktarımı → Cloudflare `Purge Everything` → sürüm numaralı otomatik GitHub senkronizasyonu yürütür.
-- `github_sync.py` + `github_repo_bridge.py` + `sync_security.py` + `changelog_manager.py`: `project` modunda tek kaynak kök `.git` (Debian 13 `static-site` modunda izole çalışma dizini), SHA-1 uyumlu uzak tarihçe uzlaştırma (sıfır `--force`), otomatik açıklamalı semantik etiketleme (`vX.Y.Z`, `--no-tag` ve güvenli geri alma), taşınabilir `.githooks/` (`core.hooksPath`) ve `DEGISIKLIKLER.md` (100 KB `Arşiv/Değişiklikler/` rotasyonlu) senkronizasyon motoru.
-- `.githooks/`, `.gitattributes` ve `.github/workflows/ci.yml`: Sabit yerel yolsuz taşınabilir `pre-commit`/`pre-push` sızıntı güvenlik kancaları, satır sonu/ikili/`linguist-generated` kuralları ve sıfır harici bağımlılıklı GitHub Actions CI doğrulaması.
+- `github_sync.py` + `github_repo_bridge.py` + `sync_security.py` + `changelog_manager.py`: `project` modunda tek kaynak kök `.git` (geçici `GIT_INDEX_FILE` + `reset --soft` kirli çalışma ağacı/index izolasyonu, ortak uzak-öncelikli checkpoint, erişilebilir tüm annotated `vX.Y.Z` etiket push'u, tek `git cat-file --batch` taraması, 5 koruyucu Git ayarı, zarif geri dönüşlü SSH imzalama ve `--sync-repo-protection`), Debian 13 `static-site` modunda izole çalışma dizini ve `DEGISIKLIKLER.md` (100 KB rotasyon + `release-notes` ayrıştırıcısı).
+- `.githooks/`, `.gitattributes`, `.github/workflows/{ci,release}.yml`, `SECURITY.md`, `CONTRIBUTING.md`: Sabit yerel yolsuz taşınabilir `pre-commit`/`commit-msg`/`pre-push` (tam commit aralığı blob + mesaj) güvenlik kancaları, SHA-sabitli sıfır bağımlılıklı CI + 4 SSoT sürüm çapası denetimi, `v*.*.*` etiketinden otomatik idempotent GitHub Release ve GPL-3.0 açık kaynak yönetişim belgeleri.
 - `deploy/debian13/`: 512 MB RAM Debian 13 (Rock Pi S D4) sunucuları için Nginx, `cloudflared` ve `systemd` (`site-github-sync@.path`/`.service`) şablonları.
 - `contract.md`: Projenin bağlayıcı mimari sözleşmesi (Single Source of Truth).
 
 ## Hızlı Başlangıç
 
 ```bash
-# 1. Taşınabilir Git güvenlik kancalarını (.githooks/ -> core.hooksPath) etkinleştir
+# 1. Taşınabilir Git güvenlik kancalarını (.githooks/), 5 koruyucu Git ayarını ve uygun SSH imzalamayı etkinleştir
 python3 github_repo_bridge.py --install-hooks
 
 # 2. Yerel editör sunucusunu başlatır (ek bağımlılık gerektirmez; otomasyon-ayarlari.yerel.json yoksa 0600 ile oluşturur)
 python3 baslat.py
 
-# 3. Otomasyon yapılandırması, fail-closed sızıntı güvenlik kapısı ve değişiklik günlüğünü doğrula
+# 3. 4 SSoT sürüm çapası, otomasyon yapılandırması, fail-closed sızıntı kapısı ve değişiklik günlüğünü doğrula
+python3 publish_pipeline.py --verify-versions
 python3 automation_config.py --validate
 python3 github_sync.py --audit-security
 python3 changelog_manager.py verify

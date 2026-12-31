@@ -18,11 +18,13 @@ window.KarapurcekStudio.registerModule('core/record-summary', function (KS) {
   const {
     escapeHtml,
     formatTurkishDate,
-    parseTurkishDateToIso
+    parseTurkishDateToIso,
+    getActiveItems,
+    getValidTimelineEntries
   } = KS.utils;
 
   /**
-   * Mevcut `dossiers[]` ve `activities[]` verilerinden tek doğruluk kaynaklı
+   * Mevcut aktif (askıda olmayan) `dossiers[]` ve `activities[]` verilerinden tek doğruluk kaynaklı
    * "Açık Kayıt Özeti" metriklerini deterministik olarak hesaplar.
    * @param {Object} [stateObj] - Editör durum nesnesi
    * @returns {{
@@ -35,12 +37,12 @@ window.KarapurcekStudio.registerModule('core/record-summary', function (KS) {
    */
   function computeOpenRecordSummary(stateObj) {
     const st = (stateObj && typeof stateObj === 'object') ? stateObj : (KS.state || {});
-    const dossiers = Array.isArray(st.dossiers)
-      ? st.dossiers.filter(d => d && typeof d === 'object')
-      : [];
-    const activities = Array.isArray(st.activities)
-      ? st.activities.filter(a => a && typeof a === 'object')
-      : [];
+    const dossiers = typeof getActiveItems === 'function'
+      ? getActiveItems(st.dossiers)
+      : (Array.isArray(st.dossiers) ? st.dossiers.filter(d => d && typeof d === 'object' && d.suspended !== true) : []);
+    const activities = typeof getActiveItems === 'function'
+      ? getActiveItems(st.activities)
+      : (Array.isArray(st.activities) ? st.activities.filter(a => a && typeof a === 'object' && a.suspended !== true) : []);
 
     let timelineCount = 0;
     let newestIso = '';
@@ -55,9 +57,12 @@ window.KarapurcekStudio.registerModule('core/record-summary', function (KS) {
     dossiers.forEach(d => {
       considerIso(d.updatedAt);
       considerIso(d.publishedAt);
-      if (Array.isArray(d.timeline)) {
-        timelineCount += d.timeline.length;
-        d.timeline.forEach(tl => {
+      const validTimeline = typeof getValidTimelineEntries === 'function'
+        ? getValidTimelineEntries(d.timeline)
+        : (Array.isArray(d.timeline) ? d.timeline : []);
+      if (validTimeline.length) {
+        timelineCount += validTimeline.length;
+        validTimeline.forEach(tl => {
           if (tl && typeof tl === 'object') {
             considerIso(tl.date);
           }
@@ -132,13 +137,27 @@ window.KarapurcekStudio.registerModule('core/record-summary', function (KS) {
 
   /**
    * Sol panelde `#editorOpenRecordSummary` görünürse tüm sekmeyi yeniden çizmeden
-   * (form odağını koruyarak) yalnızca özet kartını günceller.
+   * (form odağını koruyarak) yalnızca özet kartını günceller; değerler değişmediyse
+   * gereksiz `innerHTML` yenilemesini atlar.
    */
+  let lastSummaryDomSignature = '';
+  let lastSummaryDomEl = null;
+
   function refreshEditorOpenRecordSummaryDom() {
     const el = document.getElementById('editorOpenRecordSummary');
-    if (el) {
-      el.innerHTML = renderEditorOpenRecordSummaryHtml(KS.state);
+    if (!el) {
+      lastSummaryDomEl = null;
+      lastSummaryDomSignature = '';
+      return;
     }
+    const summary = computeOpenRecordSummary(KS.state);
+    const sig = `${summary.dossierCount}|${summary.timelineCount}|${summary.activityCount}|${summary.lastUpdatedDisplay}`;
+    if (el === lastSummaryDomEl && sig === lastSummaryDomSignature && el.children.length > 0) {
+      return;
+    }
+    el.innerHTML = renderEditorOpenRecordSummaryHtml(KS.state);
+    lastSummaryDomEl = el;
+    lastSummaryDomSignature = sig;
   }
 
   KS.utils.computeOpenRecordSummary = computeOpenRecordSummary;
