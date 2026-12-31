@@ -427,3 +427,12 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) Serbest Kısmi Seçim yönlendirme açıklaması 'Dilekçe metni içinde istediğiniz bölgeyi serbestçe seçip kopyalayın.' olarak sadeleştirildi; 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.30.4 ile eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000047" -->
+
+<!-- KPM-ENTRY-START id="CHG-000048" seq="48" version="V9.30.5" timestamp="2026-12-31T19:43:19Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000048] V9.30.5 — 2026-12-31T19:43:19Z (BUGFIX)
+- **Özet:** Hazır dilekçe sayfalarında Tamamını Seç kipi mobil/dokunmatik ortamlarda saf CSS3 ile devre dışı bırakıldı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/live-site-shell.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfalarındaki Tamamını Seç kipinde user-select: all, pointer-events: none ve :hover/:focus-visible açık kırmızı kaplama kuralları saf CSS3 @media (hover: hover) and (pointer: fine) kapsamına alınarak masaüstü/fare deneyimi korundu; @media (hover: none), (pointer: coarse) Android/mobil dokunmatik ortamlarda user-select: text, pointer-events: auto, -webkit-tap-highlight-color: transparent ve renksiz arka plan kurallarıyla kaydırma sırasındaki istenmeyen tam seçim ve renklenme tamamen devre dışı bırakıldı. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.30.5 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000048" -->

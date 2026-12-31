@@ -3490,13 +3490,49 @@ ${filterCss}
   box-decoration-break: clone;
   transition: background-color 0.14s ease, box-shadow 0.14s ease;
 }
-.petition-mode-radio--all:checked ~ .petition-draft-box {
-  -webkit-user-select: all;
-  user-select: all;
-  cursor: pointer;
+/* [TESPİT EDİLEN SÜRÜM: V9.30.4] -> [DÜZELTİLEN SÜRÜM: V9.30.5]
+ * [HATA NEDENİ] Tamamını Seç kipindeki user-select: all, pointer-events: none ve :hover açık kırmızı
+ * kaplama kuralları cihaz yeteneği ayrımı olmadan tüm ortamlara uygulandığından, Android/mobil
+ * dokunmatik cihazlarda kullanıcı dilekçeyi kaydırırken veya kazara dokunduğunda metnin tamamı
+ * istenmeden seçilip renkleniyordu.
+ * [ÇÖZÜM VE ÖNLEM] Tamamını Seç otomatik tam seçim ve kutu vurgusu yalnızca @media (hover: hover)
+ * and (pointer: fine) masaüstü/fare ortamlarına sınırlandı; @media (hover: none), (pointer: coarse)
+ * dokunmatik/mobil ortamlarda doğal user-select: text, pointer-events: auto, şeffaf tap-highlight ve
+ * renksiz arka plan korunarak kesintisiz kaydırma ve standart metin seçme özgürlüğü sağlandı. */
+@media (hover: hover) and (pointer: fine) {
+  .petition-mode-radio--all:checked ~ .petition-draft-box {
+    -webkit-user-select: all;
+    user-select: all;
+    cursor: pointer;
+  }
+  .petition-mode-radio--all:checked ~ .petition-draft-box .petition-draft-block {
+    pointer-events: none;
+  }
+  /* [V9.28.0] Tamamını Seç kipinde kutu üzerine gelindiğinde (:hover) veya klavye ile odaklanıldığında (:focus-visible)
+   * Bölüm / Paragraf Seç kipindekiyle birebir aynı açık kırmızı kaplama (--accent-primary-soft) tüm dilekçe metni
+   * bloklarına uygulanır; kaplama yalnız .petition-draft-block üzerinde çalıştığı için çift katmanlı opaklık oluşmaz. */
+  .petition-mode-radio--all:checked ~ .petition-draft-box:hover .petition-draft-block,
+  .petition-mode-radio--all:checked ~ .petition-draft-box:focus-visible .petition-draft-block {
+    background: var(--accent-primary-soft);
+    box-shadow: 0 0 0 2px var(--accent-primary-soft);
+  }
 }
-.petition-mode-radio--all:checked ~ .petition-draft-box .petition-draft-block {
-  pointer-events: none;
+@media (hover: none), (pointer: coarse) {
+  .petition-mode-radio--all:checked ~ .petition-draft-box,
+  .petition-mode-radio--all:checked ~ .petition-draft-box .petition-draft-block {
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .petition-mode-radio--all:checked ~ .petition-draft-box:hover .petition-draft-block,
+  .petition-mode-radio--all:checked ~ .petition-draft-box:active .petition-draft-block,
+  .petition-mode-radio--all:checked ~ .petition-draft-box:focus .petition-draft-block,
+  .petition-mode-radio--all:checked ~ .petition-draft-box:focus-visible .petition-draft-block {
+    background: transparent;
+    box-shadow: none;
+  }
 }
 .petition-mode-radio--section:checked ~ .petition-draft-box {
   -webkit-user-select: text;
@@ -3511,11 +3547,6 @@ ${filterCss}
 .petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block strong {
   pointer-events: none;
 }
-/* [V9.28.0] Tamamını Seç kipinde kutu üzerine gelindiğinde (:hover) veya klavye ile odaklanıldığında (:focus-visible)
- * Bölüm / Paragraf Seç kipindekiyle birebir aynı açık kırmızı kaplama (--accent-primary-soft) tüm dilekçe metni
- * bloklarına uygulanır; kaplama yalnız .petition-draft-block üzerinde çalıştığı için çift katmanlı opaklık oluşmaz. */
-.petition-mode-radio--all:checked ~ .petition-draft-box:hover .petition-draft-block,
-.petition-mode-radio--all:checked ~ .petition-draft-box:focus-visible .petition-draft-block,
 .petition-mode-radio--section:checked ~ .petition-draft-box .petition-draft-block:hover {
   background: var(--accent-primary-soft);
   box-shadow: 0 0 0 2px var(--accent-primary-soft);

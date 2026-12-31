@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.4)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.5)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.3 | Aktif Sürüm: V9.30.4
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.4 | Aktif Sürüm: V9.30.5
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -326,9 +326,18 @@
   /* [V9.30.3 -> V9.30.4] Hazır dilekçe alt sayfalarında "Serbest Kısmi Seçim" yönlendirme
    * açıklaması "Dilekçe metni içinde istediğiniz bölgeyi serbestçe seçip kopyalayın." olarak
    * sadeleştirildi (`V9.30.4`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.30.4] -> [DÜZELTİLEN SÜRÜM: V9.30.5]
+   * [HATA NEDENİ] Hazır dilekçe alt sayfalarında "Tamamını Seç" kipindeki `user-select: all`,
+   * `pointer-events: none` ve `:hover` açık kırmızı kaplama kuralları cihaz yeteneği ayrımı
+   * olmadan uygulandığı için Android ve mobil/dokunmatik cihazlarda kaydırma sırasında dilekçe
+   * metni istenmeden tamamen seçilip renkleniyordu.
+   * [ÇÖZÜM VE ÖNLEM] `live-site-shell.js` içinde "Tamamını Seç" otomatik seçimi ve vurgusu
+   * saf CSS3 `@media (hover: hover) and (pointer: fine)` kapsamına alındı; `@media (hover: none),
+   * (pointer: coarse)` dokunmatik ortamlarda `user-select: text`, `pointer-events: auto`, şeffaf
+   * tap-highlight ve renksiz arka planla tamamen devre dışı bırakıldı (`V9.30.5`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.30.4',
+    EDITOR_VERSION: 'V9.30.5',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',
