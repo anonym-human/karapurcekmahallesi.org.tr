@@ -382,3 +382,30 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Canlı Debian 13 + Nginx + Cloudflared + Cloudflare + GitHub kurulumunda yaşanan 8 gerçek sürtünme giderildi: Cloudflare yeni API Token (Start from scratch -> Start with a Zone policy) ve Zero-JS uyumlu ayarlar (Security -> Settings / WAF -> Settings -> Email Address Obfuscation: OFF, Rocket Loader: OFF, Web Analytics: OFF + Purge Everything), Always Use HTTPS yolu ve yerel Nginx return 301 döngü yasağı, SSH kullanıcısı (yayinci -> root/özel kullanıcı) ayarı ile eksik web kökü rsync kod 11 çözümü, sunucuda depo klonu gerektirmeyen kendi kendine yeterli Nginx (404.html + .pdf + çakışmasız 99-rockpis-512mb.conf) ve Cloudflared (gerçek UUID okuma + --overwrite-dns code 1003 + 512mb-limit.conf) komutları, GitHub Fine-Grained PAT Workflows izni ve Linguist dil çubuğu açıklaması kılavuzlara işlendi; tab-publish.js içinde commitSubject doluyken gizlenen GitHub hata satırı görünür kılındı ve deploy/debian13/nginx-512mb.conf Debian 13 çakışmasız hale getirildi.
 <!-- KPM-ENTRY-END id="CHG-000042" -->
+
+<!-- KPM-ENTRY-START id="CHG-000043" seq="43" version="V9.30.0" timestamp="2026-12-31T18:39:47Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000043] V9.30.0 — 2026-12-31T18:39:47Z (FEATURE)
+- **Özet:** Hazır dilekçe sayfalarına OPSİYONEL KİŞİSEL DENEYİM kalıcı uyarı kutusu ve Zero-JS CSS3 kopyalama hatırlatma kutucuğu eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/petition-warning.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe alt sayfaları (hazir-dilekce-*.html) için izole js/generator/petition-warning.js modülü oluşturularak seçim kipi açıklamasının hemen altına user-select: none korumalı ve WCAG AAA kontrastlı kalıcı OPSİYONEL KİŞİSEL DENEYİM uyarı kutusu (.petition-personal-warning) eklendi. Üretilen statik sitede Zero-JS kuralını yüzde yüz koruyarak dilekçe kutusuna odaklanma/tıklama/seçim kipi etkileşiminde sıfır CLS (position: fixed) ile açılan, gövdesi pointer-events: none ve saf HTML5 checkbox ile kapatılabilen CSS3 hatırlatma kutucuğu (.petition-copy-reminder) entegre edildi; son-hal çıktısı, 4 SSoT sürüm çapası ve contract.md V9.30.0 sürümüyle eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000043" -->
+
+<!-- KPM-ENTRY-START id="CHG-000044" seq="44" version="V9.30.1" timestamp="2026-12-31T18:51:30Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000044] V9.30.1 — 2026-12-31T18:51:30Z (BUGFIX)
+- **Özet:** Hazır dilekçe uyarı kutucukları metni seçilebilir yapıldı ve 'düzenlemeyi unutmayın!' olarak güncellendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/petition-warning.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `son-hal/hazir-dilekce-*.html`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe sayfalarındaki kalıcı uyarı kutusu (.petition-personal-warning) ve Zero-JS CSS3 hatırlatma kutucuğunda (.petition-copy-reminder) metin 'OPSİYONEL KİŞİSEL DENEYİM kısmını düzenlemeyi unutmayın!' olarak güncellendi; her iki kutucuktaki metinler user-select: text ile serbest seçime açıldı, hatırlatma kutucuğu görünürken pointer-events: auto ve tabindex='-1' (:focus/:focus-within) ile seçim süresince açık kalacak şekilde güncellendi; 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.30.1 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000044" -->
+
+<!-- KPM-ENTRY-START id="CHG-000045" seq="45" version="V9.30.2" timestamp="2026-12-31T18:59:56Z" kind="BUGFIX" author="Yapay Zeka Ajanı" -->
+## [CHG-000045] V9.30.2 — 2026-12-31T18:59:56Z (BUGFIX)
+- **Özet:** Hazır dilekçe hatırlatma kutucuğu kapatıldığında sayfanın en aşağısına kayması düzeltildi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `js/generator/petition-warning.js`, `Editör.html`, `js/core/namespace.js`, `js/core/defaults.js`, `son-hal/assets/site.css`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Hazır dilekçe sayfalarındaki .petition-reminder-dismiss gizli onay kutusu .sr-only üzerinden position: absolute alarak uzun dilekçe kutusunun en altında konumlandığından Kapat × tıklandığında tarayıcı odaklanan onay kutusunu görünür alana kaydırarak sayfayı en aşağıya atıyordu. .petition-reminder-dismiss kuralına position: fixed; right: 24px; bottom: 24px; eklenerek tüm kaydırma konumlarında 0 px kaydırma sıçraması sağlandı; son-hal/assets/site.css, 4 SSoT sürüm çapası ve contract.md V9.30.2 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000045" -->

@@ -4910,7 +4910,10 @@ ${filterCss}
     box-shadow: none !important;
   }
 }`;
-    return rawCss + '\n';
+    const petitionWarningCss = (KS.generator && typeof KS.generator.buildPetitionWarningCss === 'function')
+      ? KS.generator.buildPetitionWarningCss()
+      : '';
+    return rawCss + (petitionWarningCss ? '\n' + petitionWarningCss : '') + '\n';
   }
 
   /**

@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.29.1)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.2)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.29.0 | Aktif Sürüm: V9.29.1
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.30.1 | Aktif Sürüm: V9.30.2
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -293,9 +293,32 @@
   /* [TESPİT EDİLEN SÜRÜM: V9.29.0] -> [DÜZELTİLEN SÜRÜM: V9.29.1]
    * [HATA NEDENİ] Canlı kurulum sırasında yaşanan 8 pratik sürtünme (Cloudflare yeni Zone policy token arayüzü, `sshUser` `yayinci`->`root` değişim yolu, eksik web kökünde `rsync kod 11`, sunucuda `deploy/debian13/*` eksikliği ve Debian 13 `nginx-512mb.conf` `"directive is duplicate"` çakışması, `cloudflared` `<TUNEL_UUID>` ve DNS `code: 1003`, Cloudflare `Email Address Obfuscation` Zero-JS `iletisim.html` kırılması, `Always Use HTTPS` + Nginx `return 301` döngü uyarısı, GitHub PAT `without 'workflow' scope` + `tab-publish.js` gizlenen `g.message` + Linguist dil çubuğu) kılavuzlarda/şablonda/yayın sekmesinde eksikti.
    * [ÇÖZÜM VE ÖNLEM] `publish-guide-content.js`, `secrets-guide-content.js`, `tab-publish.js` ve `deploy/debian13/nginx-512mb.conf` bu 8 sürtünmeyi tamamen giderecek şekilde güncellendi (`V9.29.1`). */
+  /* [V9.29.1 -> V9.30.0] Hazır dilekçe alt sayfalarına (`hazir-dilekce-*.html`) izole
+   * `js/generator/petition-warning.js` modülü ile seçim kipi açıklamasının hemen altında
+   * konumlanan, `user-select: none` korumalı ve yüksek kontrastlı "OPSİYONEL KİŞİSEL DENEYİM"
+   * kalıcı uyarı kutusu (`.petition-personal-warning`) ile dilekçeye odaklanma/tıklama/seçim
+   * kipi etkileşiminde sıfır JS ve sıfır CLS ile beliren saf CSS3 hatırlatma kutucuğu
+   * (`.petition-copy-reminder` + `.petition-reminder-dismiss`) eklendi (`V9.30.0`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.30.0] -> [DÜZELTİLEN SÜRÜM: V9.30.1]
+   * [HATA NEDENİ] Hazır dilekçe sayfalarındaki kalıcı uyarı kutusu (`.petition-personal-warning`) ve
+   * Zero-JS etkileşimli hatırlatma kutucuğu (`.petition-copy-reminder`) `user-select: none` ve gövde
+   * `pointer-events: none` kuralları nedeniyle ziyaretçilerin kutucuk içindeki uyarı metinlerini
+   * seçmesine izin vermiyordu; ayrıca ilk cümlede "doldurmayı" yerine "düzenlemeyi" ifadesi istendi.
+   * [ÇÖZÜM VE ÖNLEM] Uyarı metni "kısmını düzenlemeyi unutmayın!" olarak güncellendi; her iki uyarı
+   * kutusunun metinleri `user-select: text` ile seçilebilir hâle getirildi ve `.petition-copy-reminder`
+   * görünürken `pointer-events: auto` + `tabindex="-1"` (`:focus`/`:focus-within`) ile seçim boyunca açık
+   * tutulacak şekilde güncellendi (`V9.30.1`). */
+  /* [TESPİT EDİLEN SÜRÜM: V9.30.1] -> [DÜZELTİLEN SÜRÜM: V9.30.2]
+   * [HATA NEDENİ] `.petition-reminder-dismiss` gizli onay kutusu `.sr-only` üzerinden `position: absolute`
+   * alarak uzun `<pre class="petition-draft-box">` kutusunun en alt kenarında konumlandığından, ziyaretçi
+   * sayfanın üstündeyken sağ alttaki kutucuğun `Kapat ×` düğmesine bastığında tarayıcı odaklanan onay
+   * kutusunu görünür alana kaydırarak sayfayı en aşağıya atıyordu.
+   * [ÇÖZÜM VE ÖNLEM] `.petition-reminder-dismiss` öğesine `position: fixed; right: 24px; bottom: 24px;`
+   * uygulanarak her kaydırma konumunda mevcut görünür pencere içinde kalması ve kutucuk kapatıldığında
+   * sayfa kaydırma konumunun 0 px değişmesi sağlandı (`V9.30.2`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.29.1',
+    EDITOR_VERSION: 'V9.30.2',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',

@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <!-- =========================================================================
-       YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.29.1)
+       YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.30.2)
        =========================================================================
        1. YORUMLARA YÜKSEK ÖNCELİK VERME VE KORUMA KURALI:
           - Bu dosyadaki ve `css/` + `js/` modüllerindeki tüm HTML, CSS ve
@@ -11,7 +11,7 @@
           - Bir özelliği değiştirdiğinizde ilgili yorumu güncelleyin; yeni bir özellik
             eklediğinizde ne işe yaradığını açıklayan yorumu mutlaka ekleyin.
 
-       2. PROJENİN AMACI VE MODÜLER MİMARİ YAPISI (KARAPÜRÇEK MAHALLESİ EDİTÖR V9.29.1):
+       2. PROJENİN AMACI VE MODÜLER MİMARİ YAPISI (KARAPÜRÇEK MAHALLESİ EDİTÖR V9.30.2):
           - Bu proje, harici bir sunucuya veya derleme aracına ihtiyaç duymadan
             doğrudan `file://` protokolü üzerinden de açılabilen modüler bir
             Çok Sayfalı Sıfır-JS (HTML5+CSS3) Statik Site Üretici Editörüdür:
@@ -28,7 +28,8 @@
             c) Çok Sayfalı Zero-JS Site ve SEO Derleyicisi (`js/generator/`):
                Türkçe slug/çakışma çözümleyici ve ortak filtre modeli (`slug-resolver.js`),
                sayfa bazlı yerel coğrafya/SEO + OG/Twitter + HTML5 Microdata üreticisi (`seo-builder.js`),
-               `sitemap.xml`/`robots.txt` üreticisi (`sitemap-builder.js`), paylaşılan
+               `sitemap.xml`/`robots.txt` üreticisi (`sitemap-builder.js`), hazır dilekçe kişisel
+               deneyim uyarısı ve Zero-JS CSS3 hatırlatıcısı (`petition-warning.js`), paylaşılan
                `assets/site.css`/`og-card.svg` + saf CSS3 etkileşim kabuğu
                (`live-site-shell.js`), semantik sayfa gövdeleri (`live-site-pages.js`)
                ve sıfır-JS paket derleyici (`compiler.js`).
@@ -50,7 +51,7 @@
                her iki kılavuzun paylaştığı ortak modal etkileşim motoru (`publish-guide-ui.js`) ve
                "Hassas Bilgiler" sayfasına özel alan şeması + kutucuk temin kılavuzu (`secrets-guide-content.js`).
 
-       3. SEMANTİK VERSİYONLAMA PROTOKOLÜ (BAŞLANGIÇ: V1.0.0 -> ÖNCEKİ: V9.29.0 -> AKTİF: V9.29.1):
+       3. SEMANTİK VERSİYONLAMA PROTOKOLÜ (BAŞLANGIÇ: V1.0.0 -> ÖNCEKİ: V9.30.1 -> AKTİF: V9.30.2):
           - Bu editörün başlangıç sürümü `V1.0.0` olarak başlatılmıştır.
           - Yapılacak HER yeni düzenlemede sürüm numarasını hem bu üst yönergede,
             hem `js/core/namespace.js` (`EDITOR_VERSION`) sabitinde, hem de
@@ -99,7 +100,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:* https:; frame-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none';">
-  <title>karapurcekmahallesi.org.tr — Statik Site Editörü (V9.29.1)</title>
+  <title>karapurcekmahallesi.org.tr — Statik Site Editörü (V9.30.2)</title>
 
   <link rel="icon" href="assets/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -123,7 +124,7 @@
       <div class="brand-badge">
         <img class="studio-brand-logo" src="assets/logo.png" alt="Karapürçek Mahallesi sınır çizgisi ve büyüteç logosu" width="28" height="28" decoding="async">
         <span>karapurcekmahallesi.org.tr</span>
-        <span class="brand-badge-tag" id="editorVersionBadge">Kamusal Dosya Editörü • V9.29.1</span>
+        <span class="brand-badge-tag" id="editorVersionBadge">Kamusal Dosya Editörü • V9.30.2</span>
       </div>
       <button type="button" class="autosave-pill" id="autosavePill" onclick="handleAutoSavePillClick()" title="Otomatik kayıt durumu">
         Hazır
@@ -342,6 +343,7 @@
   <script defer src="js/generator/inline-image-resolver.js"></script>
   <script defer src="js/generator/seo-builder.js"></script>
   <script defer src="js/generator/sitemap-builder.js"></script>
+  <script defer src="js/generator/petition-warning.js"></script>
   <script defer src="js/generator/live-site-shell.js"></script>
   <script defer src="js/generator/live-site-pages.js"></script>
   <!-- [TESPİT EDİLEN SÜRÜM: V4.0.0] -> [DÜZELTİLEN SÜRÜM: V5.0.0]

@@ -1805,6 +1805,12 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
       { label: draftTitle, canonicalUrl: pageEntry.canonicalUrl, isCurrent: true }
     ]);
 
+    const personalWarningHtml = (gen && typeof gen.buildPetitionPersonalWarningHtml === 'function')
+      ? gen.buildPetitionPersonalWarningHtml()
+      : '';
+    const copyReminderHtml = (gen && typeof gen.buildPetitionCopyReminderHtml === 'function')
+      ? gen.buildPetitionCopyReminderHtml(copyControlKey)
+      : '';
     const channelsHtml = renderPetitionChannelsSectionHtml(pet, { charCount: draftCharCount });
 
     return `  <section class="dossiers-header-band activities-theme" aria-label="Hazır dilekçe konumu">
@@ -1900,7 +1906,11 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
                 <p class="petition-copy-hint petition-copy-hint--free">Dilekçe metni içinde istediğiniz bölgeyi fareyle sürükleyerek ya da mobilde basılı tutup kaydırarak serbestçe seçip kopyalayın.</p>
               </div>
 
+              ${personalWarningHtml}
+
               <pre class="petition-draft-box" tabindex="0" aria-label="Kopyalanabilir hazır dilekçe taslağı" itemprop="articleBody">${draftRendered.html}</pre>
+
+              ${copyReminderHtml}
             </div>
             <p class="petition-char-meta" data-petition-char-count="${draftCharCount}">
               <span class="petition-char-meta-count">Dilekçe uzunluğu: <strong class="petition-char-count-value">${draftCharCount}</strong> karakter</span>

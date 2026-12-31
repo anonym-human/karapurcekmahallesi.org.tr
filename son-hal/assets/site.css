@@ -4714,3 +4714,275 @@ main { flex: 1; }
     box-shadow: none !important;
   }
 }
+/* [V9.30.0 -> V9.30.1] Hazir dilekce "OPSIYONEL KISISEL DENEYIM" kalici uyari kutusu ve Zero-JS CSS3 kopyalama hatirlatma kutucugu (metin secilebilirligi acik) */
+.petition-personal-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--tone-warning-border);
+  border-left: 6px solid var(--tone-warning-border);
+  background: var(--tone-warning-bg);
+  color: #4A2802;
+  box-shadow: 0 3px 12px rgba(166, 101, 11, 0.14);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.petition-personal-warning-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  border-radius: var(--radius-xs);
+  background: #8A4800;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.petition-personal-warning-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.petition-personal-warning-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tone-warning-text);
+  line-height: 1.3;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.petition-personal-warning-text {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.56;
+  color: #4A2802;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.petition-personal-warning-text strong {
+  font-weight: 800;
+  color: #361C00;
+  text-decoration: underline;
+  text-decoration-color: var(--tone-warning-border);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+/* [TESPIT EDILEN SURUM: V9.30.1] -> [DUZELTILEN SURUM: V9.30.2]
+ * [HATA NEDENI] .sr-only sinifinin position: absolute kurali dilekce kutusunun sonrasindaki
+ * .petition-reminder-dismiss onay kutusunu sayfanin en altina yerlestirdiginden, Kapat X
+ * tiklandiginda veya Tab ile odaklanildiginda tarayici sayfayi en asagiya kaydiriyordu.
+ * [COZUM VE ONLEM] .petition-reminder-dismiss position: fixed; right: 24px; bottom: 24px;
+ * ile her kaydirma konumunda gorunur pencere icinde tutularak 0px sayfa kaymasi saglandi. */
+.petition-reminder-dismiss {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  visibility: hidden;
+  transition: visibility 0s linear 0.18s;
+}
+.petition-copy-reminder {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 150;
+  width: min(460px, calc(100vw - 40px));
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 2px solid #8A4800;
+  border-left: 6px solid var(--tyrant-red);
+  background: #FFF9EB;
+  color: #361C00;
+  box-shadow: 0 14px 36px rgba(28, 25, 23, 0.24), 0 0 0 3px rgba(184, 20, 34, 0.16);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(14px);
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.18s ease;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.petition-copy-reminder:focus {
+  outline: none;
+}
+.petition-copy-reminder:focus-visible {
+  outline: 3px solid var(--tyrant-red);
+  outline-offset: 2px;
+}
+.petition-copy-reminder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-bottom: 6px;
+}
+.petition-copy-reminder-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tyrant-red-ink);
+  line-height: 1.3;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.petition-copy-reminder-label svg {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.petition-copy-reminder-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid #8A4800;
+  background: #FDF0D5;
+  color: #4A2802;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.petition-copy-reminder-close:hover {
+  background: #8A4800;
+  border-color: #8A4800;
+  color: #FFFFFF;
+}
+.petition-copy-reminder-text {
+  margin: 0;
+  font-size: 0.91rem;
+  line-height: 1.54;
+  color: #361C00;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.petition-copy-reminder-text strong {
+  font-weight: 800;
+  color: var(--tyrant-red-ink);
+}
+.petition-copy-workspace:focus-within > .petition-reminder-dismiss,
+.petition-draft-box:focus ~ .petition-reminder-dismiss,
+.petition-draft-box:focus-within ~ .petition-reminder-dismiss,
+.petition-draft-box:active ~ .petition-reminder-dismiss,
+.petition-mode-radio--section:checked ~ .petition-reminder-dismiss,
+.petition-mode-radio--free:checked ~ .petition-reminder-dismiss,
+.petition-mode-radio:focus ~ .petition-reminder-dismiss,
+.petition-reminder-dismiss:focus {
+  visibility: visible;
+  transition: visibility 0s linear 0s;
+}
+.petition-draft-box:focus ~ .petition-copy-reminder,
+.petition-draft-box:focus-within ~ .petition-copy-reminder,
+.petition-draft-box:active ~ .petition-copy-reminder,
+.petition-mode-radio--section:checked ~ .petition-copy-reminder,
+.petition-mode-radio--free:checked ~ .petition-copy-reminder,
+.petition-mode-radio:focus ~ .petition-copy-reminder,
+.petition-reminder-dismiss:focus ~ .petition-copy-reminder,
+.petition-copy-reminder:focus,
+.petition-copy-reminder:focus-within,
+.petition-copy-reminder:active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.petition-draft-box:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-draft-box:focus-within ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-draft-box:active ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-mode-radio--section:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-mode-radio--free:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-mode-radio:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-reminder-dismiss:focus ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-copy-reminder:focus .petition-copy-reminder-close,
+.petition-copy-reminder:focus-within .petition-copy-reminder-close,
+.petition-copy-reminder:active .petition-copy-reminder-close {
+  pointer-events: auto;
+}
+.petition-reminder-dismiss:focus-visible ~ .petition-copy-reminder .petition-copy-reminder-close {
+  outline: 3px solid var(--tyrant-red);
+  outline-offset: 2px;
+}
+.petition-copy-workspace > .petition-reminder-dismiss:checked {
+  visibility: hidden;
+  transition: visibility 0s linear 0s;
+}
+.petition-reminder-dismiss:checked ~ .petition-copy-reminder,
+.petition-copy-workspace > .petition-reminder-dismiss:checked ~ .petition-copy-reminder {
+  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(14px);
+}
+.petition-reminder-dismiss:checked ~ .petition-copy-reminder .petition-copy-reminder-close,
+.petition-copy-workspace > .petition-reminder-dismiss:checked ~ .petition-copy-reminder .petition-copy-reminder-close {
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .petition-personal-warning {
+    padding: 12px 13px;
+    gap: 10px;
+  }
+  .petition-personal-warning-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .petition-personal-warning-text {
+    font-size: 0.9rem;
+  }
+  .petition-copy-reminder {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    padding: 12px 13px;
+  }
+  .petition-copy-reminder-text {
+    font-size: 0.87rem;
+    line-height: 1.48;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .petition-copy-reminder {
+    transform: none;
+  }
+  .petition-copy-workspace > .petition-reminder-dismiss:checked ~ .petition-copy-reminder {
+    transform: none;
+  }
+}
+@media print {
+  .petition-personal-warning,
+  .petition-copy-reminder,
+  .petition-reminder-dismiss {
+    display: none !important;
+  }
+}
