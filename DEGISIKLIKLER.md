@@ -499,3 +499,13 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Hazır dilekçe alt sayfalarındaki (hazir-dilekce-*.html) .petition-copy-guide yönlendirme metni 'Bu kutudaki dilekçe metninin tamamını hızlıca almak için tarayıcınızın yerel Tümünü Seç özelliğini kullanın.' olarak güncellendi. 4 SSoT sürüm çapası, son-hal çıktısı ve contract.md V9.32.1 ile eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000055" -->
+
+<!-- KPM-ENTRY-START id="CHG-000056" seq="56" version="V9.32.2" timestamp="2027-01-01T12:34:53Z" kind="CONTENT" author="Karapürçek Editör (Otomatik Yayın)" -->
+## [CHG-000056] V9.32.2 — 2027-01-01T12:34:53Z (CONTENT)
+- **Özet:** EGO, 308'in Kalkışlarını Azalttı! eklendi
+- **Yazar:** Karapürçek Editör (Otomatik Yayın)
+- **Etkilenen Dosyalar:** `son-hal/ego-308-in-kalkislarini-azaltti.html`, `son-hal/haberler.html`, `son-hal/sitemap.xml`
+- **Açıklama:**
+  Editörden tek tık otomatik yayın ile 3 dosya güncellendi (+1 eklendi, ~2 güncellendi, -0 silindi).
+  Öne çıkan değişiklikler: Eklendi: EGO, 308'in Kalkışlarını Azalttı! (ego-308-in-kalkislarini-azaltti.html); Sayfa: Mahalle Haberleri (haberler.html).
+<!-- KPM-ENTRY-END id="CHG-000056" -->
