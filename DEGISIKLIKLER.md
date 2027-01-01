@@ -557,3 +557,13 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Haber veri modeline geriye dönük uyumlu isteğe bağlı relatedPetitionSlug alanı eklendi. Editör Haberler sekmesinde kalıcı kent dosyası seçicisinin yanına mevcut hazır dilekçeleri listeleyen seçici eklendi; silinmiş veya askıdaki dilekçe referanslarında boş/kırık bağlantı üretilmemesi garanti altına alındı. Üretilen statik sitede haberler.html kartlarında .news-related-links içinde .news-dossier-link ve .news-petition-link (Zero-JS <a href>, z-index: 2, WCAG kontrastlı, mobil uyumlu) yan yana yerleştirildi; haber detay sayfasında (.dossier-accountability-grid.is-four-col) Konu ile İlgili Dilekçe hücresi ve her iki görünümde NewsArticle altında mentions CreativeWork HTML5 Microdata entegrasyonu eklendi. 4 SSoT sürüm çapası ve contract.md V9.34.0 ile eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000061" -->
+
+<!-- KPM-ENTRY-START id="CHG-000062" seq="62" version="V9.34.1" timestamp="2027-01-01T13:36:22Z" kind="CONTENT" author="Karapürçek Editör (Otomatik Yayın)" -->
+## [CHG-000062] V9.34.1 — 2027-01-01T13:36:22Z (CONTENT)
+- **Özet:** 308 Kalkışlarının Silinmesinin Geri Alınması Talebi güncellendi
+- **Yazar:** Karapürçek Editör (Otomatik Yayın)
+- **Etkilenen Dosyalar:** `son-hal/hazir-dilekce-308-kalkislarinin-silinmesinin-geri-alinmasi-talebi.html`
+- **Açıklama:**
+  Editörden tek tık otomatik yayın ile 1 dosya güncellendi (+0 eklendi, ~1 güncellendi, -0 silindi).
+  Öne çıkan değişiklikler: Güncellendi: 308 Kalkışlarının Silinmesinin Geri Alınması Talebi (hazir-dilekce-308-kalkislarinin-silinmesinin-geri-alinmasi-talebi.html).
+<!-- KPM-ENTRY-END id="CHG-000062" -->
