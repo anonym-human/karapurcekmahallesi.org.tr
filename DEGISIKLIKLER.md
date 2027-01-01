@@ -518,3 +518,13 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
 - **Açıklama:**
   Etkinlikler sekmesindeki Ortak Dilekçe Başvurusu kart özet satırına, düzenleme paneli üstüne ve hazır dilekçe listesinin üst/altına tek tuşla erişilebilir + Yeni Dilekçe Ekle eylemi eklendi. Kampanyalar arası çakışmasız kimlik/slug ve Karapürçek Mahallesi bağlamlı varsayılan üreten createReadyPetitionDraft veri fabrikası, yeni eklenen hazır dilekçenin otomatik açılması/görünür alana kaydırılması/odaklanması (KS.ui.expandedReadyPetitionId), #hazir-dilekceler canlı önizleme senkronizasyonu, yukarı/aşağı sıralama (moveReadyPetitionDraft), canlı başlık/slug DOM güncellemesi ve alt sayfa isteğe bağlı SEO alanları uygulandı; 4 SSoT sürüm çapası ve contract.md V9.33.0 ile eşitlendi.
 <!-- KPM-ENTRY-END id="CHG-000057" -->
+
+<!-- KPM-ENTRY-START id="CHG-000058" seq="58" version="V9.33.1" timestamp="2027-01-01T13:02:31Z" kind="HYBRID" author="Karapürçek Editör (Otomatik Yayın)" -->
+## [CHG-000058] V9.33.1 — 2027-01-01T13:02:31Z (HYBRID)
+- **Özet:** EGO, 308'in Kalkışlarını Azalttı! güncellendi
+- **Yazar:** Karapürçek Editör (Otomatik Yayın)
+- **Etkilenen Dosyalar:** `değerliler/yeni-308-saatleri.png`, `son-hal/assets/ego-308-in-kalkislarini-azaltti-gorsel-1.png`, `son-hal/ego-308-in-kalkislarini-azaltti.html`
+- **Açıklama:**
+  Editörden tek tık otomatik yayın ile 3 dosya güncellendi (+2 eklendi, ~1 güncellendi, -0 silindi).
+  Öne çıkan değişiklikler: Güncellendi: EGO, 308'in Kalkışlarını Azalttı! (ego-308-in-kalkislarini-azaltti.html).
+<!-- KPM-ENTRY-END id="CHG-000058" -->
