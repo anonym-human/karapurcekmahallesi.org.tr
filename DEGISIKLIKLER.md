@@ -567,3 +567,13 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
   Editörden tek tık otomatik yayın ile 1 dosya güncellendi (+0 eklendi, ~1 güncellendi, -0 silindi).
   Öne çıkan değişiklikler: Güncellendi: 308 Kalkışlarının Silinmesinin Geri Alınması Talebi (hazir-dilekce-308-kalkislarinin-silinmesinin-geri-alinmasi-talebi.html).
 <!-- KPM-ENTRY-END id="CHG-000062" -->
+
+<!-- KPM-ENTRY-START id="CHG-000063" seq="63" version="V9.34.2" timestamp="2027-01-01T13:39:12Z" kind="CONTENT" author="Karapürçek Editör (Otomatik Yayın)" -->
+## [CHG-000063] V9.34.2 — 2027-01-01T13:39:12Z (CONTENT)
+- **Özet:** Raylı Sistemlere Otobüs Erişimi ve Eylem Çağrısı güncellendi
+- **Yazar:** Karapürçek Editör (Otomatik Yayın)
+- **Etkilenen Dosyalar:** `son-hal/karapurcek-rayli-sistemlere-otobus-erisimi-ve-eylem-cagrisi.html`
+- **Açıklama:**
+  Editörden tek tık otomatik yayın ile 1 dosya güncellendi (+0 eklendi, ~1 güncellendi, -0 silindi).
+  Öne çıkan değişiklikler: Güncellendi: Raylı Sistemlere Otobüs Erişimi ve Eylem Çağrısı (karapurcek-rayli-sistemlere-otobus-erisimi-ve-eylem-cagrisi.html).
+<!-- KPM-ENTRY-END id="CHG-000063" -->
