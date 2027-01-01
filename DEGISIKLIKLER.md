@@ -528,3 +528,13 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
   Editörden tek tık otomatik yayın ile 3 dosya güncellendi (+2 eklendi, ~1 güncellendi, -0 silindi).
   Öne çıkan değişiklikler: Güncellendi: EGO, 308'in Kalkışlarını Azalttı! (ego-308-in-kalkislarini-azaltti.html).
 <!-- KPM-ENTRY-END id="CHG-000058" -->
+
+<!-- KPM-ENTRY-START id="CHG-000059" seq="59" version="V9.33.2" timestamp="2027-01-01T13:05:52Z" kind="HYBRID" author="Karapürçek Editör (Otomatik Yayın)" -->
+## [CHG-000059] V9.33.2 — 2027-01-01T13:05:52Z (HYBRID)
+- **Özet:** EGO, 308'in Kalkışlarını Azalttı! güncellendi
+- **Yazar:** Karapürçek Editör (Otomatik Yayın)
+- **Etkilenen Dosyalar:** `değerliler/yeni-308-saatleri.png`, `son-hal/assets/ego-308-in-kalkislarini-azaltti-gorsel-1.png`, `son-hal/ego-308-in-kalkislarini-azaltti.html`
+- **Açıklama:**
+  Editörden tek tık otomatik yayın ile 3 dosya güncellendi (+0 eklendi, ~3 güncellendi, -0 silindi).
+  Öne çıkan değişiklikler: Güncellendi: EGO, 308'in Kalkışlarını Azalttı! (ego-308-in-kalkislarini-azaltti.html).
+<!-- KPM-ENTRY-END id="CHG-000059" -->
