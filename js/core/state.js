@@ -960,16 +960,15 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
         buttonLabel: coerceSafeString(rawSourceCode.buttonLabel, def.about.sourceCode.buttonLabel),
         repoUrl: sanitizePublicRepoUrl(migratedRepoUrl, '')
       },
-      ecosystemEnabled: (typeof rawAbout.ecosystemEnabled === 'boolean')
-        ? rawAbout.ecosystemEnabled
-        : false,
       relatedSites: {
+        enabled: (typeof rawRel.enabled === 'boolean') ? rawRel.enabled : false,
         blockTitle: coerceSafeString(rawRel.blockTitle, def.about.relatedSites.blockTitle),
         label: coerceSafeString(rawRel.label, def.about.relatedSites.label),
         url: sanitizeExternalUrl(rawRel.url, def.about.relatedSites.url),
         description: coerceSafeString(rawRel.description, def.about.relatedSites.description)
       },
       personalBio: {
+        enabled: (typeof rawBio.enabled === 'boolean') ? rawBio.enabled : false,
         blockTitle: coerceSafeString(rawBio.blockTitle, def.about.personalBio.blockTitle),
         label: coerceSafeString(rawBio.label, def.about.personalBio.label),
         url: sanitizeExternalUrl(rawBio.url, def.about.personalBio.url),

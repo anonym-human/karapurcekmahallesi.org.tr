@@ -617,3 +617,12 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
   Editörden tek tık otomatik yayın ile 1 dosya güncellendi (+0 eklendi, ~1 güncellendi, -0 silindi).
   Öne çıkan değişiklikler: Güncellendi: 308 Kalkışlarının Silinmesinin Geri Alınması Talebi (hazir-dilekce-308-kalkislarinin-silinmesinin-geri-alinmasi-talebi.html).
 <!-- KPM-ENTRY-END id="CHG-000067" -->
+
+<!-- KPM-ENTRY-START id="CHG-000068" seq="68" version="V9.35.0" timestamp="2027-01-01T15:54:54Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000068] V9.35.0 — 2027-01-01T15:54:54Z (FEATURE)
+- **Özet:** Hakkında harici bağlantıları (sosyalliberal.org.tr ve salihberatyercel.info.tr) bağımsız aktif/pasif anahtarlarına ayrıldı
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `contract.md`, `js/core/namespace.js`, `js/core/defaults.js`, `js/core/state.js`, `js/tabs/tab-about.js`, `js/generator/live-site-pages.js`, `js/generator/live-site-shell.js`, `js/generator/seo-builder.js`, `js/guides/publish-guide-content.js`
+- **Açıklama:**
+  Eski tekil about.ecosystemEnabled anahtarı kaldırılarak about.relatedSites.enabled (sosyalliberal.org.tr) ve about.personalBio.enabled (salihberatyercel.info.tr) bağımsız boolean alanları eklendi (varsayılan false; eski kayıtlarda yeni anahtarlar yoksa her ikisi de pasif başlar). Hakkında sekmesinde iki bağımsız erişilebilir anahtar ve bağımsız fieldset kontrolü oluşturuldu; hakkinda.html çıktısında 0/1/2 aktif bağlantı durumları için temiz Zero-JS HTML5+CSS3 (.ecosystem-grid.is-single tek sütun desteği dahil) ve bağımsız Organization sameAs Microdata üretimi sağlandı.
+<!-- KPM-ENTRY-END id="CHG-000068" -->

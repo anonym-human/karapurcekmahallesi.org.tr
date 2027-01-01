@@ -85,6 +85,25 @@ class TestDebian13TemplatesAndCi(unittest.TestCase):
         self.assertIn('client_max_body_size 1m;', active_blob)
         self.assertIn('open_file_cache max=256 inactive=60s;', active_blob)
 
+    def test_publish_guide_covers_multi_domain_tunnel_cert_and_cname_flattening(self):
+        guide_js = self._read('js', 'guides', 'publish-guide-content.js')
+        for required in (
+            'cert.pem',
+            'MEVCUT_TUNEL_UUID',
+            'cfargotunnel.com',
+            'CNAME flattening',
+            '--overwrite-dns',
+            'Error 1033 / 530',
+            'Email Protection',
+            'email-decode.min.js',
+            'Real User Monitoring',
+            'beacon.min.js',
+            'Disable automatic setup',
+        ):
+            self.assertIn(required, guide_js, msg=f'Donor publish guide missing: {required}')
+        self.assertNotIn('salihberatyercel', guide_js.lower())
+        self.assertNotIn('SalihBeratStudio', guide_js)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2334,7 +2334,7 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
       return '<span class="about-blocked-link">Geçerli bir http:// veya https:// bağlantısı tanımlı değil</span>';
     }
     const text = String(label || '').trim() || safeUrl;
-    return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="about-ext-link"><span>${escapeHtml(text)}</span><span class="ext-arrow" aria-hidden="true">↗</span></a>`;
+    return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="about-ext-link" aria-label="${escapeHtml(text + ' (yeni sekmede açılır)')}"><span>${escapeHtml(text)}</span><span class="ext-arrow" aria-hidden="true">↗</span></a>`;
   }
 
   /**
@@ -2363,9 +2363,10 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
     const about = st.about || {};
     const defSource = (KS.assets && KS.assets.DEFAULT_STATE && KS.assets.DEFAULT_STATE.about && KS.assets.DEFAULT_STATE.about.sourceCode) || {};
     const srcCode = (about && typeof about.sourceCode === 'object' && about.sourceCode) ? about.sourceCode : {};
-    const showEcosystem = about.ecosystemEnabled === true;
     const rel = about.relatedSites || {};
     const bio = about.personalBio || {};
+    const showRelatedSites = rel.enabled === true;
+    const showPersonalBio = bio.enabled === true;
     const geo = KS.generator.resolveGeoContext(site);
     const navAbout = site.navAboutLabel || 'Hakkında';
     const pageHeading = about.sectionTitle || navAbout || 'Hakkında';
@@ -2379,30 +2380,35 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
     const ogCardSrc = opts.inlineAssets
       ? KS.generator.buildInlineSvgDataUri(KS.generator.buildSiteOgCardSvg(st))
       : 'assets/og-card.svg';
-    const ecosystemSectionHtml = showEcosystem ? `
-  <section class="ecosystem-section" aria-labelledby="ekosistem-baslik">
-    <div class="container">
-      <div class="section-rule-head">
-        <h2 id="ekosistem-baslik" class="section-heading">Bağlantılı Ekosistem</h2>
-      </div>
-      <div class="ecosystem-grid">
-        <article class="ecosystem-item" aria-labelledby="about-related-title">
+    const ecosystemCards = [];
+    if (showRelatedSites) {
+      ecosystemCards.push(`        <article class="ecosystem-item" aria-labelledby="about-related-title">
           <span class="ecosystem-kicker">${escapeHtml(rel.blockTitle || 'İlişkili Diğer Siteler')}</span>
           <h3 id="about-related-title" class="ecosystem-domain">${escapeHtml(rel.label || 'sosyalliberal.org.tr')}</h3>
           <p class="ecosystem-desc">${escapeHtml(rel.description || '')}</p>
           <div class="ecosystem-action">
             ${renderSafeExternalLink(rel.url, rel.label)}
           </div>
-        </article>
-
-        <article class="ecosystem-item" aria-labelledby="about-personal-title">
+        </article>`);
+    }
+    if (showPersonalBio) {
+      ecosystemCards.push(`        <article class="ecosystem-item" aria-labelledby="about-personal-title">
           <span class="ecosystem-kicker">${escapeHtml(bio.blockTitle || 'Hazırlayan Hakkında')}</span>
           <h3 id="about-personal-title" class="ecosystem-domain">${escapeHtml(bio.label || 'salihberatyercel.info.tr')}</h3>
           <p class="ecosystem-desc">${escapeHtml(bio.description || '')}</p>
           <div class="ecosystem-action">
             ${renderSafeExternalLink(bio.url, bio.label)}
           </div>
-        </article>
+        </article>`);
+    }
+    const ecosystemSectionHtml = ecosystemCards.length > 0 ? `
+  <section class="ecosystem-section" aria-labelledby="ekosistem-baslik">
+    <div class="container">
+      <div class="section-rule-head">
+        <h2 id="ekosistem-baslik" class="section-heading">Bağlantılı Ekosistem</h2>
+      </div>
+      <div class="ecosystem-grid${ecosystemCards.length === 1 ? ' is-single' : ''}">
+${ecosystemCards.join('\n\n')}
       </div>
     </div>
   </section>

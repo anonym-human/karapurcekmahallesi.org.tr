@@ -1,6 +1,6 @@
 # Mimari Sözleşme (`contract.md`) — `karapurcekmahallesi.org.tr`
 
-- **Sürüm:** `V9.34.6` | **Lisans:** GNU GPL v3.0 (`LICENSE`) | **Açık Kaynak Depo:** `https://github.com/anonym-human/karapurcekmahallesi.org.tr` (SHA-1, `main`)
+- **Sürüm:** `V9.35.0` | **Lisans:** GNU GPL v3.0 (`LICENSE`) | **Açık Kaynak Depo:** `https://github.com/anonym-human/karapurcekmahallesi.org.tr` (SHA-1, `main`)
 - **Odak:** Ankara ili, Altındağ ilçesi, **Karapürçek Mahallesi** kent sorunları için kalıcı takip dosyaları ve yerel yurttaş aktiviteleri üreten **Çok Sayfalı Sıfır-JS (HTML5 + CSS3) Statik Site Üretici Editörü**.
 - **Rol:** Bu belge projenin tek doğruluk kaynağıdır (SSoT). Her kural mevcut kaynak kodla birebir doğrulanmıştır; uygulama değişikliği yapan ajanlar bu sözleşmeyi eşzamanlı güncel tutmak zorundadır.
 
@@ -190,7 +190,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 ```json
 {
   "__editorMeta": {
-    "version": "V9.34.6", "savedAt": 0, "revision": 0,
+    "version": "V9.35.0", "savedAt": 0, "revision": 0,
     "activeTab": "tab-dossiers", "currentPreviewPage": "dosya-masasi",
     "currentPreviewAnchor": "", "viewport": "desktop"
   },
@@ -222,9 +222,8 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
       "buttonLabel": "GitHub Deposunu İncele",
       "repoUrl": "https://github.com/anonym-human/karapurcekmahallesi.org.tr"
     },
-    "ecosystemEnabled": false,
-    "relatedSites": { "blockTitle": "İlişkili Diğer Siteler", "label": "sosyalliberal.org.tr", "url": "https://sosyalliberal.org.tr", "description": "..." },
-    "personalBio": { "blockTitle": "Hazırlayan Hakkında", "label": "salihberatyercel.info.tr", "url": "https://salihberatyercel.info.tr", "description": "..." }
+    "relatedSites": { "enabled": false, "blockTitle": "İlişkili Diğer Siteler", "label": "sosyalliberal.org.tr", "url": "https://sosyalliberal.org.tr", "description": "..." },
+    "personalBio": { "enabled": false, "blockTitle": "Hazırlayan Hakkında", "label": "salihberatyercel.info.tr", "url": "https://salihberatyercel.info.tr", "description": "..." }
   },
   "contact": {
     "sectionTitle": "İletişim", "seoTitle": "", "seoDescription": "...", "lead": "...",
@@ -268,7 +267,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 - **4 Kalıcı Dosya:** `KPM-01` (`karapurcek-metro-projesi.html`, `alert`, Bakan Abdulkadir Uraloğlu metro planı/iptali), `KPM-02` (`demografi-ve-temsil-gercegi-tuik-2025.html`, `official`, TÜİK 2025 **85.305** nüfus), `KPM-03` (`karapurcek-devlet-hastanesi-takip-dosyasi.html`, `warning`, eski Bakan Fahrettin Koca açılış sözü aşımı), `KPM-04` (`rayli-sistemlere-otobus-erisimi-ve-eylem-cagrisi.html`, `warning`, otobüs-raylı sistem erişim çağrısı).
 - **2 Yurttaş Aktivitesi:** `otobus-saha-gozlemleri.html` (`bus-observations`) ve `ortak-dilekce-basvurusu.html` (`petition`). Eski `etkinlik-yurttas-forumu` yüklemede elenir.
 - **2 Mahalle Haberi:** `karapurcek-muhtarligi-ego-otobus-dilekcesi.html` ve `iptal-edilen-metro-hatti-tbmm-soru-onergesi.html`.
-- **Hakkında & İletişim:** `hakkinda.html` (`ecosystemEnabled: false` varsayılan kapalı, `sosyalliberal.org.tr`, `salihberatyercel.info.tr`, `repoUrl: https://github.com/anonym-human/karapurcekmahallesi.org.tr`); `iletisim.html` (`phoneEnabled: false` varsayılan kapalı, `+90 500 000 00 00`, `iletisim@karapurcekmahallesi.org.tr`).
+- **Hakkında & İletişim:** `hakkinda.html` (`relatedSites.enabled: false` ve `personalBio.enabled: false` iki bağımsız varsayılan kapalı harici site anahtarı; eski kayıtlarda bu anahtarlar yoksa her ikisi de varsayılan `false` kabul edilir ve eski `ecosystemEnabled` alanı yoksayılır; `sosyalliberal.org.tr`, `salihberatyercel.info.tr`, `repoUrl: https://github.com/anonym-human/karapurcekmahallesi.org.tr`); `iletisim.html` (`phoneEnabled: false` varsayılan kapalı, `+90 500 000 00 00`, `iletisim@karapurcekmahallesi.org.tr`).
 - **Otomatik Geriye Dönük Göçler (`normalizeLoadedState`):** Eski `Hakkımda`/`hakkimda`/`Benim Hakkımda` → `Hakkında`/`hakkinda`/`Hazırlayan Hakkında`; eski palet adları (`civic-blue`→`freedom-blue`, `slate-teal`→`aegean-teal`, `forest-ink`→`olive-charcoal`); V9.5.0 öncesi boş `repoUrl` ve eski `licenseNote` → GNU GPL v3.0 + GitHub URL; eski `activitiesSeoDescription` (`"...mahalle buluşma takvimi."`), `contact.lead`/`seoDescription` ve kaldırılan belge işleme maddesinin temizlenmesi; eski çok kelimeli kategorilerin tek kelimeye dönüştürülmesi; her yüklemede taze `openRecordSummary` hesabı.
 
 ---
@@ -290,7 +289,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 | **Haberler (`haberler.html`, `<haber-slug>.html`, `.news-theme`)** | Üst bant (`.breadcrumb-nav a`, `.section-count-note`) ve `.news-scope-note` bilgilendirme bloğu (`"Karapürçek Mahallesi daha iyisine layıktır ilkesi"` metniyle) `--freedom-blue*`; altında `.news-grid` **tüm viewport genişliklerinde alt alta tek sütun dikey akış** (`grid-template-columns: minmax(0, 1fr)`) ve tüm haber kartları + detay gövdesi `--tyrant-red*`. Kartlarda yalnız tarih + başlık + tam özet (`<=300` krk, `...` yok) + isteğe bağlı önizleme görseli + varsa `.news-related-links` içinde yan yana ilgili dosya (`.news-dossier-link`) ve konu ile ilgili hazır dilekçe (`.news-petition-link`, `position: relative; z-index: 2;`) bağlantısı yer alır; `<haber-slug>.html` detay sayfasında ise dilekçe seçiliyse `.dossier-accountability-grid.is-four-col` içinde **"Konu ile İlgili Dilekçe"** hücresi (`2×2` masaüstü, `1` sütun mobil) ve her iki görünümde `NewsArticle` altında `mentions` `CreativeWork` Microdata'sı üretilir. |
 | **İletişim (`iletisim.html`, `.contact-theme`)** | Üst bant `--freedom-blue*` (`phoneEnabled: false` varsayılanında `"1 açık kanal"`, etkinken `"4 açık kanal"`); geçerli HTML5 `<div class="contact-address-block">` içinde varsayılan olarak yalnızca **"E-Posta"** başlıklı yalın `.contact-email-card` (`mailto:iletisim@karapurcekmahallesi.org.tr`, doğrudan telefon bloğu ve telefon/mesajlaşma öğeleri devre dışı); `contact.phoneEnabled === true` yapıldığında 3 eşit ağırlıklı mesajlaşma kartı — **WhatsApp** yeşil (`--contact-wa*`), **Telegram** gök-mavi (`--contact-tg*`), **Signal** kobalt-mavi (`--contact-sig*`) yerel inline SVG ikonlarla ve varsayılan `+90 500 000 00 00` numarasıyla üretilir; altında koşullu rehber/gizlilik blokları yer alır. |
 | **Kamusal Dosyalar (`kamusal-dosyalar.html`)** | Giriş açıklaması `"Doğrulanabilir veri göstergeleri, açık gerekçeler ve tarihli gelişme günlükleriyle Karapürçek Mahallesi dosyaları"` (`geo.placeName` dinamik); referans `<dosya-slug>.html` `.toc-rail` ("Dosya Masası") görsel diliyle uyumlu, önizlemesiz başlık-odaklı eşikli dikey öncelikli çoklu sütun arşivi (`.dossier-title-list` + `DOSSIER_COLUMN_ITEM_THRESHOLD = 5`: mobilde `<640px` 1 sütun; görünür öğe `1..5` iken yatay dağılmayı önlemek için `1` sütun, `6..10` iken `2` sütun, `11+` iken `>=960px` `3` sütun — `--dossier-cols-md`/`--dossier-cols-lg` ile tüm `:has()` süzgeç bileşimlerinde dinamik güncellenir; `column-fill: balance`, `break-inside: avoid`, `overflow-x: clip`, `column-span: all` boş durumlar); kompakt masa satırı/kartı (`.dossier-title-item`), solunda saf CSS `:hover`/`:focus-within`/`:focus-visible` WCAG kontrastlı parlama/glow efektli sıfır-JS doğal sayı sıra numarası (`.dossier-order-badge`: `1`, `2`…), kademeli ve GPU-dostu saf CSS giriş yerleşim animasyonu (`@keyframes kpmDossierDeskSettle`, `~0.50s–0.88s`, `prefers-reduced-motion` uyumlu) ile tek kelimelik kategori ve durum tonu CSS3 `:has()` süzgeci (`Dosya Masası` `.directory-icon-badge` ve okuma odası `.toc-num` da `1`, `2`… kullanır; `KPM-*` gösterilmez). |
-| **Hakkında (`hakkinda.html`)** | Breadcrumb yok; taşmasız `assets/og-card.svg` kimlik figürü (`aspect-ratio: 1200 / 630`, `loading="lazy"`, `SIFIR-JS` rozetsiz, `<figcaption>` + `ImageObject`), 3 ilke kartı (`"İlkeler"`), Zero-JS `"Sitenin Kaynak Kodu"` GitHub kartı ve yalnızca `ecosystemEnabled === true` (varsayılan `false`) iken `"Bağlantılı Ekosistem"`. |
+| **Hakkında (`hakkinda.html`)** | Breadcrumb yok; taşmasız `assets/og-card.svg` kimlik figürü (`aspect-ratio: 1200 / 630`, `loading="lazy"`, `SIFIR-JS` rozetsiz, `<figcaption>` + `ImageObject`), 3 ilke kartı (`"İlkeler"`), Zero-JS `"Sitenin Kaynak Kodu"` GitHub kartı ve yalnızca `about.relatedSites.enabled === true` ve/veya `about.personalBio.enabled === true` (her ikisi de varsayılan `false`) iken yalnızca aktif kart(lar)la üretilen `"Bağlantılı Ekosistem"` (0 aktifte bölüm/başlık hiç basılmaz; 1 aktifte `.ecosystem-grid.is-single` tek sütun tam genişlik; 2 aktifte `>=740px` 2 sütun; `Organization` `sameAs` Microdata da yalnız aktif sitelerin URL'lerini taşır). |
 
 ### 6.3. Saf HTML5 + CSS3 Etkileşim Mekanizmaları (Zero-JS)
 

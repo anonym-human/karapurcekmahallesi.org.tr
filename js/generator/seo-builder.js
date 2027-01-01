@@ -625,13 +625,14 @@ window.KarapurcekStudio.registerModule('generator/seo-builder', function (KS) {
     const orgFallback = `${geo.fullPlaceLabel} kent sorunlarını doğrulanabilir veriler ve kamusal hesap verebilirlik ilkesiyle izleyen açık kaynaklı yurttaş platformu.`;
     const orgDesc = selectCompleteSeoDescription(site.seoDescription, [site.heroLead, seoMeta && seoMeta.description], orgFallback, 220);
 
-    const showEcosystem = about.ecosystemEnabled === true;
     const sameAsUrls = [];
-    if (showEcosystem) {
-      const relUrl = sanitizeExternalUrl(about.relatedSites && about.relatedSites.url, '');
-      const bioUrl = sanitizeExternalUrl(about.personalBio && about.personalBio.url, '');
+    if (about.relatedSites && about.relatedSites.enabled === true) {
+      const relUrl = sanitizeExternalUrl(about.relatedSites.url, '');
       if (relUrl) sameAsUrls.push(relUrl);
-      if (bioUrl) sameAsUrls.push(bioUrl);
+    }
+    if (about.personalBio && about.personalBio.enabled === true) {
+      const bioUrl = sanitizeExternalUrl(about.personalBio.url, '');
+      if (bioUrl && sameAsUrls.indexOf(bioUrl) === -1) sameAsUrls.push(bioUrl);
     }
     const repoUrl = sanitizePublicRepoUrl(about.sourceCode && about.sourceCode.repoUrl, '');
     if (repoUrl && sameAsUrls.indexOf(repoUrl) === -1) {

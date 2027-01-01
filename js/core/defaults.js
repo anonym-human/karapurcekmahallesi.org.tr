@@ -196,7 +196,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
    * (b) Uygulanan Çözüm: `site.title` kesin olarak `Karapürçek Mahallesi` yapıldı, Ankara/Altındağ/Karapürçek misyonu ve 6 değer çerçevesi metinlere işlendi, dosyalara kalıcı takip alanları eklendi ve `activities[]` şeması kuruldu (`V6.0.0`). */
   const DEFAULT_STATE = {
     __editorMeta: {
-      version: 'V9.34.6',
+      version: 'V9.35.0',
       savedAt: 0,
       revision: 0,
       activeTab: 'tab-dossiers',
@@ -757,14 +757,15 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         buttonLabel: 'GitHub Deposunu İncele',
         repoUrl: 'https://github.com/anonym-human/karapurcekmahallesi.org.tr'
       },
-      ecosystemEnabled: false,
       relatedSites: {
+        enabled: false,
         blockTitle: 'İlişkili Diğer Siteler',
         label: 'sosyalliberal.org.tr',
         url: 'https://sosyalliberal.org.tr',
         description: 'Demokratik hukuk devleti, şeffaf ve hesap verebilir kamu yönetimi, fırsat eşitliği ve özgürlükçü sosyal liberal değerler ekseninde yayın yapan ilişkili düşünce ve kamusal tartışma platformu.'
       },
       personalBio: {
+        enabled: false,
         blockTitle: 'Hazırlayan Hakkında',
         label: 'salihberatyercel.info.tr',
         url: 'https://salihberatyercel.info.tr',

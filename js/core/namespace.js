@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.34.6)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.35.0)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.34.5 | Aktif Sürüm: V9.34.6
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.34.6 | Aktif Sürüm: V9.35.0
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -378,9 +378,14 @@
    * açılması/görünür alana kaydırılması/odaklanması (`expandedReadyPetitionId`), hazır dilekçe
    * yukarı/aşağı sıralama (`moveReadyPetitionDraft`), canlı başlık/slug DOM senkronizasyonu ve
    * isteğe bağlı alt sayfa SEO alanları eklendi (`V9.33.0`). */
+  /* [V9.34.6 -> V9.35.0] Hakkında sayfasındaki harici bağlantılar (`sosyalliberal.org.tr` ve
+   * `salihberatyercel.info.tr`) tekil `about.ecosystemEnabled` kilidinden ayrılarak bağımsız
+   * `about.relatedSites.enabled` ve `about.personalBio.enabled` (varsayılan `false`) anahtarlarına
+   * geçirildi; 4 kombinasyonlu önizleme/statik çıktı, tekil kart `.ecosystem-grid.is-single` düzeni
+   * ve bağımsız Microdata `sameAs` üretimi eklendi (`V9.35.0`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.34.6',
+    EDITOR_VERSION: 'V9.35.0',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',

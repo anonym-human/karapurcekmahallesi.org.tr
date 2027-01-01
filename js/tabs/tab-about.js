@@ -1,8 +1,9 @@
 /**
  * @fileoverview Sol paneldeki "Hakkında" (`tab-about`) sekmesinin form arayüzünü üretir.
- * Bağımsız `hakkinda.html` sayfasında yer alan zorunlu "İlişkili Diğer Siteler"
- * (`https://sosyalliberal.org.tr`) ve "Hazırlayan Hakkında" (`https://salihberatyercel.info.tr`)
- * alt blokları ile isteğe bağlı SEO meta alanlarını yönetir.
+ * Bağımsız `hakkinda.html` sayfasında yer alan isteğe bağlı ve birbirinden bağımsız
+ * yönetilebilen "İlişkili Diğer Siteler" (`https://sosyalliberal.org.tr`) ve
+ * "Hazırlayan Hakkında" (`https://salihberatyercel.info.tr`) harici site bağlantı
+ * blokları ile isteğe bağlı SEO meta alanlarını yönetir.
  */
 window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
   'use strict';
@@ -77,24 +78,32 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
   }
 
   /**
-   * `hakkimda.html` sayfasındaki "Bağlantılı Ekosistem" bölümünü tek bir anahtarla
-   * etkinleştirip devre dışı bırakır; kayıtlı alt blok verilerini kaybetmeden
-   * canlı önizlemeyi ve statik site çıktısını günceller.
+   * `hakkinda.html` sayfasındaki iki harici site bağlantısından (`relatedSites` veya
+   * `personalBio`) yalnızca seçilenini bağımsız olarak etkinleştirip devre dışı bırakır;
+   * diğer sitenin durumunu etkilemeden ve kayıtlı verileri koruyarak canlı önizleme ile
+   * statik site çıktısını günceller.
+   * @param {'relatedSites'|'personalBio'} blockKey - Bağımsız harici site bloğu anahtarı
    */
-  function toggleEcosystemSection() {
+  function toggleAboutExternalSite(blockKey) {
+    if (blockKey !== 'relatedSites' && blockKey !== 'personalBio') return;
     if (!KS.state.about || typeof KS.state.about !== 'object' || Array.isArray(KS.state.about)) {
       KS.state.about = JSON.parse(JSON.stringify(KS.assets.DEFAULT_STATE.about));
     }
-    const nextEnabled = KS.state.about.ecosystemEnabled !== true;
-    KS.state.about.ecosystemEnabled = nextEnabled;
+    if (!KS.state.about[blockKey] || typeof KS.state.about[blockKey] !== 'object' || Array.isArray(KS.state.about[blockKey])) {
+      KS.state.about[blockKey] = JSON.parse(JSON.stringify(KS.assets.DEFAULT_STATE.about[blockKey]));
+    }
+    const block = KS.state.about[blockKey];
+    const nextEnabled = block.enabled !== true;
+    block.enabled = nextEnabled;
     KS.api.persistState(true);
     KS.api.renderTabContent();
     KS.api.updateLivePreview();
     if (KS.utils && typeof KS.utils.showToast === 'function') {
+      const siteLabel = String(block.label || (blockKey === 'relatedSites' ? 'sosyalliberal.org.tr' : 'salihberatyercel.info.tr')).trim();
       KS.utils.showToast(
         nextEnabled
-          ? '"Bağlantılı Ekosistem" bölümü etkinleştirildi.'
-          : '"Bağlantılı Ekosistem" bölümü devre dışı bırakıldı.'
+          ? `"${siteLabel}" bağlantısı etkinleştirildi.`
+          : `"${siteLabel}" bağlantısı devre dışı bırakıldı.`
       );
     }
   }
@@ -112,9 +121,12 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
     const defSource = (KS.assets.DEFAULT_STATE.about && KS.assets.DEFAULT_STATE.about.sourceCode) || {};
     const srcCode = (about && typeof about.sourceCode === 'object' && about.sourceCode) ? about.sourceCode : defSource;
     const srcUrlValid = !String(srcCode.repoUrl || '').trim() || Boolean(sanitizePublicRepoUrl(srcCode.repoUrl, ''));
-    const ecosystemEnabled = about.ecosystemEnabled === true;
     const rel = about.relatedSites || {};
     const bio = about.personalBio || {};
+    const relEnabled = rel.enabled === true;
+    const bioEnabled = bio.enabled === true;
+    const relDisplayLabel = String(rel.label || 'sosyalliberal.org.tr').trim() || 'sosyalliberal.org.tr';
+    const bioDisplayLabel = String(bio.label || 'salihberatyercel.info.tr').trim() || 'salihberatyercel.info.tr';
     const relValid = !String(rel.url || '').trim() || Boolean(sanitizeExternalUrl(rel.url, ''));
     const bioValid = !String(bio.url || '').trim() || Boolean(sanitizeExternalUrl(bio.url, ''));
 
@@ -176,20 +188,20 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
       <div class="card-box ecosystem-toggle-card">
         <div class="ecosystem-toggle-row">
           <div class="ecosystem-toggle-copy">
-            <strong id="ecosystemToggleLabel">"Bağlantılı Ekosistem" Bölümü</strong>
-            <span>${ecosystemEnabled ? 'Etkin — hakkinda.html sayfasında, önizlemede ve Microdata çıktısında yer alır.' : 'Devre dışı — statik site çıktısından ve önizlemeden tamamen hariç tutulur; kayıtlı bilgileriniz korunur.'}</span>
+            <strong id="relatedSitesToggleLabel">${escapeHtml(relDisplayLabel)} Bağlantısı (İlişkili Diğer Siteler)</strong>
+            <span>${relEnabled ? 'Etkin — hakkinda.html sayfasında, önizlemede ve Microdata çıktısında yer alır.' : 'Devre dışı — statik site çıktısından ve önizlemeden hariç tutulur; kayıtlı bilgileriniz korunur.'}</span>
           </div>
-          <button type="button" role="switch" aria-checked="${ecosystemEnabled ? 'true' : 'false'}" aria-labelledby="ecosystemToggleLabel" id="ecosystemToggleBtn" class="studio-switch-btn${ecosystemEnabled ? ' is-on' : ''}" onclick="toggleEcosystemSection()">
+          <button type="button" role="switch" aria-checked="${relEnabled ? 'true' : 'false'}" aria-labelledby="relatedSitesToggleLabel" id="relatedSitesToggleBtn" data-about-site-block="relatedSites" class="studio-switch-btn${relEnabled ? ' is-on' : ''}" onclick="toggleAboutExternalSite(this.dataset.aboutSiteBlock)">
             <span class="studio-switch-track" aria-hidden="true"><span class="studio-switch-thumb"></span></span>
-            <span class="studio-switch-text">${ecosystemEnabled ? 'Etkin' : 'Devre Dışı'}</span>
+            <span class="studio-switch-text">${relEnabled ? 'Etkin' : 'Devre Dışı'}</span>
           </button>
         </div>
       </div>
 
-      <fieldset class="ecosystem-fieldset${ecosystemEnabled ? '' : ' is-disabled'}"${ecosystemEnabled ? '' : ' disabled'}>
+      <fieldset class="ecosystem-fieldset${relEnabled ? '' : ' is-disabled'}"${relEnabled ? '' : ' disabled'}>
       <div class="card-box">
         <div class="card-box-header">
-          <span>1. Alt Blok: İlişkili Diğer Siteler</span>
+          <span>1. Harici Site: İlişkili Diğer Siteler (${escapeHtml(relDisplayLabel)})</span>
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -211,10 +223,25 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
           <textarea id="relDescInput" class="form-textarea" oninput="updateState('about.relatedSites.description', this.value)">${escapeHtml(rel.description)}</textarea>
         </div>
       </div>
+      </fieldset>
 
+      <div class="card-box ecosystem-toggle-card">
+        <div class="ecosystem-toggle-row">
+          <div class="ecosystem-toggle-copy">
+            <strong id="personalBioToggleLabel">${escapeHtml(bioDisplayLabel)} Bağlantısı (Hazırlayan Hakkında)</strong>
+            <span>${bioEnabled ? 'Etkin — hakkinda.html sayfasında, önizlemede ve Microdata çıktısında yer alır.' : 'Devre dışı — statik site çıktısından ve önizlemeden hariç tutulur; kayıtlı bilgileriniz korunur.'}</span>
+          </div>
+          <button type="button" role="switch" aria-checked="${bioEnabled ? 'true' : 'false'}" aria-labelledby="personalBioToggleLabel" id="personalBioToggleBtn" data-about-site-block="personalBio" class="studio-switch-btn${bioEnabled ? ' is-on' : ''}" onclick="toggleAboutExternalSite(this.dataset.aboutSiteBlock)">
+            <span class="studio-switch-track" aria-hidden="true"><span class="studio-switch-thumb"></span></span>
+            <span class="studio-switch-text">${bioEnabled ? 'Etkin' : 'Devre Dışı'}</span>
+          </button>
+        </div>
+      </div>
+
+      <fieldset class="ecosystem-fieldset${bioEnabled ? '' : ' is-disabled'}"${bioEnabled ? '' : ' disabled'}>
       <div class="card-box">
         <div class="card-box-header">
-          <span>2. Alt Blok: Hazırlayan Hakkında</span>
+          <span>2. Harici Site: Hazırlayan Hakkında (${escapeHtml(bioDisplayLabel)})</span>
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -241,5 +268,5 @@ window.KarapurcekStudio.registerModule('tabs/tab-about', function (KS) {
   }
 
   KS.tabs['tab-about'] = renderAboutTab;
-  KS.exportGlobals({ updateAboutLinkUrl, updateSourceCodeRepoUrl, toggleEcosystemSection });
+  KS.exportGlobals({ updateAboutLinkUrl, updateSourceCodeRepoUrl, toggleAboutExternalSite });
 });

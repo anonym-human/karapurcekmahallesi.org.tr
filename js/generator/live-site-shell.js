@@ -1958,6 +1958,7 @@ ${filterCss}
 }
 @media (min-width: 740px) {
   .ecosystem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ecosystem-grid.is-single { grid-template-columns: minmax(0, 1fr); }
 }
 .ecosystem-item {
   background: var(--bg-page);
@@ -1993,6 +1994,9 @@ ${filterCss}
   max-width: 54ch;
   overflow-wrap: anywhere;
 }
+.ecosystem-grid.is-single .ecosystem-desc {
+  max-width: 64ch;
+}
 .ecosystem-action {
   margin-top: auto;
   padding-top: 10px;
@@ -2018,6 +2022,10 @@ ${filterCss}
   background: var(--accent-primary-hover);
   border-color: var(--accent-primary-hover);
   text-decoration: none;
+}
+.about-ext-link:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 .ext-arrow {
   display: inline-block;
