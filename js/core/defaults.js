@@ -35,7 +35,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
   ];
 
   const ACTIVITY_TYPE_OPTIONS = [
-    { value: 'petition', label: 'Ortak Dilekçe Başvurusu (4 Hazır Dilekçe Alt Sayfalı)' },
+    { value: 'petition', label: 'Ortak Dilekçe Başvurusu (Çoklu Hazır Dilekçe Alt Sayfalı)' },
     { value: 'bus-observations', label: 'Otobüs Saha Gözlemleri (CSV/TSV Arşivli)' },
     { value: 'standard', label: 'Standart Yerel Yurttaş Aktivitesi' }
   ];
@@ -196,7 +196,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
    * (b) Uygulanan Çözüm: `site.title` kesin olarak `Karapürçek Mahallesi` yapıldı, Ankara/Altındağ/Karapürçek misyonu ve 6 değer çerçevesi metinlere işlendi, dosyalara kalıcı takip alanları eklendi ve `activities[]` şeması kuruldu (`V6.0.0`). */
   const DEFAULT_STATE = {
     __editorMeta: {
-      version: 'V9.32.2',
+      version: 'V9.33.0',
       savedAt: 0,
       revision: 0,
       activeTab: 'tab-dossiers',

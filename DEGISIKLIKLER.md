@@ -509,3 +509,12 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
   Editörden tek tık otomatik yayın ile 3 dosya güncellendi (+1 eklendi, ~2 güncellendi, -0 silindi).
   Öne çıkan değişiklikler: Eklendi: EGO, 308'in Kalkışlarını Azalttı! (ego-308-in-kalkislarini-azaltti.html); Sayfa: Mahalle Haberleri (haberler.html).
 <!-- KPM-ENTRY-END id="CHG-000056" -->
+
+<!-- KPM-ENTRY-START id="CHG-000057" seq="57" version="V9.33.0" timestamp="2027-01-01T12:48:58Z" kind="FEATURE" author="Yapay Zeka Ajanı" -->
+## [CHG-000057] V9.33.0 — 2027-01-01T12:48:58Z (FEATURE)
+- **Özet:** Ortak Dilekçe Başvurusu sayfasına tek tuşla yeni hazır dilekçe ekleme özelliği eklendi
+- **Yazar:** Yapay Zeka Ajanı
+- **Etkilenen Dosyalar:** `Editör.html`, `css/components.css`, `js/core/namespace.js`, `js/core/defaults.js`, `js/tabs/tab-activities.js`, `contract.md`, `DEGISIKLIKLER.md`
+- **Açıklama:**
+  Etkinlikler sekmesindeki Ortak Dilekçe Başvurusu kart özet satırına, düzenleme paneli üstüne ve hazır dilekçe listesinin üst/altına tek tuşla erişilebilir + Yeni Dilekçe Ekle eylemi eklendi. Kampanyalar arası çakışmasız kimlik/slug ve Karapürçek Mahallesi bağlamlı varsayılan üreten createReadyPetitionDraft veri fabrikası, yeni eklenen hazır dilekçenin otomatik açılması/görünür alana kaydırılması/odaklanması (KS.ui.expandedReadyPetitionId), #hazir-dilekceler canlı önizleme senkronizasyonu, yukarı/aşağı sıralama (moveReadyPetitionDraft), canlı başlık/slug DOM güncellemesi ve alt sayfa isteğe bağlı SEO alanları uygulandı; 4 SSoT sürüm çapası ve contract.md V9.33.0 ile eşitlendi.
+<!-- KPM-ENTRY-END id="CHG-000057" -->

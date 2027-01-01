@@ -1,7 +1,7 @@
 /* =========================================================================
- * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.32.2)
+ * YAPAY ZEKA AJANLARI İÇİN YÜKSEK ÖNCELİKLİ SİSTEM YÖNERGESİ (V9.33.0)
  * - Editördeki tüm yorumlara yüksek öncelik verin; yorumları asla silmeyin.
- * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.32.1 | Aktif Sürüm: V9.32.2
+ * - Başlangıç Sürümü: V1.0.0 | Önceki Sürüm: V9.32.2 | Aktif Sürüm: V9.33.0
  *   (Basit düzeltme: V1.0.X | Orta güncelleme: V1.X.0 | Devasa güncelleme: VX.0.0)
  * - Hata tespiti ve düzeltmelerinde ilgili kodun üzerine geçmişe yönelik yorum
  *   ekleyerek [TESPİT EDİLEN SÜRÜM] ve [DÜZELTİLEN SÜRÜM] bilgisini belirtin.
@@ -372,9 +372,15 @@
   /* [V9.32.0 -> V9.32.1] Hazır dilekçe alt sayfalarındaki `.petition-copy-guide` metni
    * "Bu kutudaki dilekçe metninin tamamını hızlıca almak için tarayıcınızın yerel Tümünü Seç özelliğini kullanın."
    * olarak sadeleştirildi (`V9.32.1`). */
+  /* [V9.32.2 -> V9.33.0] Etkinlikler sekmesindeki Ortak Dilekçe Başvurusu sayfalarına
+   * tek tuşla yeni hazır dilekçe ekleme (`+ Yeni Dilekçe Ekle` hızlı/üst/alt eylem tuşları),
+   * çakışmasız veri fabrikası (`createReadyPetitionDraft`), yeni eklenen dilekçenin otomatik
+   * açılması/görünür alana kaydırılması/odaklanması (`expandedReadyPetitionId`), hazır dilekçe
+   * yukarı/aşağı sıralama (`moveReadyPetitionDraft`), canlı başlık/slug DOM senkronizasyonu ve
+   * isteğe bağlı alt sayfa SEO alanları eklendi (`V9.33.0`). */
   // Aktif editör sürümü ve tarayıcı kalıcılık sabitleri
   KS.config = {
-    EDITOR_VERSION: 'V9.32.2',
+    EDITOR_VERSION: 'V9.33.0',
     NEWS_SUMMARY_MAX_LENGTH: 300,
     PETITION_CIMER_CHAR_LIMIT: 3000,
     STORAGE_KEY: 'karapurcek_mahallesi_cms_v1',
@@ -396,6 +402,7 @@
     currentViewport: 'desktop',
     expandedDossierId: null,
     expandedActivityId: null,
+    expandedReadyPetitionId: null,
     expandedNewsId: null,
     pendingConfirmCallback: null,
     publishMode: 'release',

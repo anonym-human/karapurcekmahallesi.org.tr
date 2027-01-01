@@ -220,13 +220,13 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
       location: 'Karapürçek Mahallesi, Altındağ / Ankara',
       status: 'Düzenli Çağrı',
       summary: actType === 'petition'
-        ? 'Karapürçek Mahallesi kent sorununa yönelik 4 ayrı hazır dilekçe alt sayfası ve resmi kurum başvuru yönlendirmesi.'
+        ? 'Karapürçek Mahallesi kent sorununa yönelik kopyalanabilir hazır dilekçe alt sayfaları ve resmî kurum başvuru yönlendirmesi.'
         : 'Karapürçek Mahallesi kent sorununun çözümü için açık katılımlı yurttaş çalışması ve kamusal takip adımları.',
       purpose: actType === 'petition'
         ? 'Karapürçek Mahallesi sakinlerinin taleplerini Anayasa madde 74 ve 3071 sayılı Dilekçe Hakkının Kullanılmasına Dair Kanun çerçevesinde doğrudan yetkili kurumlara iletmesini kolaylaştırmak.'
         : 'Mahalle sakinlerinin ortak kent sorununa ilişkin doğrulanabilir veri ve kurumsal başvuru adımlarını ortaklaştırması.',
       actionSteps: actType === 'petition'
-        ? '- **Kişiselleştirme Kuralı:** Başvurunuzu göndermeden önce hazır dilekçedeki köşeli parantezli alanlara kendi durak, saat veya mahalle deneyiminizi 1–2 cümleyle ekleyin.\n- **Ayrı Başvuru Stratejisi:** Aşağıdaki 4 hazır dilekçeden her birini ayrı başvuru numarasıyla kayda geçirin ve takip numaranızı saklayın.'
+        ? '- **Kişiselleştirme Kuralı:** Başvurunuzu göndermeden önce hazır dilekçedeki köşeli parantezli alanlara kendi durak, saat veya mahalle deneyiminizi 1–2 cümleyle ekleyin.\n- **Ayrı Başvuru Stratejisi:** Aşağıdaki hazır dilekçelerden her birini ayrı başvuru numarasıyla kayda geçirin ve takip numaranızı saklayın.'
         : '- İlgili kent dosyasındaki verileri inceleyin.\n- Kendi gözleminizi veya bireysel başvurunuzu kayda geçirin.',
       participationInfo: 'Tüm Karapürçek Mahallesi sakinlerinin ücretsiz ve açık katılımına uygundur.',
       relatedDossierSlug: '',
@@ -248,7 +248,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
     KS.api.renderTabContent();
     KS.api.updateLivePreview();
     showToast(actType === 'petition'
-      ? 'Yeni ortak dilekçe başvurusu (4 hazır dilekçe alt sayfasıyla) eklendi.'
+      ? 'Yeni ortak dilekçe başvurusu (hazır dilekçe alt sayfalarıyla) eklendi.'
       : 'Yeni yerel yurttaş aktivitesi eklendi.');
   }
 
@@ -538,45 +538,194 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
     return act.petition.readyPetitions;
   }
 
-  function addReadyPetitionDraft(activityId) {
-    const act = findActivityById(activityId);
-    if (!act) return;
-    const list = ensureReadyPetitionsArray(act);
-    const nextNum = list.length + 1;
-    const newId = createUniqueId('dilekce-', list);
-    const slug = ensureUniqueSlug(`hazir-dilekce-${nextNum}`, `hazir-dilekce-${nextNum}`, list, newId);
-    list.push({
+  /**
+   * Tüm ortak dilekçe aktivitelerindeki hazır dilekçeleri toplayarak
+   * kimlik (`id`) ve dosya adı (`slug`) çakışmalarını kampanyalar arası engeller.
+   * @returns {Array<Object>} Tüm mevcut hazır dilekçe kayıtları
+   */
+  function collectAllReadyPetitions() {
+    const out = [];
+    const activities = Array.isArray(KS.state && KS.state.activities) ? KS.state.activities : [];
+    activities.forEach(item => {
+      if (!item || !item.petition || !Array.isArray(item.petition.readyPetitions)) return;
+      item.petition.readyPetitions.forEach(draft => {
+        if (draft && typeof draft === 'object') out.push(draft);
+      });
+    });
+    return out;
+  }
+
+  /**
+   * Kampanyadaki mevcut hazır dilekçelerde en sık kullanılan muhatap kurumu belirler.
+   * @param {Array<Object>} list - Mevcut hazır dilekçeler
+   * @returns {string} Varsayılan muhatap kurum adı
+   */
+  function resolveDominantTargetInstitution(list) {
+    const counts = new Map();
+    let bestName = '';
+    let bestCount = 0;
+    (Array.isArray(list) ? list : []).forEach(entry => {
+      const name = String((entry && entry.targetInstitution) || '').trim();
+      if (!name) return;
+      const next = (counts.get(name) || 0) + 1;
+      counts.set(name, next);
+      if (next > bestCount) {
+        bestName = name;
+        bestCount = next;
+      }
+    });
+    return bestName || 'EGO Genel Müdürlüğü / Başkent 153 / CİMER';
+  }
+
+  /**
+   * Mevcut hazır dilekçe şemasına %100 uyumlu, çakışmasız kimlik/slug ve
+   * Karapürçek Mahallesi yurttaş başvurusu bağlamına uygun yeni dilekçe nesnesi üretir.
+   * @param {Object} act - Ebeveyn ortak dilekçe aktivitesi
+   * @param {Array<Object>} list - Mevcut hazır dilekçeler dizisi
+   * @returns {Object} Yeni hazır dilekçe nesnesi
+   */
+  function createReadyPetitionDraft(act, list) {
+    const safeList = Array.isArray(list) ? list : [];
+    const nextNum = safeList.length + 1;
+    const allReady = collectAllReadyPetitions();
+    const newId = createUniqueId('dilekce-', allReady);
+    const slugSeed = `hazir-dilekce-${nextNum}`;
+    const slug = ensureUniqueSlug(slugSeed, slugSeed, allReady, newId);
+    const targetInstitution = resolveDominantTargetInstitution(safeList);
+    const site = (KS.state && KS.state.site) || {};
+    const placeName = String(site.geoPlaceName || 'Karapürçek Mahallesi').trim() || 'Karapürçek Mahallesi';
+    const district = String(site.geoDistrict || 'Altındağ').trim() || 'Altındağ';
+    const city = String(site.geoCity || 'Ankara').trim() || 'Ankara';
+    const campaignTitle = String((act && act.title) || 'Ortak Dilekçe Başvurusu').trim();
+    const headerInstitution = targetInstitution
+      ? `${targetInstitution.toLocaleUpperCase('tr-TR')}NE`
+      : '[İLGİLİ KURUM ADINA]';
+
+    return {
       id: newId,
       slug,
       badge: `Dilekçe ${nextNum}`,
-      title: `Hazır Dilekçe ${nextNum} — Karapürçek Talebi`,
-      summary: 'Karapürçek Mahallesi sakinleri için kopyalanabilir bireysel başvuru dilekçesi.',
-      targetInstitution: 'EGO Genel Müdürlüğü / Başkent 153 / CİMER',
-      draftTitle: `Hazır Dilekçe ${nextNum} Taslağı`,
+      title: `Hazır Dilekçe ${nextNum} — ${placeName} Yeni Talep`,
+      summary: `${placeName} sakinlerinin ${campaignTitle} kapsamındaki doğrulanabilir kamu hizmeti ve iyileştirme talebi için kopyalanabilir bireysel başvuru dilekçesi.`,
+      targetInstitution,
+      draftTitle: `Hazır Dilekçe ${nextNum} — ${campaignTitle}`,
       draftBody: [
-        '[İLGİLİ KURUM ADINA]',
+        headerInstitution,
         '',
         'Tarih: [GG.AA.YYYY]',
-        'Konu: Ankara İli, Altındağ İlçesi, Karapürçek Mahallesi Kamu Hizmeti Talebi',
+        `Konu: ${city} İli, ${district} İlçesi, ${placeName} — ${campaignTitle} Kapsamında İyileştirme Talebi`,
         '',
-        'TÜİK 2025 verilerine göre 85.305 kişilik nüfusuyla Ankara’nın en kalabalık mahallesi konumundaki Altındağ ilçesi Karapürçek Mahallesi sakinlerinden biriyim.',
+        `${city} ili ${district} ilçesi ${placeName} sakinlerinden biriyim. Mahallemizde günlük yaşamı doğrudan etkileyen bu konuda doğrulanabilir ve kalıcı bir iyileştirme yapılmasına ihtiyaç bulunmaktadır.`,
         '',
-        '[OPSİYONEL KİŞİSEL DENEYİM: Kendi durak, saat veya mahalle deneyiminizi 1–2 cümleyle ekleyin.]',
+        '[OPSİYONEL KİŞİSEL DENEYİM: Bindiğiniz durak, saat aralığı veya mahallede yaşadığınız somut durumu 1–2 cümleyle ekleyin.]',
         '',
-        'Anayasa’nın 74. maddesi ve 3071 sayılı Dilekçe Hakkının Kullanılmasına Dair Kanun çerçevesinde gereğinin yapılmasını ve tarafıma bilgi verilmesini arz ve talep ederim.',
+        'Anayasa’nın 74. maddesi, 3071 sayılı Dilekçe Hakkının Kullanılmasına Dair Kanun ve 4982 sayılı Bilgi Edinme Hakkı Kanunu çerçevesinde; gerekli teknik değerlendirmenin yapılmasını, somut çözüm takviminin belirlenmesini ve tarafıma yazılı veya elektronik ortamda bilgi verilmesini arz ve talep ederim.',
         '',
         'Ad Soyad: [Adınız Soyadınız]',
-        'Adres: Karapürçek Mahallesi, [Sokak / Cadde / Kapı No], Altındağ / Ankara',
-        'İletişim: [İletişim Bilginiz]'
+        `Adres: ${placeName}, [Sokak / Cadde / Kapı No], ${district} / ${city}`,
+        'İletişim (Telefon / E-posta): [İletişim Bilginiz]'
       ].join('\n'),
       seoTitle: '',
       seoDescription: ''
-    });
+    };
+  }
+
+  /**
+   * Hazır dilekçe kartının `<details>` açık/kapalı durumunu `KS.ui.expandedReadyPetitionId`
+   * üzerinde eşitler; böylece yeniden çizimlerde kullanıcının çalıştığı kart açık kalır.
+   * @param {string} draftId - Hazır dilekçe kimliği
+   * @param {boolean} isOpen - Güncel açık durumu
+   */
+  function toggleReadyPetitionOpen(draftId, isOpen) {
+    const cleanId = String(draftId || '');
+    if (!cleanId) return;
+    if (isOpen) {
+      KS.ui.expandedReadyPetitionId = cleanId;
+    } else if (KS.ui.expandedReadyPetitionId === cleanId) {
+      KS.ui.expandedReadyPetitionId = '__none__';
+    }
+  }
+
+  /**
+   * Ortak Dilekçe Başvurusu aktivitesine tek tuşla yeni hazır dilekçe ekler,
+   * kampanyayı ve yeni dilekçe kartını otomatik açar, görünür alana kaydırır,
+   * başlık alanına odaklanır ve canlı önizlemeyi anında senkronize eder.
+   * @param {string} activityId - Ortak dilekçe aktivite kimliği
+   */
+  function addReadyPetitionDraft(activityId) {
+    const act = findActivityById(activityId);
+    if (!act || act.activityType !== 'petition') return;
+    const list = ensureReadyPetitionsArray(act);
+    const created = createReadyPetitionDraft(act, list);
+    list.push(created);
+    const nextNum = list.length;
+
     act.updatedAt = getIsoDateString(new Date());
+    KS.ui.expandedActivityId = act.id;
+    KS.ui.expandedReadyPetitionId = created.id;
+
+    if (act.suspended !== true) {
+      const cleanActSlug = ensureUniqueSlug(act.slug, act.title, KS.state.activities, act.id);
+      if (cleanActSlug !== act.slug) act.slug = cleanActSlug;
+      const activityPageId = 'activity:' + act.slug;
+      if (isValidPreviewPage(activityPageId)) {
+        KS.ui.currentPreviewPage = activityPageId;
+        KS.ui.currentPreviewAnchor = 'hazir-dilekceler';
+      }
+    }
+
     KS.api.persistState(true);
     KS.api.renderTabContent();
     KS.api.updateLivePreview();
-    showToast(`Hazır dilekçe alt sayfası eklendi (${slug}.html).`);
+
+    const focusNewCard = function () {
+      const rowEl = findReadyPetitionRowEl(created.id);
+      if (!rowEl) return;
+      rowEl.open = true;
+      try {
+        rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (e) {}
+      const titleInput = rowEl.querySelector('.ready-petition-title-input');
+      if (titleInput && typeof titleInput.focus === 'function') {
+        try {
+          titleInput.focus({ preventScroll: true });
+          if (typeof titleInput.select === 'function') titleInput.select();
+        } catch (e) {}
+      }
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(focusNewCard);
+    } else {
+      focusNewCard();
+    }
+
+    showToast(`${nextNum}. hazır dilekçe eklendi (${created.slug}.html).`);
+  }
+
+  /**
+   * Ortak dilekçe içindeki bir hazır dilekçeyi kimlik ve verisini bozmadan
+   * yukarı (`delta < 0`) veya aşağı (`delta > 0`) taşır.
+   * @param {string} activityId - Aktivite kimliği
+   * @param {string} draftId - Taşınacak hazır dilekçe kimliği
+   * @param {number} delta - Hareket yönü (`-1` veya `1`)
+   */
+  function moveReadyPetitionDraft(activityId, draftId, delta) {
+    const act = findActivityById(activityId);
+    if (!act || !act.petition || !Array.isArray(act.petition.readyPetitions)) return;
+    const list = act.petition.readyPetitions;
+    if (list.length < 2) return;
+    const idx = list.findIndex(entry => entry && entry.id === draftId);
+    if (idx === -1) return;
+    const nextIdx = idx + (delta < 0 ? -1 : 1);
+    if (nextIdx < 0 || nextIdx >= list.length) return;
+    const [moved] = list.splice(idx, 1);
+    list.splice(nextIdx, 0, moved);
+    act.updatedAt = getIsoDateString(new Date());
+    KS.ui.expandedReadyPetitionId = draftId;
+    KS.api.persistState(true);
+    KS.api.renderTabContent();
+    KS.api.updateLivePreview();
+    showToast(`Hazır dilekçe sırası güncellendi (#${idx + 1} → #${nextIdx + 1}).`);
   }
 
   function getReadyPetitionCharCounterMeta(rawDraftBody) {
@@ -653,6 +802,23 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
     if (fieldKey === 'draftBody') {
       refreshReadyPetitionCharCounterDom(draftId, val);
       refreshPetitionChannelsSummaryBadge(act);
+    } else if (fieldKey === 'title' || fieldKey === 'slug') {
+      const rowEl = findReadyPetitionRowEl(draftId);
+      if (rowEl) {
+        if (fieldKey === 'title') {
+          const summaryTitleEl = rowEl.querySelector('.ready-petition-summary-title');
+          if (summaryTitleEl) {
+            const idx = act.petition.readyPetitions.indexOf(item);
+            summaryTitleEl.textContent = String(val || '').trim() || `Hazır Dilekçe ${idx + 1}`;
+          }
+        } else if (fieldKey === 'slug') {
+          const fileBadgeEl = rowEl.querySelector('.ready-petition-filename-badge');
+          if (fileBadgeEl) {
+            const idx = act.petition.readyPetitions.indexOf(item);
+            fileBadgeEl.textContent = (String(val || '').trim() || `hazir-dilekce-${idx + 1}`) + '.html';
+          }
+        }
+      }
     }
     if (wasPreviewing && KS.generator && typeof KS.generator.buildSiteRouteTable === 'function') {
       const nextEntry = KS.generator.buildSiteRouteTable(KS.state).byPetition.get(item);
@@ -719,6 +885,9 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
       const liveIdx = list.findIndex(entry => entry && entry.id === draftId);
       if (liveIdx === -1) return;
       const removed = list[liveIdx];
+      if (removed && KS.ui.expandedReadyPetitionId === draftId) {
+        KS.ui.expandedReadyPetitionId = null;
+      }
       if (removed && KS.ui.currentPreviewPage === 'petition:' + removed.slug) {
         KS.ui.currentPreviewPage = 'activity:' + act.slug;
         KS.ui.currentPreviewAnchor = '';
@@ -884,12 +1053,18 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
     const readyPetitions = Array.isArray(pet.readyPetitions) ? pet.readyPetitions : [];
     const channels = Array.isArray(pet.channels) ? pet.channels : [];
     const isSuspended = act.suspended === true;
+    const expandedDraftId = KS.ui.expandedReadyPetitionId;
+    const hasExplicitExpanded = Boolean(
+      expandedDraftId &&
+      expandedDraftId !== '__none__' &&
+      readyPetitions.some(entry => entry && entry.id === expandedDraftId)
+    );
 
     return `
       <div class="dossier-sub-section" data-petition-panel="${escapeHtml(act.id)}">
         <div class="dossier-sub-header">
           <span>Ortak Dilekçe Başvurusu — Hazır Dilekçe Alt Sayfaları (${readyPetitions.length})</span>
-          <button type="button" class="btn-sm btn-edit" onclick="addReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">+ Hazır Dilekçe Ekle</button>
+          <button type="button" class="btn-sm btn-add-petition" data-action="add-ready-petition" onclick="addReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">+ Yeni Dilekçe Ekle</button>
         </div>
 
         <div class="hint-box" style="margin-bottom:10px;">
@@ -898,13 +1073,16 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
 
         ${readyPetitions.length === 0 ? `
           <div class="hint-box warn" style="margin-bottom:12px;">
-            Henüz hazır dilekçe eklenmemiş. Başlamak için <strong>+ Hazır Dilekçe Ekle</strong> düğmesini kullanın.
+            Henüz hazır dilekçe eklenmemiş. Başlamak için <strong>+ Yeni Dilekçe Ekle</strong> düğmesini kullanın.
           </div>
         ` : readyPetitions.map((draft, dIdx) => {
           const draftFile = (draft.slug || `hazir-dilekce-${dIdx + 1}`) + '.html';
           const charMeta = getReadyPetitionCharCounterMeta(draft.draftBody || '');
+          const isDraftOpen = expandedDraftId === '__none__'
+            ? false
+            : (hasExplicitExpanded ? (expandedDraftId === draft.id) : (dIdx === 0));
           return `
-          <details class="subblock-panel ready-petition-card" data-ready-petition-id="${escapeHtml(draft.id)}" ${dIdx === 0 ? 'open' : ''}>
+          <details class="subblock-panel ready-petition-card${isDraftOpen ? ' is-active-draft' : ''}" data-ready-petition-id="${escapeHtml(draft.id)}" ${isDraftOpen ? 'open' : ''} ontoggle="toggleReadyPetitionOpen(this.getAttribute('data-ready-petition-id'), this.open)">
             <summary class="ready-petition-summary">
               <div class="ready-petition-summary-main">
                 <span class="dossier-row-index">#${dIdx + 1}</span>
@@ -914,56 +1092,78 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
               </div>
             </summary>
             <div class="ready-petition-body">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-                <button type="button" class="btn-sm btn-secondary" ${isSuspended ? 'disabled title="Askıdaki kampanya önizlemede gizlidir"' : ''} onclick="focusPreviewPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'))">Alt Sayfayı Önizle (${escapeHtml(draftFile)})</button>
-                <button type="button" class="btn-sm btn-danger" onclick="deleteReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'))">Sil</button>
+              <div class="ready-petition-toolbar">
+                <div class="ready-petition-toolbar-group">
+                  <button type="button" class="btn-sm btn-secondary" ${isSuspended ? 'disabled title="Askıdaki kampanya önizlemede gizlidir"' : ''} onclick="focusPreviewPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'))">Alt Sayfayı Önizle (${escapeHtml(draftFile)})</button>
+                </div>
+                <div class="ready-petition-toolbar-group">
+                  <button type="button" class="btn-sm btn-secondary btn-move" ${dIdx === 0 ? 'disabled' : ''} onclick="moveReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), -1)" title="Hazır dilekçeyi yukarı taşı" aria-label="Hazır dilekçeyi yukarı taşı">↑</button>
+                  <button type="button" class="btn-sm btn-secondary btn-move" ${dIdx >= readyPetitions.length - 1 ? 'disabled' : ''} onclick="moveReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 1)" title="Hazır dilekçeyi aşağı taşı" aria-label="Hazır dilekçeyi aşağı taşı">↓</button>
+                  <button type="button" class="btn-sm btn-danger" onclick="deleteReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'))">Sil</button>
+                </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Hazır Dilekçe Başlığı (Çapa Kartı &amp; Alt Sayfa H1)</label>
-                  <input type="text" class="form-input" value="${escapeHtml(draft.title || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'title', this.value)">
+                  <input type="text" class="form-input ready-petition-title-input" placeholder="Örn: 308 Hattında Akşam ve Hafta Sonu Düzenli Sefer Talebi" value="${escapeHtml(draft.title || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'title', this.value)">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Kısa Rozet / Etiket</label>
-                  <input type="text" class="form-input" placeholder="Örn: Dilekçe 1 · Acil Tarife" value="${escapeHtml(draft.badge || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'badge', this.value)">
+                  <input type="text" class="form-input" placeholder="Örn: Dilekçe ${dIdx + 1} · Düzenli Sefer" value="${escapeHtml(draft.badge || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'badge', this.value)">
                 </div>
               </div>
 
               <div class="form-group">
-                <label class="form-label">Alt Sayfa URL Kökü (Slug — Örn: hazir-dilekce-1)</label>
+                <label class="form-label">Alt Sayfa URL Kökü (Slug — Örn: hazir-dilekce-${dIdx + 1})</label>
                 <div style="display:flex; gap:6px;">
-                  <input type="text" class="form-input studio-mono ready-petition-slug-input" value="${escapeHtml(draft.slug || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'slug', this.value)" onblur="normalizeReadyPetitionSlug(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), this.value)">
+                  <input type="text" class="form-input studio-mono ready-petition-slug-input" placeholder="hazir-dilekce-${dIdx + 1}" value="${escapeHtml(draft.slug || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'slug', this.value)" onblur="normalizeReadyPetitionSlug(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), this.value)">
                   <button type="button" class="btn-sm btn-secondary" onclick="regenerateReadyPetitionSlug(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'))">Üret</button>
                 </div>
               </div>
 
               <div class="form-group">
                 <label class="form-label">Muhatap Kurum (Örn: EGO Genel Müdürlüğü / Başkent 153)</label>
-                <input type="text" class="form-input" value="${escapeHtml(draft.targetInstitution || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'targetInstitution', this.value)">
+                <input type="text" class="form-input" placeholder="EGO Genel Müdürlüğü" value="${escapeHtml(draft.targetInstitution || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'targetInstitution', this.value)">
               </div>
 
               <div class="form-group">
                 <label class="form-label">Çapa Kartı Kısa Özeti</label>
-                <textarea class="form-textarea" style="min-height:66px;" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'summary', this.value)">${escapeHtml(draft.summary || '')}</textarea>
+                <textarea class="form-textarea" style="min-height:66px;" placeholder="Karapürçek Mahallesi sakinleri için bu dilekçenin somut talebini 1–2 cümleyle özetleyin." oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'summary', this.value)">${escapeHtml(draft.summary || '')}</textarea>
               </div>
 
               <div class="form-group">
                 <label class="form-label">Dilekçe Metni Bölüm Başlığı</label>
-                <input type="text" class="form-input" value="${escapeHtml(draft.draftTitle || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'draftTitle', this.value)">
+                <input type="text" class="form-input" placeholder="Hazır Dilekçe ${dIdx + 1} — Karapürçek Talebi" value="${escapeHtml(draft.draftTitle || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'draftTitle', this.value)">
               </div>
 
-              <div class="form-group" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:8px;">
                 <label class="form-label">Hazır Dilekçe Metni (*kalın metin* görünür, yıldızsız kopyalanır)</label>
-                <textarea class="form-textarea ready-petition-draft-textarea" style="min-height:190px;" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'draftBody', this.value)">${escapeHtml(draft.draftBody || '')}</textarea>
+                <textarea class="form-textarea ready-petition-draft-textarea" style="min-height:190px;" placeholder="İlgili kurum hitabı, tarih, konu, doğrulanabilir mahalle talebi, [OPSİYONEL KİŞİSEL DENEYİM] ve imza bloğunu yazın." oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'draftBody', this.value)">${escapeHtml(draft.draftBody || '')}</textarea>
                 <div class="studio-summary-meta-row">
                   <span>Boş satırla ayrılan paragraflar Zero-JS bölüm seçimine ayrılır; yıldızsız metin üzerinden sayılır (${charMeta.limit} krk sınırı: CİMER).</span>
                   <span id="readyPetitionCharCount_${escapeHtml(draft.id)}" class="${escapeHtml(charMeta.counterClass)}" role="status" aria-live="polite">${escapeHtml(charMeta.counterText)}</span>
                 </div>
               </div>
+
+              <details class="seo-details" style="margin-top:6px;">
+                <summary>Alt Sayfa SEO Ayarları (${escapeHtml(draftFile)} — İsteğe Bağlı)</summary>
+                <div class="form-group">
+                  <label class="form-label">Özel SEO Başlığı</label>
+                  <input type="text" class="form-input" placeholder="Boş bırakılırsa dilekçe başlığından otomatik üretilir" value="${escapeHtml(draft.seoTitle || '')}" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'seoTitle', this.value)">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label">Özel Meta Açıklaması</label>
+                  <textarea class="form-textarea" style="min-height:58px;" placeholder="Boş bırakılırsa özetten tam cümleyle otomatik üretilir" oninput="updateReadyPetitionField(this.closest('[data-activity-id]').getAttribute('data-activity-id'), this.closest('[data-ready-petition-id]').getAttribute('data-ready-petition-id'), 'seoDescription', this.value)">${escapeHtml(draft.seoDescription || '')}</textarea>
+                </div>
+              </details>
             </div>
           </details>`;
         }).join('')}
+
+        <div class="ready-petition-add-footer">
+          <button type="button" class="btn-sm btn-add-petition ready-petition-add-footer-btn" data-action="add-ready-petition-footer" onclick="addReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">+ Yeni Dilekçe Ekle (${readyPetitions.length + 1}. Hazır Dilekçe)</button>
+        </div>
 
         <div class="dossier-sub-header" style="margin-top:14px;">
           <span>İlgili Kurumlardan Gönderim Yönlendirmesi (Hazır Dilekçe Alt Sayfalarının En Altında)</span>
@@ -1041,7 +1241,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
     const dossiers = Array.isArray(KS.state.dossiers) ? KS.state.dossiers : [];
     const statusOptions = KS.assets.ACTIVITY_STATUS_OPTIONS || [];
     const typeOptions = KS.assets.ACTIVITY_TYPE_OPTIONS || [
-      { value: 'petition', label: 'Ortak Dilekçe Başvurusu (4 Hazır Dilekçe Alt Sayfalı)' },
+      { value: 'petition', label: 'Ortak Dilekçe Başvurusu (Çoklu Hazır Dilekçe Alt Sayfalı)' },
       { value: 'bus-observations', label: 'Otobüs Saha Gözlemleri (CSV/TSV Arşivli)' },
       { value: 'standard', label: 'Standart Yerel Yurttaş Aktivitesi' }
     ];
@@ -1090,6 +1290,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
               </div>
             </div>
             <div class="dossier-row-actions">
+              ${act.activityType === 'petition' ? `<button type="button" class="btn-sm btn-add-petition" data-action="add-ready-petition-quick" onclick="addReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'))" title="Bu ortak dilekçe başvurusu için tek tuşla yeni hazır dilekçe ekle" aria-label="${escapeHtml((act.title || 'Ortak Dilekçe Başvurusu') + ' için yeni hazır dilekçe ekle')}">+ Yeni Dilekçe Ekle</button>` : ''}
               ${cc ? cc.renderRowActionButtonsHtml({
                 idx,
                 total: activities.length,
@@ -1109,7 +1310,10 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
             ${cc ? cc.renderSuspendedEditBannerHtml(act) : ''}
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
               <span class="studio-mono" style="font-size:11px; color:var(--studio-muted);">ID: ${escapeHtml(act.id)}</span>
-              <button type="button" class="btn-sm btn-secondary" ${isSuspended ? 'disabled title="Askıdaki kayıt önizlemede gizlidir"' : ''} onclick="focusPreviewActivityById(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">Detay Sayfasını Önizle</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                ${act.activityType === 'petition' ? `<button type="button" class="btn-sm btn-add-petition" data-action="add-ready-petition-top" onclick="addReadyPetitionDraft(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">+ Yeni Dilekçe Ekle</button>` : ''}
+                <button type="button" class="btn-sm btn-secondary" ${isSuspended ? 'disabled title="Askıdaki kayıt önizlemede gizlidir"' : ''} onclick="focusPreviewActivityById(this.closest('[data-activity-id]').getAttribute('data-activity-id'))">Detay Sayfasını Önizle</button>
+              </div>
             </div>
 
             <div class="form-group">
@@ -1293,6 +1497,8 @@ window.KarapurcekStudio.registerModule('tabs/tab-activities', function (KS) {
     clearActivityObservations,
     updatePetitionField,
     addReadyPetitionDraft,
+    moveReadyPetitionDraft,
+    toggleReadyPetitionOpen,
     updateReadyPetitionField,
     normalizeReadyPetitionSlug,
     regenerateReadyPetitionSlug,
