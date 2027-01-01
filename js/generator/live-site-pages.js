@@ -1939,6 +1939,25 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
   }
 
   /**
+   * Haber kaydının referans verdiği aktif hazır dilekçe alt sayfasını çözer.
+   * Seçim yoksa, dilekçe silindiyse veya üst etkinlik askıdaysa `null` döner.
+   * @param {Object} item - Haber kaydı
+   * @param {Object} routeTable - Tam site rota tablosu
+   * @returns {Object|null} Eşleşen `petitionPages` girdisi veya `null`
+   */
+  function resolveRelatedPetitionEntry(item, routeTable) {
+    const slug = item && typeof item.relatedPetitionSlug === 'string'
+      ? item.relatedPetitionSlug.trim().toLowerCase()
+      : '';
+    if (!slug) return null;
+    const petitionPages = Array.isArray(routeTable && routeTable.petitionPages) ? routeTable.petitionPages : [];
+    return petitionPages.find(p => p && (
+      p.slug === slug ||
+      (p.petitionDraft && String(p.petitionDraft.slug || '').trim().toLowerCase() === slug)
+    )) || null;
+  }
+
+  /**
    * Sayfa 4 (`haberler.html` — Haberler): Karapürçek Mahallesi'ne dair güncel gelişmeleri,
    * duyuruları, saha gözlemlerini, yurttaş etkinliklerini ve doğrulanabilir mahalle haberlerini
    * özgürlük mavisi bilgilendirme bloğu (`.news-scope-note`) ve altında dikey tek sütun
@@ -2000,6 +2019,10 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
           const relatedEntry = item.relatedDossierSlug
             ? (dossierPages.find(p => p && p.slug === item.relatedDossierSlug) || null)
             : null;
+          const relatedPetitionEntry = resolveRelatedPetitionEntry(item, routeTable);
+          const relatedPetitionTitle = relatedPetitionEntry
+            ? ((relatedPetitionEntry.petitionDraft && relatedPetitionEntry.petitionDraft.title) || relatedPetitionEntry.slug)
+            : '';
           const previewObj = (item.previewImage && typeof item.previewImage === 'object' && item.previewImage.src) ? item.previewImage : null;
           const mappedPreview = (mediaPlan && mediaPlan.previewSrcMap) ? mediaPlan.previewSrcMap.get(item) : '';
           const previewSrc = previewObj ? resolveNewsMediaUrl(previewObj.src, mappedPreview, inlineAssets) : '';
@@ -2020,6 +2043,7 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
               ${gen.buildOrganizationMicrodata(st, routeTable, null, 'author publisher')}
               ${gen.buildPlaceMicrodata('contentLocation', site)}
               ${gen.buildPlaceMicrodata('about', site)}
+              ${relatedPetitionEntry ? `<span itemprop="mentions" itemscope itemtype="https://schema.org/CreativeWork"><meta itemprop="name" content="${escapeHtml(relatedPetitionTitle)}"><link itemprop="url" href="${escapeHtml(relatedPetitionEntry.canonicalUrl)}"></span>` : ''}
             </div>
             ${previewSrc ? `
             <div class="news-card-media">
@@ -2034,7 +2058,10 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
               </h2>
               ${fullSummary ? `<p class="news-summary" itemprop="description">${escapeHtml(fullSummary)}</p>` : ''}
               <div class="news-card-foot">
-                ${relatedEntry ? `<a class="news-dossier-link" href="${escapeHtml(relatedEntry.filename)}"><span>İlgili Dosya: ${escapeHtml((relatedEntry.dossier && relatedEntry.dossier.title) || relatedEntry.slug)}</span><span aria-hidden="true">→</span></a>` : ''}
+                ${(relatedEntry || relatedPetitionEntry) ? `<div class="news-related-links">
+                  ${relatedEntry ? `<a class="news-dossier-link" href="${escapeHtml(relatedEntry.filename)}"><span>İlgili Dosya: ${escapeHtml((relatedEntry.dossier && relatedEntry.dossier.title) || relatedEntry.slug)}</span><span aria-hidden="true">→</span></a>` : ''}
+                  ${relatedPetitionEntry ? `<a class="news-petition-link" href="${escapeHtml(relatedPetitionEntry.filename)}" aria-label="${escapeHtml('Konu ile İlgili Dilekçe: ' + relatedPetitionTitle)}"><span class="news-petition-kicker">Konu ile İlgili Dilekçe:</span><span>${escapeHtml(relatedPetitionTitle)}</span><span aria-hidden="true">→</span></a>` : ''}
+                </div>` : ''}
                 <span class="news-open-cue" aria-hidden="true">Haberi oku <span class="cue-arrow">→</span></span>
               </div>
             </div>
@@ -2082,6 +2109,10 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
     const relatedEntry = item.relatedDossierSlug
       ? (dossierPages.find(p => p && p.slug === item.relatedDossierSlug) || null)
       : null;
+    const relatedPetitionEntry = resolveRelatedPetitionEntry(item, routeTable);
+    const relatedPetitionTitle = relatedPetitionEntry
+      ? ((relatedPetitionEntry.petitionDraft && relatedPetitionEntry.petitionDraft.title) || relatedPetitionEntry.slug)
+      : '';
     const resolvedPageRef = item.relatedPageRef
       ? resolveUniversalLink(item.relatedPageRef, st, routeTable, pageEntry)
       : { kind: 'invalid', href: '' };
@@ -2145,6 +2176,7 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
             ${gen.buildOrganizationMicrodata(st, routeTable, null, 'author publisher')}
             ${gen.buildPlaceMicrodata('contentLocation', site)}
             ${gen.buildPlaceMicrodata('about', site)}
+            ${relatedPetitionEntry ? `<span itemprop="mentions" itemscope itemtype="https://schema.org/CreativeWork"><meta itemprop="name" content="${escapeHtml(relatedPetitionTitle)}"><link itemprop="url" href="${escapeHtml(relatedPetitionEntry.canonicalUrl)}"></span>` : ''}
           </div>
           <header class="dossier-head">
             <div class="dossier-meta-bar">
@@ -2171,7 +2203,7 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
 
             ${item.summary ? `<p class="dossier-summary" itemprop="description">${renderInlineBoldSafe(item.summary)}</p>` : ''}
 
-            <div class="dossier-accountability-grid" role="region" aria-label="Haber kaynağı ve ilgili dosya bilgileri">
+            <div class="dossier-accountability-grid${relatedPetitionEntry ? ' is-four-col' : ''}" role="region" aria-label="Haber kaynağı, ilgili dosya ve dilekçe bilgileri">
               <div class="accountability-cell">
                 <span class="accountability-label">İlgili Kurum / Aktör</span>
                 <span class="accountability-value">${escapeHtml(actor || `${geo.placeName} Yurttaş Takibi`)}</span>
@@ -2186,6 +2218,14 @@ window.KarapurcekStudio.registerModule('generator/live-site-pages', function (KS
                         : 'Bağımsız mahalle haberi')}
                 </span>
               </div>
+              ${relatedPetitionEntry ? `
+              <div class="accountability-cell">
+                <span class="accountability-label">Konu ile İlgili Dilekçe</span>
+                <span class="accountability-value">
+                  <a class="evidence-ext-link" href="${escapeHtml(resolveUniversalLink(relatedPetitionEntry.filename, st, routeTable, pageEntry).href || relatedPetitionEntry.filename)}">${escapeHtml(relatedPetitionTitle)} →</a>
+                </span>
+              </div>
+              ` : ''}
               <div class="accountability-cell">
                 <span class="accountability-label">Doğrulama / Kaynak</span>
                 <span class="accountability-value">

@@ -806,6 +806,8 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
     const sourceUrl = normalizeInternalOrExternalUrl(rawSourceUrl, siteDomain);
     const rawRelated = coerceSafeString(n.relatedDossierSlug, '').trim().toLowerCase();
     const relatedDossierSlug = /^[a-z0-9-]+$/.test(rawRelated) ? rawRelated : '';
+    const rawRelatedPetition = coerceSafeString(n.relatedPetitionSlug, '').trim().toLowerCase();
+    const relatedPetitionSlug = /^[a-z0-9-]+$/.test(rawRelatedPetition) ? rawRelatedPetition : '';
     const relatedPageRef = normalizeInternalOrExternalUrl(coerceSafeString(n.relatedPageRef, ''), siteDomain);
     const updatedAt = parseTurkishDateToIso(coerceSafeString(n.updatedAt, '')) || date;
 
@@ -849,6 +851,7 @@ window.KarapurcekStudio.registerModule('core/state', function (KS) {
       sourceLabel,
       sourceUrl,
       relatedDossierSlug,
+      relatedPetitionSlug,
       relatedPageRef,
       previewImage,
       images,

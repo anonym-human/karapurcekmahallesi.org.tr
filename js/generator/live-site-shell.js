@@ -2087,6 +2087,7 @@ ${filterCss}
 @media (min-width: 720px) {
   .dossier-accountability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dossier-accountability-grid.is-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dossier-accountability-grid.is-four-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .accountability-cell {
   display: flex;
@@ -3799,24 +3800,38 @@ ${filterCss}
   justify-content: space-between;
   gap: 10px 14px;
 }
-.news-dossier-link {
+.news-related-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px 10px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+.news-dossier-link,
+.news-petition-link {
   position: relative;
   z-index: 2;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 7px 12px;
   min-height: 36px;
   max-width: 100%;
   border-radius: var(--radius-sm);
-  background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
   font-size: 0.8rem;
   font-weight: 700;
+  line-height: 1.38;
   text-decoration: none;
   overflow-wrap: anywhere;
   transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+.news-dossier-link {
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
 }
 .news-dossier-link:hover,
 .news-dossier-link:focus-visible {
@@ -3824,6 +3839,27 @@ ${filterCss}
   border-color: var(--accent-primary);
   color: var(--accent-primary-ink);
   text-decoration: none;
+}
+.news-petition-link {
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  color: var(--accent-primary-ink);
+}
+.news-petition-kicker {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.news-petition-link:hover,
+.news-petition-link:focus-visible {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--btn-primary-text);
+  text-decoration: none;
+}
+.news-dossier-link:focus-visible,
+.news-petition-link:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 .news-open-cue {
   margin-left: auto;
@@ -4674,6 +4710,9 @@ ${filterCss}
   .directory-entry { padding: 20px 18px 18px; }
   .activity-card-link { padding: 20px 18px 18px; }
   .news-card-body { padding: 18px 18px 16px; }
+  .news-related-links { width: 100%; flex-direction: column; }
+  .news-dossier-link,
+  .news-petition-link { min-height: 44px; width: 100%; justify-content: space-between; }
   .contact-card { padding: 22px 18px 20px; }
   .contact-email-card { padding: 18px; }
   .contact-guidance-card { padding: 20px 18px; }

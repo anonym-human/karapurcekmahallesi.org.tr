@@ -108,6 +108,47 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
   };
 
   /**
+   * Mevcut tüm ortak dilekçe etkinliklerindeki hazır dilekçe seçeneklerini düz liste halinde döndürür.
+   * @returns {Array<{slug: string, title: string, badge: string, activityTitle: string, suspended: boolean}>}
+   */
+  function listAvailableReadyPetitionOptions() {
+    const activities = Array.isArray(KS.state.activities) ? KS.state.activities : [];
+    const options = [];
+    const seenSlugs = new Set();
+    activities.forEach(act => {
+      if (!act || act.activityType !== 'petition' || !act.petition || !Array.isArray(act.petition.readyPetitions)) {
+        return;
+      }
+      const isSuspended = act.suspended === true;
+      act.petition.readyPetitions.forEach((rp, rIdx) => {
+        if (!rp || typeof rp !== 'object') return;
+        const slug = String(rp.slug || '').trim().toLowerCase();
+        if (!slug || seenSlugs.has(slug)) return;
+        seenSlugs.add(slug);
+        options.push({
+          slug,
+          title: String(rp.title || rp.draftTitle || `Hazır Dilekçe ${rIdx + 1}`).trim(),
+          badge: String(rp.badge || '').trim(),
+          activityTitle: String(act.title || 'Ortak Dilekçe Başvurusu').trim(),
+          suspended: isSuspended
+        });
+      });
+    });
+    return options;
+  }
+
+  /**
+   * Slug değerine göre editördeki hazır dilekçe seçeneğini bulur.
+   * @param {string} slug - Hazır dilekçe slug değeri
+   * @returns {Object|null}
+   */
+  function resolvePetitionOptionBySlug(slug) {
+    const clean = String(slug || '').trim().toLowerCase();
+    if (!clean) return null;
+    return listAvailableReadyPetitionOptions().find(opt => opt.slug === clean) || null;
+  }
+
+  /**
    * Kimliğe göre haber kaydını bulur.
    * @param {string} newsId - Haber kimliği
    * @returns {Object|null} Haber nesnesi veya null
@@ -145,6 +186,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     const slugFile = (item.slug || 'mahalle-haberi') + '.html';
     const dateTr = formatTurkishDate(parseTurkishDateToIso(item.date)) || '-';
     const hasPreview = Boolean(item.previewImage && item.previewImage.src);
+    const hasPetition = Boolean(item.relatedPetitionSlug && resolvePetitionOptionBySlug(item.relatedPetitionSlug));
     const imgCount = Array.isArray(item.images) ? item.images.length : 0;
     const vidCount = Array.isArray(item.videos) ? item.videos.length : 0;
     const summaryMeta = getSummaryCounterMeta(item.summary);
@@ -152,6 +194,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
       ${orderBadgeHtml}
       <span class="dossier-row-badge tone-official">${escapeHtml(dateTr)}</span>
       <span class="dossier-row-badge studio-mono">${escapeHtml(slugFile)}</span>
+      ${hasPetition ? '<span class="dossier-row-badge tone-active">Dilekçe Bağlı</span>' : ''}
       ${summaryMeta.isOver ? `<span class="dossier-row-badge tone-alert">Özet Sınırı Aşıldı (${summaryMeta.len}/${summaryMeta.limit})</span>` : ''}
       ${hasPreview ? '<span class="dossier-row-badge tone-active">Önizleme Görseli</span>' : ''}
       ${imgCount > 0 ? `<span class="dossier-row-badge">${imgCount} Görsel</span>` : ''}
@@ -258,6 +301,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
       sourceLabel: 'Doğrulama / Saha Kaydı',
       sourceUrl: '',
       relatedDossierSlug: '',
+      relatedPetitionSlug: '',
       relatedPageRef: '',
       previewImage: null,
       images: [],
@@ -720,6 +764,7 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
     const stats = cc ? cc.getCollectionStats(newsList) : { total: newsList.length, activeCount: newsList.length, suspendedCount: 0 };
     const countLabel = cc ? cc.buildCollectionCountSummaryText(stats) : String(newsList.length);
     const dossiers = Array.isArray(KS.state.dossiers) ? KS.state.dossiers : [];
+    const petitionOptions = listAvailableReadyPetitionOptions();
     const site = KS.state.site || {};
     const siteDomain = site.domain || 'karapurcekmahallesi.org.tr';
     const refPicker = KS.tabs && KS.tabs.pageRefPicker;
@@ -827,17 +872,28 @@ window.KarapurcekStudio.registerModule('tabs/tab-news', function (KS) {
               }) : ''}
             </div>
 
+            <div class="form-group">
+              <label class="form-label" for="news-date-${escapeHtml(item.id)}">Tarih Damgası (&lt;time&gt;)</label>
+              <input type="date" id="news-date-${escapeHtml(item.id)}" class="form-input" value="${escapeHtml(parseTurkishDateToIso(item.date))}" onchange="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'date', this.value)">
+            </div>
+
             <div class="form-row">
-              <div class="form-group">
-                <label class="form-label" for="news-date-${escapeHtml(item.id)}">Tarih Damgası (&lt;time&gt;)</label>
-                <input type="date" id="news-date-${escapeHtml(item.id)}" class="form-input" value="${escapeHtml(parseTurkishDateToIso(item.date))}" onchange="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'date', this.value)">
-              </div>
               <div class="form-group">
                 <label class="form-label" for="news-dossier-${escapeHtml(item.id)}">İlgili Kalıcı Kent Dosyası (Opsiyonel)</label>
                 <select id="news-dossier-${escapeHtml(item.id)}" class="form-select" onchange="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'relatedDossierSlug', this.value)">
                   <option value="">Bağlı dosya seçilmedi</option>
                   ${dossiers.map(d => `<option value="${escapeHtml(d.slug)}" ${item.relatedDossierSlug === d.slug ? 'selected' : ''}>${escapeHtml((d.recordCode ? d.recordCode + ' — ' : '') + d.title + (d.suspended ? ' (Askıda)' : ''))}</option>`).join('')}
                 </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="news-petition-${escapeHtml(item.id)}">Konu ile İlgili Hazır Dilekçe (Opsiyonel)</label>
+                <select id="news-petition-${escapeHtml(item.id)}" class="form-select" onchange="updateNewsField(this.closest('[data-news-id]').getAttribute('data-news-id'), 'relatedPetitionSlug', this.value)">
+                  <option value="">Hazır Dilekçe Seçiniz (İsteğe bağlı)</option>
+                  ${petitionOptions.map(opt => `<option value="${escapeHtml(opt.slug)}" ${item.relatedPetitionSlug === opt.slug ? 'selected' : ''}>${escapeHtml(opt.title + (opt.suspended ? ' (Askıda)' : ''))}</option>`).join('')}
+                </select>
+                ${(item.relatedPetitionSlug && !petitionOptions.some(opt => opt.slug === item.relatedPetitionSlug))
+                  ? `<div style="font-size:11px; color:var(--studio-muted); margin-top:4px;">Önceki seçili hazır dilekçe (<code>${escapeHtml(item.relatedPetitionSlug)}</code>) artık listede yok; statik çıktıda bağlantı üretilmeyecek.</div>`
+                  : ''}
               </div>
             </div>
 

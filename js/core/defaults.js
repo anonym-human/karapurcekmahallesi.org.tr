@@ -196,7 +196,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
    * (b) Uygulanan Çözüm: `site.title` kesin olarak `Karapürçek Mahallesi` yapıldı, Ankara/Altındağ/Karapürçek misyonu ve 6 değer çerçevesi metinlere işlendi, dosyalara kalıcı takip alanları eklendi ve `activities[]` şeması kuruldu (`V6.0.0`). */
   const DEFAULT_STATE = {
     __editorMeta: {
-      version: 'V9.33.3',
+      version: 'V9.34.0',
       savedAt: 0,
       revision: 0,
       activeTab: 'tab-dossiers',
@@ -710,6 +710,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         sourceLabel: 'EGO Genel Müdürlüğü Resmî Portalı',
         sourceUrl: 'https://www.ego.gov.tr',
         relatedDossierSlug: 'rayli-sistemlere-otobus-erisimi-ve-eylem-cagrisi',
+        relatedPetitionSlug: '',
         previewImage: null,
         images: [],
         videos: [],
@@ -736,6 +737,7 @@ window.KarapurcekStudio.registerModule('core/defaults', function (KS) {
         sourceLabel: 'TBMM Resmî Soru Önergeleri Portalı',
         sourceUrl: 'https://www.tbmm.gov.tr',
         relatedDossierSlug: 'karapurcek-metro-projesi',
+        relatedPetitionSlug: '',
         previewImage: null,
         images: [],
         videos: [],
