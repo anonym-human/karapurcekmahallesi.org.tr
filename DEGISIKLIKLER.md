@@ -538,3 +538,13 @@ Dosya boyutu **100 KB (`102400` bayt)** sınırına ulaştığında veya yeni ka
   Editörden tek tık otomatik yayın ile 3 dosya güncellendi (+0 eklendi, ~3 güncellendi, -0 silindi).
   Öne çıkan değişiklikler: Güncellendi: EGO, 308'in Kalkışlarını Azalttı! (ego-308-in-kalkislarini-azaltti.html).
 <!-- KPM-ENTRY-END id="CHG-000059" -->
+
+<!-- KPM-ENTRY-START id="CHG-000060" seq="60" version="V9.33.3" timestamp="2027-01-01T13:23:21Z" kind="CONTENT" author="Karapürçek Editör (Otomatik Yayın)" -->
+## [CHG-000060] V9.33.3 — 2027-01-01T13:23:21Z (CONTENT)
+- **Özet:** 308 Kalkışlarının Silinmesinin Geri Alınması Talebi eklendi
+- **Yazar:** Karapürçek Editör (Otomatik Yayın)
+- **Etkilenen Dosyalar:** `son-hal/308-numarali-ring-hatti-duzenli-seferleri-icin-ortak-dilekce-basvurusu.html`, `son-hal/hazir-dilekce-308-baslangic-duragi-31339-degisikligi.html`, `son-hal/hazir-dilekce-308-kalkislarinin-silinmesinin-geri-alinmasi-talebi.html`, `son-hal/hazir-dilekce-308-klon-yeni-ring-hatlari.html`, `son-hal/hazir-dilekce-308-sefer-sayilarinin-arttirilmasi.html`, `son-hal/hazir-dilekce-mamak-tren-istasyonu-ring-hatti.html`, `son-hal/index.html`, `son-hal/sitemap.xml`, `son-hal/yurttas-etkinlikleri.html`
+- **Açıklama:**
+  Editörden tek tık otomatik yayın ile 9 dosya güncellendi (+1 eklendi, ~8 güncellendi, -0 silindi).
+  Öne çıkan değişiklikler: Eklendi: 308 Kalkışlarının Silinmesinin Geri Alınması Talebi (hazir-dilekce-308-kalkislarinin-silinmesinin-geri-alinmasi-talebi.html); Güncellendi: 308 Numaralı Ring Hattı Düzenli Seferleri (308-numarali-ring-hatti-duzenli-seferleri-icin-ortak-dilekce-basvurusu.html); Güncellendi: 308 Numaralı Ring Hattının Başlangıç Durağının Karapürçek Hareket Noktası (31339) Olarak D (hazir-dilekce-308-baslangic-duragi-31339-degisikligi.html); Güncellendi: 308 Hattına Paralel Yeşil Kuşak–Özalp Caddesi ve 397. Cadde Yeni Ring Hatlarının Açılması (hazir-dilekce-308-klon-yeni-ring-hatlari.html); Güncellendi: 308 Numaralı Ring Hattında 08.40–15.00 Arası ve Pazar Günleri Düzenli Sefer Başlatılması (hazir-dilekce-308-sefer-sayilarinin-arttirilmasi.html); Güncellendi: Karapürçek Mahallesi’nden Mamak Tren İstasyonu ve Mamak Kaymakamlığı’na Doğrudan Ring Hatt (hazir-dilekce-mamak-tren-istasyonu-ring-hatti.html); Sayfa: Dosya Masası (Ana Sayfa) (index.html); Sayfa: Yerel Yurttaş Aktiviteleri (yurttas-etkinlikleri.html).
+<!-- KPM-ENTRY-END id="CHG-000060" -->

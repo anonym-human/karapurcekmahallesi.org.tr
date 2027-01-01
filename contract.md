@@ -1,6 +1,6 @@
 # Mimari Sözleşme (`contract.md`) — `karapurcekmahallesi.org.tr`
 
-- **Sürüm:** `V9.33.2` | **Lisans:** GNU GPL v3.0 (`LICENSE`) | **Açık Kaynak Depo:** `https://github.com/anonym-human/karapurcekmahallesi.org.tr` (SHA-1, `main`)
+- **Sürüm:** `V9.33.3` | **Lisans:** GNU GPL v3.0 (`LICENSE`) | **Açık Kaynak Depo:** `https://github.com/anonym-human/karapurcekmahallesi.org.tr` (SHA-1, `main`)
 - **Odak:** Ankara ili, Altındağ ilçesi, **Karapürçek Mahallesi** kent sorunları için kalıcı takip dosyaları ve yerel yurttaş aktiviteleri üreten **Çok Sayfalı Sıfır-JS (HTML5 + CSS3) Statik Site Üretici Editörü**.
 - **Rol:** Bu belge projenin tek doğruluk kaynağıdır (SSoT). Her kural mevcut kaynak kodla birebir doğrulanmıştır; uygulama değişikliği yapan ajanlar bu sözleşmeyi eşzamanlı güncel tutmak zorundadır.
 
@@ -190,7 +190,7 @@ Bundler ve ES modülü kullanılmaz; çevrimdışı `file://` açılışı için
 ```json
 {
   "__editorMeta": {
-    "version": "V9.33.2", "savedAt": 0, "revision": 0,
+    "version": "V9.33.3", "savedAt": 0, "revision": 0,
     "activeTab": "tab-dossiers", "currentPreviewPage": "dosya-masasi",
     "currentPreviewAnchor": "", "viewport": "desktop"
   },
